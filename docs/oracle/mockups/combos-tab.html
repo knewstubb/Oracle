@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle · Combos tab (Gate 3 mockup)</title>
+<style>
+:root{
+  --bg-canvas:#131316;--bg-surface:#1A1A1E;--bg-hover:#212126;
+  --border-subtle:#262629;--border:#35353A;
+  --text:#E8E8EA;--text2:#9C9CA3;
+  --accent:#1D9E75;--warn:#EF9F27;--warn-bg:rgba(239,159,39,.15);
+  --proxy:#4A93A0;--unowned:#F0339E;--crit:#E24B4A;
+  --fs-xs:11px;--fs-sm:12px;--fs-base:13px;--fs-md:14px;--fs-lg:16px;--fs-xl:20px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0d;color:var(--text);font:var(--fs-md)/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--text);text-underline-offset:3px}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+svg{width:1em;height:1em;flex:none;vertical-align:-.12em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* ===== Mockup controls (not part of the app) ===== */
+.ctl{position:sticky;top:0;z-index:50;background:#000;border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.ctl h1{font-size:var(--fs-md);margin:0;font-weight:600}
+.ctl .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ctl .lbl{color:var(--text2);font-size:var(--fs-sm)}
+.seg{border:1px solid var(--border);background:var(--bg-surface);border-radius:6px;padding:6px 10px;font-size:var(--fs-sm);min-height:32px}
+.seg[aria-pressed=true]{background:var(--text);color:#111;border-color:var(--text)}
+.note{max-width:1160px;margin:12px auto 0;padding:0 16px;color:var(--text2);font-size:var(--fs-sm)}
+.note b{color:var(--text)}
+.stagewrap{padding:16px;display:flex;justify-content:center}
+/* ===== App frame (container queries decide laptop vs phone) ===== */
+.frame{container-type:inline-size;width:100%;max-width:1160px;height:720px;background:var(--bg-canvas);border:1px solid var(--border);border-radius:10px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.frame.phone{max-width:390px;height:780px;border-radius:28px;border-width:6px;border-color:#2a2a2e}
+.hdr{padding:14px 24px 0;border-bottom:1px solid var(--border-subtle)}
+.hdr .crumb{color:var(--text2);font-size:var(--fs-sm)}
+.hdr h2{margin:2px 0 8px;font-size:var(--fs-xl);font-weight:600}
+.tabs{display:flex;gap:4px;overflow-x:auto}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;color:var(--text2);white-space:nowrap;min-height:40px}
+.tab[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+.main{flex:1;overflow:auto;padding:16px 24px 32px;position:relative}
+.inner{max-width:760px;margin:0 auto}
+@container (max-width:700px){.hdr,.main{padding-left:16px;padding-right:16px}.tab.hide-narrow{display:none}}
+/* ===== Tab top bar: title, checked date, Check again ===== */
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.bar h3{margin:0;font-size:var(--fs-lg);font-weight:600;flex:1;min-width:160px}
+.bar .meta{color:var(--text2);font-size:var(--fs-sm);display:flex;align-items:center;gap:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);background:var(--bg-hover);border-radius:8px;padding:8px 12px;min-height:44px;font-size:var(--fs-base)}
+.btn:hover{border-color:var(--text2)}
+.btn[disabled]{opacity:.6;cursor:default}
+.btn.sm{min-height:44px}
+.credit{color:var(--text2);font-size:var(--fs-sm);margin:0 0 14px}
+.spin{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--text);border-radius:50%;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none;border-top-color:var(--border);border-right-color:var(--text)}.skel{animation:none}}
+.notice{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--border);background:var(--bg-surface);border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:var(--fs-base)}
+.notice .ic{margin-top:3px}
+.notice .txt{flex:1}
+.notice.warn{border-color:rgba(239,159,39,.6)}
+.notice.warn .ic{color:var(--warn)}
+.notice.crit{border-color:rgba(226,75,74,.6)}
+.notice.crit .ic{color:var(--crit)}
+.notice small{display:block;color:var(--text2);font-size:var(--fs-sm)}
+.oodate{display:inline-flex;align-items:center;gap:4px;color:var(--text2);font-size:var(--fs-sm)}
+.oodate svg{color:var(--warn)}
+/* ===== Sections ===== */
+.sect{margin:20px 0 4px;display:flex;align-items:baseline;gap:8px}
+.sect h4{margin:0;font-size:var(--fs-md);font-weight:600}
+.sect .n{color:var(--text2);font-size:var(--fs-sm)}
+.sub{color:var(--text2);font-size:var(--fs-sm);margin:0 0 10px}
+/* ===== Combo card ===== */
+.combo{border:1px solid var(--border-subtle);background:var(--bg-surface);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.combo .res{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px}
+.combo .res svg{color:var(--text2)}
+.cards{list-style:none;margin:0;padding:0}
+.cards li{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-top:1px solid var(--border-subtle);min-height:44px}
+.cards li:first-child{border-top:0;padding-top:0}
+.nm{flex:1;min-width:0;line-height:1.25;overflow-wrap:anywhere}
+.nm .back{color:var(--text2);font-weight:400}
+.nm .front{font-weight:500}
+.thumb{width:28px;height:38px;border-radius:3px;background:var(--bg-hover);border:1px solid var(--border);flex:none}
+.side{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.missing{background:rgba(255,255,255,.03);border-radius:8px;margin:2px -6px 0;padding:8px 6px !important;border-top:0 !important}
+.missing .nm .tag{display:block;color:var(--text2);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.badge{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--c,var(--border));border-radius:999px;padding:1px 8px;font-size:var(--fs-sm);white-space:nowrap}
+.badge svg{color:var(--c,var(--text))}
+.badge.open{--c:var(--text2)}
+.badge.proxy{--c:var(--proxy)}
+.badge.claimed{--c:var(--warn)}
+.badge.unowned{--c:var(--unowned)}
+.badge.planned{--c:var(--text2)}
+.reason{color:var(--text2);font-size:var(--fs-sm)}
+.also{color:var(--text2);font-size:var(--fs-sm);margin-top:6px}
+/* ===== Skeleton ===== */
+.skel{display:block;border-radius:8px;background:linear-gradient(90deg,var(--bg-surface),var(--bg-hover),var(--bg-surface));background-size:200% 100%;animation:sh 1.4s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.skelcombo{border:1px solid var(--border-subtle);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.skelcombo .skel{height:14px;margin:8px 0}
+/* ===== Empty / error blocks ===== */
+.block{border:1px solid var(--border);border-radius:10px;padding:24px;text-align:center;background:var(--bg-surface)}
+.block h4{margin:8px 0 4px;font-size:var(--fs-lg)}
+.block p{margin:0 0 12px;color:var(--text2)}
+.block .big{font-size:28px;color:var(--text2)}
+.block.crit .big{color:var(--crit)}
+.moreRow{display:flex;justify-content:center;margin:10px 0 4px}
+/* updating strip */
+.updating{display:flex;align-items:center;gap:8px;color:var(--text2);font-size:var(--fs-sm)}
+.dim{opacity:.55;transition:opacity .2s}
+.dim .btn{pointer-events:none}
+/* toast */
+.toastwrap{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;pointer-events:none;padding:0 12px}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:12px;background:#0d0d10;border:1px solid var(--border);border-radius:10px;padding:8px 8px 8px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:560px;font-size:var(--fs-base)}
+.toast.err{border-color:rgba(226,75,74,.7)}
+.toast .ic.err{color:var(--crit)}
+.toast .ic.ok{color:var(--accent)}
+.toast .x{background:none;border:0;min-width:44px;min-height:44px;color:var(--text2)}
+.toast .btn{background:transparent}
+.legend{max-width:1160px;margin:0 auto;padding:0 16px 32px;color:var(--text2);font-size:var(--fs-sm)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><path fill="currentColor" d="M13 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.1-5L15 9h7V2l-2.6 2.6A9 9 0 0 0 13 3zm-1 5v5l4 2 .8-1.5-3.3-1.7V8z"/></symbol>
+  <symbol id="i-err" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2zm0-4h-2V7h2z"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.4-1.4L10 14.2l7.6-7.6L19 8z"/></symbol>
+  <symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9z"/></symbol>
+  <symbol id="i-dnd" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 11H7v-2h10z"/></symbol>
+  <symbol id="i-mask" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M4 5c5 2 11 2 16 0v7c0 5-4 8-8 8s-8-3-8-8z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></symbol>
+</svg>
+
+<div class="ctl">
+  <h1>Deck page · Combos tab</h1>
+  <div class="grp" role="group" aria-label="Screen width">
+    <span class="lbl">Width</span>
+    <button class="seg" data-w="lap" aria-pressed="true">Laptop</button>
+    <button class="seg" data-w="phone" aria-pressed="false">Phone</button>
+  </div>
+  <div class="grp" role="group" aria-label="State" id="states"></div>
+  <div class="grp" role="group" aria-label="Add to deck result">
+    <span class="lbl">Add to deck will</span>
+    <button class="seg" data-out="ok" aria-pressed="true">Succeed</button>
+    <button class="seg" data-out="fail" aria-pressed="false">Fail</button>
+  </div>
+</div>
+<p class="note" id="note"></p>
+<div class="stagewrap"><div class="frame" id="frame"></div></div>
+<p class="legend">Example data only (Prosper, Tomb Tyrant). Combos are real Commander Spellbook-style examples, but this page never calls anything. On a phone the tab list scrolls sideways; the Combos tab is hidden below the small breakpoint in the app today (see spec, question 3). Try: in "Later open", press Add to deck on Dockside Extortionist, then Undo.</p>
+
+<script>
+const IC = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const OLD = {
+  name: "Prosper, Tomb-Bound",
+  inDeck: [
+    {res:"Infinite colorless mana", cards:[["Basalt Monolith"],["Rings of Brighthearth"]]},
+    {res:"Infinite mana of any colour", cards:[["Isochron Scepter"],["Dramatic Reversal"]]},
+    {res:"Win the game", cards:[["Thassa's Oracle"],["Demonic Consultation"]]},
+    {res:"Return every creature from your graveyard to the battlefield (infinite loop)", cards:[["Bala Ged Recovery","Bala Ged Sanctuary"],["Mikaeus, the Unhallowed"],["Ashnod's Altar"]]},
+  ],
+  away: [
+    {res:"Infinite colorless mana", have:[["Basalt Monolith"],["Sol Ring"]], miss:{n:["Forsaken Monument"], st:"unowned"}},
+    {res:"Infinite mana and infinite creature tokens", have:[["Temur Sabertooth"]], miss:{n:["Dockside Extortionist"], st:"open"}},
+    {res:"Infinite mana of any colour", have:[["Isochron Scepter"]], miss:{n:["Mana Crypt"], st:"proxy"}},
+    {res:"Infinite life and infinite damage", have:[["Heliod, Sun-Crowned"]], miss:{n:["Walking Ballista"], st:"claimed", deck:"Korvold"}},
+    {res:"Infinite lifegain", have:[["Ashnod's Altar"],["Mikaeus, the Unhallowed"]], miss:{n:["Valki, God of Lies","Tibalt, Cosmic Impostor"], st:"open"}},
+  ]
+};
+function longList(){
+  const d = JSON.parse(JSON.stringify(OLD));
+  const extra = ["Infinite mana","Infinite damage","Infinite card draw","Infinite creature tokens","Infinite life","Win the game","Infinite turns","Infinite storm count"];
+  for(let i=0;i<14;i++) d.inDeck.push({res:extra[i%8]+" (example "+(i+5)+")", cards:[["Example card "+(2*i+1)],["Example card "+(2*i+2)]]});
+  for(let i=0;i<16;i++){
+    const st=["open","unowned","claimed","proxy"][i%4];
+    d.away.push({res:extra[i%8]+" (example "+(i+6)+")", have:[["Example card "+(60+i)]], miss:{n:["Missing card "+(i+1)], st, deck: st==="claimed"?"Korvold":undefined}});
+  }
+  return d;
+}
+const STATES = {
+  firstLoad:   {label:"1 First open: loading", note:"No saved result. The tab shows a list-shaped skeleton and the words \"Checking this deck…\". It ends in the list (state 2) or a message (state 8). Never longer than 20 seconds."},
+  firstList:   {label:"2 First open: result", note:"The check finished. Two sections. The date reads \"Checked just now\"."},
+  later:       {label:"3 Later open", note:"The saved list shows at once. \"Checked 20 Nov\" and a Check again button. Add to deck works here."},
+  updating:    {label:"4 Deck changed: updating", note:"A card was added or removed since the last check. The saved list stays on screen, dimmed a little, with \"Updating…\" next to the date. It replaces itself when done. If it fails, state 7."},
+  again:       {label:"5 Check again running", note:"You pressed Check again. The button shows a spinner and reads \"Checking…\". The list stays."},
+  empty:       {label:"6 No combos found", note:"The check worked and Spellbook knows no combo for this deck, not even one card away."},
+  downSaved:   {label:"7 Spellbook down, saved list", note:"The saved list stays. \"Out of date\" label, one short message, and Try again. No spinner."},
+  downNone:    {label:"8 Spellbook down, nothing saved", note:"First open and Spellbook did not answer. \"Couldn't check combos\" and Try again. Never shown as \"no combos\"."},
+  long:        {label:"9 Long list", note:"Each section shows the first 10 combos, most popular first, then \"Show 12 more\"."},
+  faces:       {label:"10 Two-faced cards", note:"Both faces show: front name first, back name in grey after //. On a phone the name wraps, never cuts off. Look at Bala Ged Recovery and Valki, God of Lies."},
+};
+let S = {state:"later", w:"lap", out:"ok", data:null, toast:null, expanded:{in:false,away:false}, added:[], busy:null, retried:false};
+let timers=[];
+function later(fn,ms){timers.push(setTimeout(fn,ms))}
+function clearT(){timers.forEach(clearTimeout);timers=[]}
+
+function nameHTML(n){
+  return n.length>1
+    ? `<span class="front">${n[0]}</span> <span class="back">// ${n[1]}</span>`
+    : `<span class="front">${n[0]}</span>`;
+}
+function plain(n){return n.join(" // ")}
+function planned(name){return S.added.some(a=>a.miss.n[0]===name)}
+
+function badge(m){
+  if(m.st==="open")   return `<span class="badge open">${IC("ring")}Open</span><span class="reason">You own it, a free copy is in storage</span>`;
+  if(m.st==="proxy")  return `<span class="badge proxy">${IC("mask")}Proxy</span><span class="reason">You own a proxy, it is free</span>`;
+  if(m.st==="claimed")return `<span class="badge claimed">${IC("lock")}Claimed by ${m.deck}</span>`;
+  return `<span class="badge unowned">${IC("dnd")}Unowned</span>`;
+}
+function awayRow(c,i){
+  const m=c.miss, owned = m.st==="open"||m.st==="proxy";
+  const have = c.have.map(n=>`<li><span class="thumb" aria-hidden="true"></span><span class="nm">${nameHTML(n)}</span></li>`).join("");
+  const btn = owned
+    ? (S.busy===i
+        ? `<button class="btn" disabled aria-label="Adding ${plain(m.n)} to ${OLD.name}"><span class="spin"></span>Adding…</button>`
+        : `<button class="btn" data-add="${i}" aria-label="Add ${plain(m.n)} to deck, for the combo ${c.res}">${IC("plus")}Add to deck</button>`)
+    : "";
+  return `<article class="combo" aria-label="${c.res}, one card away">
+    <div class="res">${IC("bolt")}${c.res}</div>
+    <ul class="cards">${have}
+      <li class="missing"><span class="thumb" aria-hidden="true"></span>
+        <span class="nm"><span class="tag">Missing</span>${nameHTML(m.n)}</span>
+        <span class="side">${badge(m)}${btn}</span>
+      </li></ul>
+  </article>`;
+}
+function inRow(c){
+  const items = c.cards.map(n=>`<li><span class="thumb" aria-hidden="true"></span><span class="nm">${nameHTML(n)}</span>${planned(n[0])?`<span class="side"><span class="badge planned">${IC("ring")}Planned</span></span>`:""}</li>`).join("");
+  const hasPlanned = c.cards.some(n=>planned(n[0]));
+  return `<article class="combo" aria-label="${c.res}, in your deck">
+    <div class="res">${IC("bolt")}${c.res}</div>
+    <ul class="cards">${items}</ul>
+    ${hasPlanned?`<div class="also">Part of this combo is Planned. Sleeve the card to be able to play it.</div>`:""}
+  </article>`;
+}
+function skeleton(){
+  return `<div role="status" aria-live="polite" class="updating" style="margin:6px 0 12px"><span class="spin"></span>Checking this deck…</div>`
+   + [1,2,3].map(()=>`<div class="skelcombo" aria-hidden="true"><span class="skel" style="width:55%"></span><span class="skel" style="width:80%"></span><span class="skel" style="width:70%"></span></div>`).join("");
+}
+function section(key,title,sub,list,render){
+  const LIM=10, ex=S.expanded[key];
+  const shown = ex? list : list.slice(0,LIM);
+  const rest = list.length-shown.length;
+  return `<section aria-labelledby="h-${key}">
+    <div class="sect"><h4 id="h-${key}">${title}</h4><span class="n">${list.length}</span></div>
+    <p class="sub">${sub}</p>
+    ${list.length? shown.map(render).join("") : `<p class="sub" style="margin-top:-2px">${key==="in"?"No complete combo in this deck yet.":"No combo is exactly one card away."}</p>`}
+    ${rest>0?`<div class="moreRow"><button class="btn" data-more="${key}" aria-label="Show ${rest} more ${title.toLowerCase()} combos">Show ${rest} more</button></div>`:""}
+  </section>`;
+}
+function body(d, dim){
+  const inList = d.inDeck.concat(S.added.map(a=>({res:a.res,cards:a.have.concat([a.miss.n])})));
+  const away = d.away.filter(c=>!S.added.includes(c));
+  return `<div class="${dim?"dim":""}" ${dim?'aria-busy="true"':""}>
+    ${section("in","In your deck","Every card of the combo is in this deck's main list.",inList,inRow)}
+    ${section("away","One card away","One card is missing. The deck keeps all its colours.",away,(c)=>awayRow(c,d.away.indexOf(c)))}
+  </div>`;
+}
+function topbar(meta, btn){
+  return `<div class="bar"><h3>Combos</h3><span class="meta">${meta}</span>${btn}</div>
+  <p class="credit">Combos from <a href="https://commanderspellbook.com" target="_blank" rel="noopener">Commander Spellbook</a></p>`;
+}
+const checkBtn = `<button class="btn" data-check>Check again</button>`;
+const checkingBtn = `<button class="btn" disabled aria-label="Checking combos"><span class="spin"></span>Checking…</button>`;
+function view(){
+  const st=S.state, d=S.data||OLD;
+  if(st==="firstLoad") return topbar(`<span class="updating"><span class="spin"></span>Checking…</span>`, checkingBtn)+skeleton();
+  if(st==="firstList") return topbar(`Checked just now`, checkBtn)+body(d);
+  if(st==="later"||st==="faces") return topbar(`Checked 20 Nov`, checkBtn)+body(d);
+  if(st==="long") return topbar(`Checked 20 Nov`, checkBtn)+body(d);
+  if(st==="updating") return topbar(`<span role="status" class="updating"><span class="spin"></span>Updating… <span>Last checked 20 Nov</span></span>`, `<button class="btn" disabled>Check again</button>`)+body(d,true);
+  if(st==="again") return topbar(`<span role="status" class="updating">Checking…</span>`, checkingBtn)+body(d);
+  if(st==="empty") return topbar(`Checked just now`, checkBtn)+`<div class="block"><div class="big">${IC("bolt")}</div><h4>No combos found for this deck</h4><p>Commander Spellbook knows no combo that uses these cards, and none that is one card away.</p></div>`;
+  if(st==="downSaved") return topbar(`<span class="oodate">${IC("hist")}Out of date · Checked 20 Nov</span>`, `<button class="btn" data-check>Try again</button>`)
+     +`<div class="notice warn" role="status"><span class="ic">${IC("hist")}</span><span class="txt">Couldn't reach Commander Spellbook, so this is the list from 20 Nov.<small>Your deck and your cards are unchanged.</small></span></div>`+body(d);
+  if(st==="downNone") return topbar(``, ``)+`<div class="block crit" role="alert"><div class="big">${IC("err")}</div><h4>Couldn't check combos</h4><p>Commander Spellbook didn't answer. Nothing has changed in your deck.</p><button class="btn" data-check>Try again</button></div>`;
+}
+function render(){
+  const f=document.getElementById("frame");
+  f.className="frame"+(S.w==="phone"?" phone":"");
+  const t = S.toast;
+  f.innerHTML=`<div class="hdr"><div class="crumb">Decks</div><h2>${OLD.name}</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="false">Cards</button>
+      <button class="tab" role="tab" aria-selected="false">Strategy</button>
+      <button class="tab" role="tab" aria-selected="true" aria-controls="panel">Combos</button>
+      <button class="tab" role="tab" aria-selected="false">Analysis</button>
+    </div></div>
+    <div class="main" id="panel" role="tabpanel" aria-label="Combos"><div class="inner">${view()}</div></div>
+    ${t?`<div class="toastwrap"><div class="toast ${t.err?"err":""}" role="${t.err?"alert":"status"}"><span class="ic ${t.err?"err":"ok"}">${IC(t.err?"err":"ok")}</span><span>${t.msg}</span>${t.undo?`<button class="btn" data-undo>Undo</button>`:""}${t.retry?`<button class="btn" data-retry="${t.retry}">Try again</button>`:""}<button class="x" data-closetoast aria-label="Dismiss message">${IC("x")}</button></div></div>`:""}`;
+  document.getElementById("note").innerHTML="<b>"+STATES[S.state].label+".</b> "+STATES[S.state].note;
+  document.querySelectorAll("#states .seg").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===S.state));
+  document.querySelectorAll("[data-w]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.w===S.w));
+  document.querySelectorAll("[data-out]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.out===S.out));
+}
+function setState(s){
+  clearT();
+  S.state=s; S.toast=null; S.busy=null; S.added=[]; S.expanded={in:false,away:false};
+  S.data = s==="long"? longList() : OLD;
+  if(s==="firstLoad") later(()=>{S.state="firstList";render()},3500);
+  if(s==="again") later(()=>{S.state="later";render()},3500);
+  if(s==="updating") later(()=>{S.state="later";render()},4000);
+  render();
+  if(s==="faces"){later(()=>{const el=document.querySelector("#panel");const t=[...document.querySelectorAll(".nm")].find(e=>e.textContent.includes("Bala Ged"));if(t)t.scrollIntoView({block:"center"})},50)}
+}
+function doAdd(i){
+  const c=(S.data||OLD).away[i]; const m=c.miss;
+  S.busy=i; render();
+  later(()=>{
+    S.busy=null;
+    if(S.out==="ok"){
+      S.added.push(c);
+      S.toast={msg:`Added ${plain(m.n)} to ${OLD.name} as Planned. Sleeve it when you are ready.`,undo:true,last:c};
+    } else {
+      S.toast={err:true,msg:`Couldn't add ${plain(m.n)}. Nothing was changed.`,retry:i};
+    }
+    render();
+    const u=document.querySelector("[data-undo],[data-retry]"); if(u)u.focus();
+  },900);
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  if(t.dataset.s) return setState(t.dataset.s);
+  if(t.dataset.w){S.w=t.dataset.w;return render()}
+  if(t.dataset.out){S.out=t.dataset.out;return render()}
+  if(t.dataset.more){S.expanded[t.dataset.more]=true;return render()}
+  if(t.dataset.add!==undefined) return doAdd(+t.dataset.add);
+  if(t.dataset.retry!==undefined){S.toast=null;return doAdd(+t.dataset.retry)}
+  if(t.dataset.undo!==undefined){S.added=S.added.filter(a=>a!==S.toast.last);S.toast={msg:`Removed ${plain(S.toast.last.miss.n)} from ${OLD.name}.`};render();later(()=>{S.toast=null;render()},4000);return}
+  if(t.dataset.closetoast!==undefined){S.toast=null;return render()}
+  if(t.dataset.check!==undefined){
+    if(S.state==="downNone"||S.state==="downSaved"){
+      const was=S.state; S.state=was==="downNone"?"firstLoad":"again"; render();
+      later(()=>{S.state= was==="downNone"?"firstList":"later";render()},2500); return;
+    }
+    return setState("again");
+  }
+});
+const sb=document.getElementById("states");
+Object.keys(STATES).forEach(k=>{const b=document.createElement("button");b.className="seg";b.dataset.s=k;b.textContent=STATES[k].label;b.setAttribute("aria-pressed","false");sb.appendChild(b)});
+setState("later");
+</script>
+</body>
+</html>

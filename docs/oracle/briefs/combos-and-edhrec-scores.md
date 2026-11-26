@@ -1,5 +1,5 @@
 # Brief: Combos and EDHREC card scores
-Gate 1. Drafted 2026-11-22 by Gene. Status: awaiting owner approval. Nothing is built.
+Gate 1. Drafted 2026-11-22 by Gene. **Status: Gate 1 APPROVED 2026-11-22 (owner answered all seven questions, below).** Nothing is built.
 Audit (Gate 2): `docs/oracle/reports/2026-11-22-gene-combos-and-edhrec-scores-audit.md`
 
 ## What this is
@@ -76,3 +76,14 @@ Recommend: combos first, then scores. Combos fix a visible tab that has no worki
 Recommend: yes. Claude may ask for a check; Oracle fetches and saves the copy, and nothing in your collection or decks changes. Alternative: Claude can only read what the app already saved, and you press Check again in the app first. Trade-off: with the alternative, Claude sometimes answers "not checked yet, open the Combos tab first".
 
 **Q7 (new, from the audit). EDHREC's terms.** EDHREC's terms say personal, non-commercial use and no automated requests, and it has no official public interface. Oracle already uses it this way for Deck health. Recommend: keep requests few and slow (about 24 commanders, at most once per two weeks each, one at a time), and ask EDHREC for permission before any public, multi-user version. Alternative: drop EDHREC scores until that is answered. Do you want me to hold the scores slice until EDHREC replies, or go ahead for your own use?
+
+## Owner answers (2026-11-22) — Gate 1 APPROVED
+All seven recommendations were accepted, with these details.
+- **Q1. Claude only at first.** No new screen for scores. A small in-app note ("in 92% of decks") is a LATER item and needs a design first.
+- **Q2. Combo checks never expire by time.** They re-check only when the deck's cards change or the owner presses Check again. EDHREC scores count as fresh for 14 days.
+- **Q3. Add to deck is in the first version, only for a card the owner owns.** It adds a planned card; sleeve later as usual. A card claimed by another deck shows "Claimed by <deck>" with no button. The button needs its own undo check.
+- **Q4. EDHREC scores for every deck that has a commander** (about 24).
+- **Q5. Order: combos first, then scores as a separate slice.**
+- **Q6. Claude may trigger a fresh combo check or score refresh through the connector.** Nothing in the collection or decks changes.
+- **Q7. Go ahead for the owner's own use.** Keep EDHREC requests few and slow: about 24 commanders, at most once per two weeks each, one at a time, with identifiable and polite request headers if supported. **EDHREC permission must be asked before any public multi-user version.** (Also noted in the report.)
+Still needed before any build: Gate 3 design (Combos tab, Add to deck), owner approval for each hosted database change, and a throwaway rehearsal first.

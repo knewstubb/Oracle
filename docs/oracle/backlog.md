@@ -1,4 +1,5 @@
 # Oracle backlog
+Updated 22 November 2026 (fourth update: you approved the combos and EDHREC card scores brief; combos come first).
 Updated 22 November 2026 (third update: brief and audit drafted for combos and EDHREC card scores, awaiting your approval).
 Updated 22 November 2026 (second update, audit clean-up built but not merged: see the new section below; items for removed features corrected).
 Updated 22 November 2026 (deck rename, reorder and faster deck opening are finished and no longer listed).
@@ -65,10 +66,10 @@ The header, sidebar, Deck health and deck-page reviews should be considered toge
 - Account for commanders changing a card's role; for example, Urza makes artifacts into mana sources.
 - Allow a reference or "secret" commander; for example, use Norin's suggestions for a Rocco deck built around Norin.
 - Finish each deck's strategy, win conditions and bracket, and check that advice uses them.
-- Load EDHREC suggestions for the owner's commanders and deck styles. Brief drafted 22 Nov (Combos and EDHREC card scores), awaiting your approval.
+- Load EDHREC card scores for every deck with a commander, for Claude's answers only (no new screen). Brief approved 22 Nov; comes after combos, as its own piece. EDHREC requests stay few and slow; EDHREC's permission is needed before any public version. A small "in 92% of decks" note in the app is a later idea.
 - Improve matching between what cards produce and what a deck needs.
 - Compare suggestions using three real decks and the actual collection.
-- Add Commander Spellbook combo notes and fix the known combo-lookup issues. Brief drafted 22 Nov (Combos and EDHREC card scores), awaiting your approval; seven questions are in it.
+- Combos tab shows a saved list per deck: "In your deck" and "One card away", with Checked date, Check again, and an Add to deck button for cards you own (cards held by another deck say "Claimed by <deck>"). Claude gets the same lists and can ask for a fresh check. Brief approved 22 Nov; the screen design is next, then the build.
 - Add mana base maths to Deck health: land count including double-faced lands, colour balance, and the chance of too few or too many lands. (New 2026-11-19.)
 - Compare the bracket a deck's cards imply (Game Changers and known combos) with the bracket you set, and flag a mismatch. (New 2026-11-19.) The combos brief keeps what this will need, so it can follow later.
 

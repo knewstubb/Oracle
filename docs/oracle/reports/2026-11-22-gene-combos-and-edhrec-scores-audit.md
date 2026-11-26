@@ -120,3 +120,6 @@ The Combos tab is empty in practice: nothing in the app makes combos any more, a
 - Read-only code and document reads in the worktree (git, grep, file reads) — as cited above.
 - 11 read-only requests to public sources (list in section 5) — all answered; Spellbook confirmed both client bugs and the whole-deck request; EDHREC terms read.
 - No build, test run, migration, database call or write — none run.
+
+## Owner answers recorded 2026-11-22
+All seven brief questions answered and Gate 1 APPROVED (see the brief). Note: EDHREC permission must be asked before any public multi-user version; for now requests are few, slow, sequential, with identifiable polite headers if supported.

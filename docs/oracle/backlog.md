@@ -18,6 +18,7 @@ Decided so far: clean-up, then rename and reorder decks, then faster deck openin
 ## Polish waiting for your choice
 - Spacing differences from the Figma design, found by the 2026-11-22 check: the rail titles "Strategy & bracket" and "Deck health" sit 5 px too low (recommended first); the tab underline in the Deck settings window is 5 px too far; spacing and width of the line above Mana production differ; card group headings have less space than the design (that design frame is older, so confirm it first). You have not yet chosen which to fix.
 
+- Use the word "Open" instead of "Available" on the Cards tab, so a free card reads the same on the Combos tab and the Cards tab (your answer 22 Nov: stick with one word). Not done now; the Cards tab is unchanged until you approve the word change.
 ## Approved work being progressed
 
 - **Bigger Claude edits:** build or change a whole deck, move cards and undo the whole request in one click. Partly built; the stored-data change is still awaiting approval.

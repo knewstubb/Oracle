@@ -89,7 +89,9 @@ svg{width:1em;height:1em;flex:none;vertical-align:-.12em}
 .badge.proxy{--c:var(--proxy)}
 .badge.claimed{--c:var(--warn)}
 .badge.unowned{--c:var(--unowned)}
-.badge.planned{--c:var(--text2)}
+.badge.planned{--c:var(--text2);border-style:dashed}
+.badge.original{--c:var(--text2)}
+.badge.mb{--c:var(--text2)}
 .reason{color:var(--text2);font-size:var(--fs-sm)}
 .also{color:var(--text2);font-size:var(--fs-sm);margin-top:6px}
 /* ===== Skeleton ===== */
@@ -129,6 +131,9 @@ svg{width:1em;height:1em;flex:none;vertical-align:-.12em}
   <symbol id="i-lock" viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9z"/></symbol>
   <symbol id="i-dnd" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 11H7v-2h10z"/></symbol>
   <symbol id="i-mask" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M4 5c5 2 11 2 16 0v7c0 5-4 8-8 8s-8-3-8-8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 3"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path fill="currentColor" d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></symbol>
 </svg>
@@ -149,7 +154,7 @@ svg{width:1em;height:1em;flex:none;vertical-align:-.12em}
 </div>
 <p class="note" id="note"></p>
 <div class="stagewrap"><div class="frame" id="frame"></div></div>
-<p class="legend">Example data only (Prosper, Tomb Tyrant). Combos are real Commander Spellbook-style examples, but this page never calls anything. On a phone the tab list scrolls sideways; the Combos tab is hidden below the small breakpoint in the app today (see spec, question 3). Try: in "Later open", press Add to deck on Dockside Extortionist, then Undo.</p>
+<p class="legend">Example data only (Prosper, Tomb Tyrant). Combos are real Commander Spellbook-style examples, but this page never calls anything. On a phone the tab list scrolls sideways; the Combos tab is hidden below the small breakpoint in the app today (see spec, question 3). Every card in every combo has a status chip (Original, Planned, Proxy; the missing card shows Open, Proxy, Claimed by a deck, Unowned). Try: in "Later open", press Add to deck on Dockside Extortionist, then Undo; then on Mana Crypt, which is on the Maybeboard.</p>
 
 <script>
 const IC = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -164,7 +169,7 @@ const OLD = {
   away: [
     {res:"Infinite colorless mana", have:[["Basalt Monolith"],["Sol Ring"]], miss:{n:["Forsaken Monument"], st:"unowned"}},
     {res:"Infinite mana and infinite creature tokens", have:[["Temur Sabertooth"]], miss:{n:["Dockside Extortionist"], st:"open"}},
-    {res:"Infinite mana of any colour", have:[["Isochron Scepter"]], miss:{n:["Mana Crypt"], st:"proxy"}},
+    {res:"Infinite mana of any colour", have:[["Isochron Scepter"]], miss:{n:["Mana Crypt"], st:"proxy", mb:true}},
     {res:"Infinite life and infinite damage", have:[["Heliod, Sun-Crowned"]], miss:{n:["Walking Ballista"], st:"claimed", deck:"Korvold"}},
     {res:"Infinite lifegain", have:[["Ashnod's Altar"],["Mikaeus, the Unhallowed"]], miss:{n:["Valki, God of Lies","Tibalt, Cosmic Impostor"], st:"open"}},
   ]
@@ -203,16 +208,26 @@ function nameHTML(n){
 }
 function plain(n){return n.join(" // ")}
 function planned(name){return S.added.some(a=>a.miss.n[0]===name)}
+// Status of a card that is already in the deck. Original = real copy in the deck, Proxy = proxy in the deck, Planned = on the list, no copy yet.
+const CARD_ST = {"Thassa's Oracle":"proxy","Rings of Brighthearth":"planned","Mikaeus, the Unhallowed":"proxy","Sol Ring":"proxy","Ashnod's Altar":"planned"};
+function cardChip(name){
+  const st = planned(name) ? "planned" : (CARD_ST[name]||"original");
+  if(st==="planned") return `<span class="badge planned">${IC("plan")}Planned</span>`;
+  if(st==="proxy")   return `<span class="badge proxy">${IC("mask")}Proxy</span>`;
+  return `<span class="badge original">${IC("check")}Original</span>`;
+}
 
 function badge(m){
   if(m.st==="open")   return `<span class="badge open">${IC("ring")}Open</span><span class="reason">You own it, a free copy is in storage</span>`;
   if(m.st==="proxy")  return `<span class="badge proxy">${IC("mask")}Proxy</span><span class="reason">You own a proxy, it is free</span>`;
   if(m.st==="claimed")return `<span class="badge claimed">${IC("lock")}Claimed by ${m.deck}</span>`;
+  if(m.st==="unknown")return `<span class="badge claimed">${IC("err")}Couldn't check ownership</span>`;
   return `<span class="badge unowned">${IC("dnd")}Unowned</span>`;
 }
+function mbChip(m){return m.mb?`<span class="badge mb">${IC("list")}On your Maybeboard</span>`:""}
 function awayRow(c,i){
   const m=c.miss, owned = m.st==="open"||m.st==="proxy";
-  const have = c.have.map(n=>`<li><span class="thumb" aria-hidden="true"></span><span class="nm">${nameHTML(n)}</span></li>`).join("");
+  const have = c.have.map(n=>`<li><span class="thumb" aria-hidden="true"></span><span class="nm">${nameHTML(n)}</span><span class="side">${cardChip(n[0])}</span></li>`).join("");
   const btn = owned
     ? (S.busy===i
         ? `<button class="btn" disabled aria-label="Adding ${plain(m.n)} to ${OLD.name}"><span class="spin"></span>Adding…</button>`
@@ -223,17 +238,15 @@ function awayRow(c,i){
     <ul class="cards">${have}
       <li class="missing"><span class="thumb" aria-hidden="true"></span>
         <span class="nm"><span class="tag">Missing</span>${nameHTML(m.n)}</span>
-        <span class="side">${badge(m)}${btn}</span>
+        <span class="side">${mbChip(m)}${badge(m)}${btn}</span>
       </li></ul>
   </article>`;
 }
 function inRow(c){
-  const items = c.cards.map(n=>`<li><span class="thumb" aria-hidden="true"></span><span class="nm">${nameHTML(n)}</span>${planned(n[0])?`<span class="side"><span class="badge planned">${IC("ring")}Planned</span></span>`:""}</li>`).join("");
-  const hasPlanned = c.cards.some(n=>planned(n[0]));
+  const items = c.cards.map(n=>`<li><span class="thumb" aria-hidden="true"></span><span class="nm">${nameHTML(n)}</span><span class="side">${cardChip(n[0])}</span></li>`).join("");
   return `<article class="combo" aria-label="${c.res}, in your deck">
     <div class="res">${IC("bolt")}${c.res}</div>
     <ul class="cards">${items}</ul>
-    ${hasPlanned?`<div class="also">Part of this combo is Planned. Sleeve the card to be able to play it.</div>`:""}
   </article>`;
 }
 function skeleton(){
@@ -313,9 +326,9 @@ function doAdd(i){
     S.busy=null;
     if(S.out==="ok"){
       S.added.push(c);
-      S.toast={msg:`Added ${plain(m.n)} to ${OLD.name} as Planned. Sleeve it when you are ready.`,undo:true,last:c};
+      S.toast={msg:m.mb?`Moved ${plain(m.n)} to ${OLD.name} as Planned.`:`Added ${plain(m.n)} to ${OLD.name} as Planned. Sleeve it when you are ready.`,undo:true,last:c};
     } else {
-      S.toast={err:true,msg:`Couldn't add ${plain(m.n)}. Nothing was changed.`,retry:i};
+      S.toast={err:true,msg:m.mb?`Couldn't move ${plain(m.n)}. Nothing was changed.`:`Couldn't add ${plain(m.n)}. Nothing was changed.`,retry:i};
     }
     render();
     const u=document.querySelector("[data-undo],[data-retry]"); if(u)u.focus();
@@ -329,7 +342,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.more){S.expanded[t.dataset.more]=true;return render()}
   if(t.dataset.add!==undefined) return doAdd(+t.dataset.add);
   if(t.dataset.retry!==undefined){S.toast=null;return doAdd(+t.dataset.retry)}
-  if(t.dataset.undo!==undefined){S.added=S.added.filter(a=>a!==S.toast.last);S.toast={msg:`Removed ${plain(S.toast.last.miss.n)} from ${OLD.name}.`};render();later(()=>{S.toast=null;render()},4000);return}
+  if(t.dataset.undo!==undefined){S.added=S.added.filter(a=>a!==S.toast.last);S.toast={msg:S.toast.last.miss.mb?`Moved ${plain(S.toast.last.miss.n)} back to the Maybeboard.`:`Removed ${plain(S.toast.last.miss.n)} from ${OLD.name}.`};render();later(()=>{S.toast=null;render()},4000);return}
   if(t.dataset.closetoast!==undefined){S.toast=null;return render()}
   if(t.dataset.check!==undefined){
     if(S.state==="downNone"||S.state==="downSaved"){

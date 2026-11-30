@@ -1,49 +1,28 @@
+/**
+ * GET /api/decks/[id]/combos
+ *
+ * The saved combo list for one deck plus fresh facts (what the deck holds now, what the user owns).
+ * Never calls Commander Spellbook (contract docs/oracle/contracts/combos-tab.md section 6).
+ * The deck must belong to the signed-in user; a missing deck and someone else's deck give the same 404.
+ */
 import { NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
-
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+import { getCombosView } from '@/lib/combos/service'
+import { deckIsUsers, errorResponse } from '@/lib/combos/route-helpers'
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const authResult = await requireAuth()
   if (authResult instanceof Response) return authResult
-
-  const { id } = await params
-  const deckId = parseInt(id, 10)
-  if (isNaN(deckId)) {
-    return Response.json({ error: 'Invalid deck ID' }, { status: 400 })
+  const userId = authResult.id
+  const deckId = parseInt((await params).id, 10)
+  if (isNaN(deckId)) return errorResponse('INVALID_INPUT', 'Invalid deck ID', false, 400)
+  const client = createAdminClient()
+  const owned = await deckIsUsers(client, userId, deckId)
+  if (owned === 'error') return errorResponse('LOOKUP_FAILED', "Couldn't read your deck. Nothing has changed.", true, 500)
+  if (!owned) return errorResponse('NOT_FOUND', 'Deck not found', false, 404)
+  try {
+    return Response.json({ ok: true, combos: await getCombosView({ client }, userId, deckId) })
+  } catch {
+    return errorResponse('LOOKUP_FAILED', "Couldn't read your combos. Nothing has changed.", true, 500)
   }
-
-  const supabase = createAdminClient()
-
-  const { data: deck, error: deckErr } = await supabase
-    .from('decks')
-    .select('id')
-    .eq('id', deckId)
-    .maybeSingle()
-
-  if (deckErr) {
-    return Response.json({ error: deckErr.message }, { status: 500 })
-  }
-  if (!deck) {
-    return Response.json({ error: 'Deck not found' }, { status: 404 })
-  }
-
-  // Check for cached combos content
-  const { data: row } = await supabase
-    .from('deck_combos')
-    .select('content')
-    .eq('deck_id', deckId)
-    .maybeSingle()
-
-  if (row) {
-    try {
-      return Response.json(JSON.parse(row.content))
-    } catch {
-      // Invalid JSON
-    }
-  }
-
-  return Response.json({ error: 'No combos generated' }, { status: 404 })
 }

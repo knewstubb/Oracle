@@ -402,6 +402,50 @@ export type Database = {
           },
         ]
       }
+      deck_combo_checks: {
+        Row: {
+          checked_at: string
+          deck_fingerprint: string
+          deck_id: number
+          in_deck: Json
+          in_deck_total: number
+          one_away: Json
+          one_away_total: number
+          shape_version: number
+          user_id: string
+        }
+        Insert: {
+          checked_at?: string
+          deck_fingerprint: string
+          deck_id: number
+          in_deck?: Json
+          in_deck_total?: number
+          one_away?: Json
+          one_away_total?: number
+          shape_version?: number
+          user_id: string
+        }
+        Update: {
+          checked_at?: string
+          deck_fingerprint?: string
+          deck_id?: number
+          in_deck?: Json
+          in_deck_total?: number
+          one_away?: Json
+          one_away_total?: number
+          shape_version?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deck_combo_checks_deck_id_fkey"
+            columns: ["deck_id"]
+            isOneToOne: true
+            referencedRelation: "decks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deck_combos: {
         Row: {
           content: string
@@ -2195,6 +2239,19 @@ export type Database = {
       }
     }
     Functions: {
+      save_deck_combo_check: {
+        Args: {
+          p_deck_id: number
+          p_fingerprint: string
+          p_in_deck: Json
+          p_in_deck_total: number
+          p_one_away: Json
+          p_one_away_total: number
+          p_shape_version?: number
+          p_user_id: string
+        }
+        Returns: Json
+      }
       _default_storage_location_id: {
         Args: { p_user_id: string }
         Returns: number

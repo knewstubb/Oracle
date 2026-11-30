@@ -240,10 +240,14 @@ test.describe('Deck Detail', () => {
     await expect(page.locator('body')).not.toContainText('Application error')
   })
 
+  // Needs the test account (written, not yet run). The tab shows the saved list, the first check, or the error block;
+  // it must never show the old "No combos documented" text or sit on a spinner.
   test('combos tab loads', async ({ page }) => {
     await page.goto(deckUrl)
     await page.getByRole('tab', { name: 'Combos' }).click()
-    await page.waitForTimeout(2000)
+    await expect(page.getByRole('heading', { name: 'Combos' })).toBeVisible()
+    await expect(page.getByTestId('combos-panel').or(page.getByTestId('combos-empty')).or(page.getByTestId('combos-error'))).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('body')).not.toContainText('No combos documented')
     await expect(page.locator('body')).not.toContainText('Application error')
   })
 

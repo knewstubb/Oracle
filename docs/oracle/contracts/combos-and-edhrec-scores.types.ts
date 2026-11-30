@@ -94,8 +94,9 @@ export type ComboStaleReason = 'deck_changed' | 'source_unreachable' | 'source_b
 
 /** A combo card in an answer: the saved card plus fresh deck facts. */
 export interface ComboCardView extends ComboCardRef {
-  /** true = the card is in the deck's main list but only as a Planned card (no physical copy in the deck yet). Read fresh. */
-  plannedOnly: boolean
+  /** What the deck slot holds right now (read fresh): original = a real copy is in the deck, proxy = a proxy is in the deck,
+   *  planned = on the main list with no physical copy yet. A Planned card counts as in the deck (owner answer Q1). Every card row shows it as a chip. */
+  status: 'original' | 'planned' | 'proxy'
 }
 export interface InDeckComboView {
   variantId: string
@@ -111,6 +112,8 @@ export interface OneAwayComboView extends Omit<InDeckComboView, 'cards'> {
   missing: ComboCardRef & OwnershipInfo & {
     /** true = the card is on this deck's Maybeboard (spec Q4). Maybeboard cards never count as "in the deck". */
     onMaybeboard: boolean
+    /** The Maybeboard slot (deck_cards.id) when onMaybeboard, so the tab can move it to the main list and back. */
+    maybeboardCardId?: number
   }
 }
 
@@ -136,7 +139,7 @@ export type GetDeckCombosResponse = { ok: true; combos: DeckCombosView } | Route
 /** POST /api/decks/[id]/combos/check : body { force?: boolean }. Calls Spellbook only when needed (see combos-tab.md section 5). */
 export interface CheckDeckCombosRequest { force?: boolean }
 export type CheckDeckCombosResponse =
-  | { ok: true; combos: DeckCombosView; called: boolean /** false = the saved copy was current and no request was made */ }
+  | { ok: true; combos: DeckCombosView; called: boolean /** false = the saved copy was current and no request was made */; saveFailed?: true /** the check worked but saving it failed; the list is still shown */ }
   | RouteError & { combos?: DeckCombosView /** the last saved copy marked stale, when one exists */ }
 export interface RouteError {
   ok: false
@@ -151,6 +154,7 @@ export type ComboErrorCode =
   | 'SOURCE_UNAVAILABLE' // Spellbook down, slow past 20 s, or an unexpected answer. Never saved. Retryable
   | 'SOURCE_BUSY' // Spellbook answered 429, or the same-deck cooldown is running. Retryable later
   | 'SAVE_FAILED' // the check worked but saving failed; the new list is still returned, not saved
+  | 'LOOKUP_FAILED' // our own database read failed (deck, cards or saved check). Retryable
   | 'INVALID_INPUT'
 
 // ---------- EDHREC scores: saved shape (shared, ref_edhrec_card_scores) ----------

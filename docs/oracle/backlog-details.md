@@ -47,7 +47,6 @@ Source: read-only check `.agents/tasks/2026-11-22-figma-text-line-gap-check.md` 
 **Backlog from the trial (none started):**
 - Commander Spellbook combo notes as a separate small feature (trial showed 14 of 23 combo-only cards graded 2+). **2026-11-22: Gate 1 brief APPROVED** (`briefs/combos-and-edhrec-scores.md`); see COMBO-01 and EDH-01 below.
 - Unfiltered EDHREC build sync cannot read list-style tags (small fix).
-- `src/lib/spellbook-client.ts` bugs: reads the wrong field for card names; sorts least popular first. **Audit 2026-11-22:** both bugs confirmed against the live API; the file was deleted with the chat (commit `1e2dbf4`), so the fixes go into the new combo check.
 - Branch `import/review-polish` (11 import-review commits) was merged to main before the 2026-11-11 branch cleanup; branch deleted. Nothing pending.
 - T-57 migration `20261013120000` on branch `t57-deck-import-foil` is unapplied and sorts earlier than applied migrations; never run a blanket `db push`.
 

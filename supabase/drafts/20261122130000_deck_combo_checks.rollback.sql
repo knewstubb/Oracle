@@ -1,4 +1,4 @@
--- ROLLBACK for 20261122130000_deck_combo_checks.draft.sql. NOT APPLIED.
+-- ROLLBACK for 20261122130000_deck_combo_checks.draft.sql. APPLIED 2026-11-22.
 -- Removes: save_deck_combo_check and the table deck_combo_checks (with its index, policy and constraints). Nothing else.
 -- The saved checks are a copy that can be rebuilt by pressing Check again, but rebuilding costs one Spellbook request per deck,
 -- so this REFUSES while any row exists unless the session first runs:  SET oracle.confirm_drop_deck_combo_checks = 'yes';

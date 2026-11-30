@@ -25,7 +25,7 @@ CREATE TEMP TABLE _fp AS SELECT 'v1:' || repeat('a', 64) AS f1, 'v1:' || repeat(
 GRANT SELECT ON _fp TO PUBLIC;
 
 -- 1. APPLY
-\i supabase/drafts/20261122130000_deck_combo_checks.draft.sql
+\i supabase/migrations/20261122130000_deck_combo_checks.sql
 DO $$ BEGIN
   IF to_regclass('public.deck_combo_checks') IS NULL THEN RAISE EXCEPTION 'FAIL apply'; END IF;
   IF (SELECT count(*) FROM public.deck_combos) <> 1 THEN RAISE EXCEPTION 'FAIL old table changed'; END IF;
@@ -149,16 +149,16 @@ DO $$ BEGIN
 END $$;
 
 -- 10. EMPTY-TABLE ROLLBACK NEEDS NO CONFIRMATION; APPLY AGAIN AFTER ROLLBACK WORKS
-\i supabase/drafts/20261122130000_deck_combo_checks.draft.sql
+\i supabase/migrations/20261122130000_deck_combo_checks.sql
 \i supabase/drafts/20261122130000_deck_combo_checks.rollback.sql
-\i supabase/drafts/20261122130000_deck_combo_checks.draft.sql
+\i supabase/migrations/20261122130000_deck_combo_checks.sql
 DO $$ BEGIN
   IF to_regclass('public.deck_combo_checks') IS NULL THEN RAISE EXCEPTION 'FAIL re-apply'; END IF;
   RAISE NOTICE 'PASS apply, empty rollback without confirmation, apply again';
 END $$;
 -- 11. APPLYING TWICE IS REFUSED (draft is not idempotent on purpose)
 \set ON_ERROR_STOP off
-\i supabase/drafts/20261122130000_deck_combo_checks.draft.sql
+\i supabase/migrations/20261122130000_deck_combo_checks.sql
 \set ON_ERROR_STOP on
 ROLLBACK;
 DO $$ BEGIN

@@ -1,4 +1,4 @@
--- DRAFT FOR OWNER APPROVAL. NOT APPLIED. Do not run on the hosted database until the owner approves (after the rehearsal below).
+-- APPLIED to the hosted database on 2026-11-22 (owner approved; rolled-back smoke test first, then applied, then verified read-only). Hosted version number is the apply time; this file keeps 20261122130000.
 -- Feature: combos and EDHREC scores, slice 1 (saved combo check per deck). Brief: docs/oracle/briefs/combos-and-edhrec-scores.md
 -- Contract: docs/oracle/contracts/combos-tab.md (section 4). Audit: docs/oracle/reports/2026-11-22-gene-combos-and-edhrec-scores-audit.md
 -- Numbered after the latest migration in supabase/migrations/ (20261122120000_deck_order).

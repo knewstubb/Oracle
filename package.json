@@ -19,6 +19,7 @@
     "export:commander-context": "tsx scripts/export-commander-context.ts",
     "typecheck:commander-context-export": "tsc -p scripts/tsconfig.export-commander-context.json",
     "seed:scryfall": "tsx scripts/seed-scryfall-bulk.ts",
+    "wishlist:prices": "tsx scripts/refresh-wishlist-prices.ts",
     "sync:cards": "tsx scripts/sync-scryfall-printings.ts"
   },
   "dependencies": {

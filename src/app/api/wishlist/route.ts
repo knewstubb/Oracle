@@ -45,7 +45,7 @@ export async function GET() {
     total: totalOf(items),
     history,
     arrivals: arrivals ?? [],
-    pricesEnabled: isFetchEnabled(),
+    pricesEnabled: isFetchEnabled() || !!runs?.[0],
     lastRefresh: runs?.[0] ?? null,
   })
 }

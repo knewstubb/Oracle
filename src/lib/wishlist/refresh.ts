@@ -12,7 +12,7 @@ export type RefreshResult =
 export async function runPriceRefresh(
   admin: SupabaseClient,
   trigger: 'schedule' | 'button',
-  opts: { userId?: string; fetcher?: Fetcher; wait?: (ms: number) => Promise<unknown>; now?: number } = {},
+  opts: { userId?: string; fetcher?: Fetcher; wait?: (ms: number) => Promise<unknown>; now?: number; intervalMs?: number } = {},
 ): Promise<RefreshResult> {
   const db = admin as any
   if (!isFetchEnabled()) return { ran: false, reason: 'disabled' }
@@ -40,7 +40,7 @@ export async function runPriceRefresh(
 
   const { data: run } = await db.from('price_refresh_runs').insert({ trigger, cards_tried: todo.length }).select('id').single()
   const byName = new Map(todo.map((id) => [names.get(id)!, id]))
-  const batch = await fetchBatch(todo.map((id) => names.get(id)!), opts.fetcher ?? fetchListings, opts.wait)
+  const batch = await fetchBatch(todo.map((id) => names.get(id)!), opts.fetcher ?? fetchListings, opts.wait, opts.intervalMs)
 
   let ok = 0
   for (const r of batch.results) {

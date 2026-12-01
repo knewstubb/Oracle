@@ -57,6 +57,15 @@ describe('fetcher', () => {
     expect(parseListings({ results: [{ store: 'A', price: 1.5 }, { nope: 1 }, null, { store: 'B', price: 'x' }] })).toHaveLength(1)
     expect(parseListings('junk')).toEqual([])
   })
+  it('reads the real shop shape', () => {
+    const l = parseListings([
+      { store: 'NZ/CardMerchantNelson', title: 'Sol Ring', price: '$2.40', features: [], availableQty: null, url: 'u' },
+      { store: 'NZ/FetchTcg', title: 'Sol Ring (0286)', price: '$3.10', features: ['Foil'], availableQty: 1 },
+      { store: 'AU/Other', title: 'Sol Ring', price: '$1.00', features: [] },
+      { store: 'NZ/X', title: 'Sol Ringer', price: '$1.00', features: [] },
+    ], 'Sol Ring')
+    expect(l.map((x) => [x.storeName, x.priceCents, x.finish])).toEqual([['Card Merchant Nelson', 240, 'nonfoil'], ['Fetch Tcg', 310, 'foil']])
+  })
   it('spaces requests and stops the batch on a blocking error', async () => {
     const wait = vi.fn().mockResolvedValue(undefined)
     const seq: FetchOutcome[] = [{ ok: true, listings: [] }, { ok: false, reason: 'blocked', stop: true }]

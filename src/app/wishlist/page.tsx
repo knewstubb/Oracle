@@ -63,7 +63,7 @@ export default function WishlistPage() {
   const priceRefresh = useMutation({
     mutationFn: () => send('POST', '/api/wishlist/refresh'),
     onSuccess: (r: { ran: boolean; reason?: string }) => {
-      setMessage(r.ran ? 'Prices refreshed.' : r.reason === 'throttled' ? 'Prices were refreshed a moment ago. Try again in a while.' : r.reason === 'disabled' ? 'Price checking is switched off for now.' : 'Nothing to price yet.')
+      setMessage(r.ran ? 'Prices refreshed.' : r.reason === 'throttled' ? 'Prices were refreshed a moment ago. Try again in a while.' : r.reason === 'disabled' ? 'Prices are refreshed once a day from the owner\'s computer, not from this button yet.' : 'Nothing to price yet.')
       refresh()
     },
   })

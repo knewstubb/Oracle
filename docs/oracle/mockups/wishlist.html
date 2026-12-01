@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle · Wishlist (mockup)</title>
+<style>
+:root{--bg:#131316;--surf:#1A1A1E;--hover:#212126;--bd:#35353A;--bds:#262629;--text:#E8E8EA;--t2:#9C9CA3;--accent:#1D9E75;--wish:#E8C14A;--unowned:#EF44BF;--claim:#F5880B;--warn:#EF9F27}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0d;color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ctl{position:sticky;top:0;z-index:5;background:#000;border-bottom:1px solid var(--bd);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.ctl h1{font-size:14px;margin:0}.lbl{color:var(--t2);font-size:12px}
+.seg{border:1px solid var(--bd);background:var(--surf);border-radius:6px;padding:6px 10px;font-size:12px;min-height:32px}
+.seg[aria-pressed=true]{background:var(--text);color:#111;border-color:var(--text)}
+.note{max-width:1100px;margin:14px auto;padding:0 16px;color:var(--t2);font-size:12px}.note b{color:var(--text)}
+h3.cap{max-width:1100px;margin:22px auto 8px;padding:0 16px;font-size:14px}
+.frame{max-width:1100px;margin:0 auto 16px;background:var(--bg);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.top{display:flex;gap:18px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--bds)}
+.top b{font-size:15px}.top a{color:var(--t2);text-decoration:none}.top a.on{color:var(--text);border-bottom:2px solid var(--accent);padding-bottom:2px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--wish);margin-left:4px}
+.head{padding:16px 20px 8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.head h2{margin:0;font-size:20px;flex:1}
+.btn{border:1px solid var(--bd);background:var(--surf);border-radius:8px;padding:8px 12px;min-height:36px;font-size:13px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#04140e;font-weight:600}
+.asof{color:var(--t2);font-size:12px}
+.filters{padding:4px 20px 12px;display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--bd);border-radius:999px;padding:5px 11px;font-size:12px;background:none;min-height:30px}
+.chip[aria-pressed=true]{background:var(--hover);border-color:var(--text)}
+.banner{margin:0 20px 10px;padding:8px 12px;border:1px solid var(--warn);background:rgba(239,159,39,.12);color:var(--warn);border-radius:8px;font-size:12px;display:none}
+.frame[data-p=failed] .banner,.frame[data-p=stale] .banner{display:block}
+.row{display:grid;grid-template-columns:44px 1fr 120px 190px 36px;gap:12px;align-items:center;padding:10px 20px;border-top:1px solid var(--bds)}
+.th{width:44px;height:60px;border-radius:5px;background:linear-gradient(135deg,#2a2a31,#1c1c21);border:1px solid var(--bd)}
+.nm{font-weight:600}.sub{color:var(--t2);font-size:12px;margin-top:2px}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:5px;padding:1px 6px;margin-right:4px;color:var(--t2)}
+.tag.cl{border-color:#7b6cd9;color:#b3a8f5}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--bd);border-radius:8px}
+.qty button{background:none;border:0;width:32px;height:32px}.qty span{min-width:22px;text-align:center}
+.price{text-align:right}.price b{font-size:14px}.price .s{color:var(--t2);font-size:12px}
+.price .alt{color:var(--t2);font-size:11px}
+.price .na{color:var(--t2)}
+.frame[data-p=failed] .price .val{display:none}
+.frame:not([data-p=failed]) .price .none{display:none}
+.x{background:none;border:0;color:var(--t2);font-size:18px;min-height:36px}
+.foot{position:sticky;bottom:0;border-top:1px solid var(--bd);background:#17171a;padding:12px 20px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.foot b{font-size:16px}
+.got{padding:10px 20px;border-top:1px solid var(--bds);color:var(--t2);font-size:13px}
+.got ul{margin:6px 0 0;padding-left:18px}.got a{color:var(--text)}
+.toast{margin:10px 20px;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:rgba(29,158,117,.12);font-size:13px}
+/* deck */
+.deck .dh{padding:14px 20px;border-bottom:1px solid var(--bds);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.deck .dh h2{margin:0;font-size:18px}
+.drow{display:grid;grid-template-columns:44px 1fr auto auto 32px;gap:12px;align-items:center;padding:8px 20px;border-top:1px solid var(--bds);position:relative}
+.badge{display:inline-flex;align-items:center;gap:5px;border:1px solid;border-radius:999px;padding:2px 9px;font-size:12px}
+.b-un{color:var(--unowned);border-color:var(--unowned);background:rgba(239,68,191,.08)}
+.b-cl{color:var(--claim);border-color:var(--claim);background:rgba(245,136,11,.08)}
+.b-ok{color:var(--accent);border-color:var(--accent)}
+.heart{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--wish);color:var(--wish);background:rgba(232,193,74,.1);position:relative}
+.heart svg{width:15px;height:15px}
+.heart .tip{display:none;position:absolute;right:0;top:34px;width:240px;background:#000;border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--text);z-index:3;text-align:left}
+.heart:hover .tip,.heart:focus .tip{display:block}
+.slot{width:28px}
+.menu{margin:8px 20px 14px;display:inline-block;background:#000;border:1px solid var(--bd);border-radius:8px;padding:4px;min-width:220px}
+.menu div{padding:8px 10px;border-radius:6px;font-size:13px}.menu .hi{background:var(--hover)}
+@media(max-width:760px){.row{grid-template-columns:44px 1fr 36px}.row .q,.row .price{grid-column:2}}
+</style>
+</head>
+<body>
+<div class="ctl"><h1>Wishlist mockup</h1>
+<span class="lbl">Prices:</span>
+<button class="seg" data-set="ok" aria-pressed="true">Loaded</button>
+<button class="seg" data-set="stale" aria-pressed="false">Old (2 days)</button>
+<button class="seg" data-set="failed" aria-pressed="false">Couldn't update</button>
+</div>
+<div class="note"><b>Placeholder data.</b> Card names are real; prices, store names and who is in Auckland are invented. Prices are NZD. Not part of the app. Spec: <b>docs/oracle/specs/wishlist.md</b>.</div>
+
+<h3 class="cap">1. Wishlist page</h3>
+<div class="frame" id="page" data-p="ok">
+  <div class="top"><b>Oracle</b><a href="#">Decks</a><a href="#">Collection</a><a class="on" href="#">Wishlist<span class="dot" title="2 cards arrived since you last looked"></span></a></div>
+  <div class="head"><h2>Wishlist <span class="asof">· 16 cards</span></h2>
+    <span class="asof" id="asof">Prices as of 2 hours ago</span>
+    <button class="btn">Refresh prices</button><button class="btn pri">Add cards ▾</button></div>
+  <div class="banner" id="banner"></div>
+  <div class="filters"><button class="chip" aria-pressed="false">All</button><button class="chip" aria-pressed="true">Korvold</button><button class="chip" aria-pressed="false">Muldrotha</button><button class="chip" aria-pressed="false">General</button><button class="chip" aria-pressed="false">Added by Claude</button></div>
+
+  <div class="row"><div class="th"></div><div><div class="nm">Rhystic Study</div><div class="sub"><span class="tag">for Korvold</span><span class="tag cl">Added by Claude · 28 Nov</span></div><div class="sub">Any printing · Any finish · “Draws off every opponent”</div></div>
+    <div class="q"><div class="qty"><button aria-label="Fewer">−</button><span>1</span><button aria-label="More">+</button></div></div>
+    <div class="price"><span class="val"><b>$78.00</b> <span class="s">· Auckland Store 1</span><div class="alt">Cheaper elsewhere: $74.50 · Store X</div></span><span class="none na">Prices unavailable</span></div><button class="x" aria-label="Remove">×</button></div>
+
+  <div class="row"><div class="th"></div><div><div class="nm">Sol Ring</div><div class="sub"><span class="tag">for Korvold</span><span class="tag">Added by you · 27 Nov</span></div><div class="sub">Any printing · Foil only</div></div>
+    <div class="q"><div class="qty"><button>−</button><span>1</span><button>+</button></div></div>
+    <div class="price"><span class="val"><b>$12.50</b> <span class="s">· Auckland Store 2</span></span><span class="none na">Prices unavailable</span></div><button class="x" aria-label="Remove">×</button></div>
+
+  <div class="row"><div class="th"></div><div><div class="nm">Mana Crypt</div><div class="sub"><span class="tag">General</span><span class="tag">Added by you · 20 Nov</span></div><div class="sub">Any printing · Any finish</div></div>
+    <div class="q"><div class="qty"><button>−</button><span>1</span><button>+</button></div></div>
+    <div class="price"><span class="val"><b>$310.00</b> <span class="s">· Not in Auckland: Store Y</span></span><span class="none na">Prices unavailable</span></div><button class="x" aria-label="Remove">×</button></div>
+
+  <div class="row"><div class="th"></div><div><div class="nm">Beast Within</div><div class="sub"><span class="tag">for Korvold</span><span class="tag cl">Added by Claude · 30 Nov</span></div><div class="sub">Any printing · Any finish</div></div>
+    <div class="q"><div class="qty"><button>−</button><span>2</span><button>+</button></div></div>
+    <div class="price"><span class="na">No price yet</span></div><button class="x" aria-label="Remove">×</button></div>
+
+  <div class="foot"><div><b id="tot">Total: $413.00</b> <span class="asof">NZD for 3 of 4 cards shown · 1 has no price yet (left out)</span></div><div class="asof">Claude can remove only the cards it added</div></div>
+  <div class="got"><b>Got it (3)</b> · cards that arrived in your collection or were removed
+    <ul><li>Cyclonic Rift — now in your collection (imported 29 Nov) · <a href="#">Put back</a></li><li>Smothering Tithe — removed by Claude · <a href="#">Put back</a></li></ul></div>
+  <div class="toast">After an import: “2 cards from your wishlist are now in your collection: Cyclonic Rift, Swords to Plowshares. They've been taken off the list.”</div>
+</div>
+
+<h3 class="cap">2. Deck view: the heart next to the normal status</h3>
+<div class="frame deck">
+  <div class="dh"><h2>Korvold, Fae-Cursed King</h2><span class="asof">Hover the hearts</span><button class="chip">Wishlist 3</button></div>
+  <div class="drow"><div class="th"></div><div><div class="nm">Rhystic Study</div><div class="sub">Enchantment</div></div>
+    <span class="badge b-un">⊖ Unowned</span>
+    <span class="heart" tabindex="0" aria-label="On your wishlist"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.5 6.4 4.5c2 0 3.7 1.1 5.6 3.2 1.900-2.100 3.600-3.200 5.600-3.200 3.700 0 5.500 3.900 4 7.300C19.500 16.400 12 21 12 21z"/></svg><span class="tip"><b>On your wishlist</b><br>1 for this deck · added by Claude<br>Cheapest in Auckland: $78.00</span></span><span class="slot"></span></div>
+  <div class="drow"><div class="th"></div><div><div class="nm">Sol Ring</div><div class="sub">Artifact</div></div>
+    <span class="badge b-cl">◈ In decks</span>
+    <span class="heart" tabindex="0" aria-label="On your wishlist"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.5 6.4 4.5c2 0 3.7 1.1 5.6 3.2 1.900-2.100 3.600-3.200 5.600-3.200 3.700 0 5.500 3.900 4 7.300C19.500 16.400 12 21 12 21z"/></svg><span class="tip"><b>On your wishlist</b><br>1 foil · added by you<br>Cheapest in Auckland: $12.50</span></span><span class="slot"></span></div>
+  <div class="drow"><div class="th"></div><div><div class="nm">Arcane Signet</div><div class="sub">Artifact</div></div>
+    <span class="badge b-ok">✓ Original</span><span class="slot"></span><span class="slot"></span></div>
+  <div class="drow"><div class="th"></div><div><div class="nm">Beast Within</div><div class="sub">Instant</div></div>
+    <span class="badge b-un">⊖ Unowned</span>
+    <span class="heart" tabindex="0" aria-label="On your wishlist"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.5 6.4 4.5c2 0 3.7 1.1 5.6 3.2 1.900-2.100 3.600-3.200 5.600-3.200 3.700 0 5.500 3.900 4 7.300C19.500 16.400 12 21 12 21z"/></svg><span class="tip"><b>On your wishlist</b><br>2 for this deck · added by Claude<br>No price yet</span></span><span class="slot"></span></div>
+  <div class="drow"><div class="th"></div><div><div class="nm">Lightning Greaves</div><div class="sub">Artifact · card menu open →</div></div>
+    <span class="badge b-un">⊖ Unowned</span><span class="slot"></span><span class="slot"></span></div>
+  <div class="menu"><div>Move to another deck</div><div class="hi">♡ Add to wishlist (for Korvold)</div><div>Remove from deck</div></div>
+</div>
+<div class="note">The status badge says whether you have the card; the heart says you plan to buy it. They are independent, so a card can be both Unowned and wished, or In decks (owned, but you want a second copy) and wished.</div>
+
+<script>
+const page=document.getElementById('page');
+const txt={ok:'Prices as of 2 hours ago',stale:'Prices as of 2 days ago',failed:'Prices unavailable'};
+const ban={stale:"Couldn't update prices today. Showing prices from 2 days ago.",failed:"Couldn't update prices. Your wishlist still works; totals aren't available right now."};
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-set]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const k=b.dataset.set;page.dataset.p=k;
+  document.getElementById('asof').textContent=txt[k];
+  document.getElementById('banner').textContent=ban[k]||'';
+  document.getElementById('tot').textContent=k==='failed'?'Total not available':'Total: $413.00';
+});
+</script>
+</body>
+</html>

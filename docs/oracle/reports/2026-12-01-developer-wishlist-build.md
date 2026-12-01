@@ -32,3 +32,11 @@ The Wishlist page, the gold heart in deck lists, the add flows (type a name, pas
 - npx vitest run src/lib src/components — pass (wishlist logic and tool tests added)
 - npx tsc --noEmit (src) — clean; eslint on changed files — no errors; npm run build — pass
 - Migration run on a throwaway local Postgres: add, raise, partial arrival, full arrival, Claude-only removal all behaved
+
+## Update 2026-12-01 (price source, after permission)
+Status: PARTIAL
+- Migration 20261201100000_wishlist is now APPLIED to the hosted database with the owner's explicit approval.
+- Endpoint found: the shop's own page script calls https://api.mtgsingles.co.nz/MtgSingle?query=<name>&isSinglesOnly=true. Fetcher now defaults to it (MTGSINGLES_SEARCH_URL can override).
+- Verified with ONE request: the endpoint answers our identified request (User-Agent "OracleApp ...") with a Cloudflare 403 block page. I did not disguise the request as a browser. Live fetching therefore stays OFF (WISHLIST_PRICE_FETCH_ENABLED unset). The response shape is still unverified.
+- Owner must: ask mtgsingles to allow-list the "OracleApp" user agent / our server (or give an API key or an unprotected endpoint), then set WISHLIST_PRICE_FETCH_ENABLED=true in Vercel. Politeness already built in: 1 request per 1.1 s, daily cron, 30-minute Refresh cooldown, stops on 429/403, only cards on active wishlists.
+- Not built: import-line "Add to wishlist" (the import review has no way to leave a line out of the import yet; adding it means changing the import save step, a separate slice). Buying List has no screen (it is a Claude tool); Claude can already add those cards with wishlist_add.

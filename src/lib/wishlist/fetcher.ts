@@ -20,11 +20,12 @@ export function isFetchEnabled(env: Record<string, string | undefined> = process
   return env.WISHLIST_PRICE_FETCH_ENABLED === 'true'
 }
 
-// PLACEHOLDER: the real search endpoint is unpublished and has not been verified. Set it only after permission.
+// The site's own search service (found in its public page script). As of 2026-12-01 it answers our identified
+// requests with a Cloudflare 403, so live fetching needs the shop to allow-list us; the response shape is unverified.
+export const MTGSINGLES_DEFAULT_SEARCH_URL = 'https://api.mtgsingles.co.nz/MtgSingle'
 export function buildSearchUrl(cardName: string, env: Record<string, string | undefined> = process.env): string | null {
-  const base = env.MTGSINGLES_SEARCH_URL
-  if (!base) return null
-  return `${base}${base.includes('?') ? '&' : '?'}q=${encodeURIComponent(cardName)}`
+  const base = env.MTGSINGLES_SEARCH_URL || MTGSINGLES_DEFAULT_SEARCH_URL
+  return `${base}${base.includes('?') ? '&' : '?'}query=${encodeURIComponent(cardName)}&isSinglesOnly=true`
 }
 
 /** Defensive: accepts an array (or {results|listings|data: []}) and skips any entry that does not look right. */

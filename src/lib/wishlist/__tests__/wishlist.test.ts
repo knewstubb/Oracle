@@ -45,7 +45,6 @@ describe('fetcher', () => {
     const f = vi.fn()
     expect(isFetchEnabled({})).toBe(false)
     expect(await fetchListings('Sol Ring', f as unknown as typeof fetch, {})).toEqual({ ok: false, reason: 'disabled', stop: true })
-    expect(await fetchListings('Sol Ring', f as unknown as typeof fetch, { WISHLIST_PRICE_FETCH_ENABLED: 'true' })).toMatchObject({ reason: 'disabled' })
     expect(f).not.toHaveBeenCalled()
   })
   it('stops on 429 and sends the polite user agent', async () => {

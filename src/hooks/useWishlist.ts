@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback } from 'react'
+import { toast } from 'sonner'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 interface WishItem { id: number; card_name: string }
@@ -31,8 +32,11 @@ export function useWishlist() {
   const has = useCallback((name: string) => byName.has(name.toLowerCase()), [byName])
   const toggle = (cardName: string, deckId: number) => {
     const ids = byName.get(cardName.toLowerCase())
-    if (ids?.length) remove.mutate(ids)
-    else add.mutate({ cardName, deckId })
+    if (ids?.length) {
+      remove.mutate(ids, { onSuccess: () => toast.success(`Removed ${cardName} from your wishlist`) })
+    } else {
+      add.mutate({ cardName, deckId }, { onSuccess: () => toast.success(`Added ${cardName} to your wishlist`) })
+    }
   }
   return { has, toggle }
 }

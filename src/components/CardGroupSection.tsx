@@ -1071,6 +1071,7 @@ function CardRowKebab({
   onOpenDetails,
 }: CardRowKebabProps) {
   const [open, setOpen] = useState(false)
+  const wishlist = useWishlist()
   const commanderActions = useCommanderActions()
   const offered = card && commanderActions ? commanderActions.actionsFor(card) : []
   const [printingPickerOpen, setPrintingPickerOpen] = useState(false)
@@ -1307,6 +1308,14 @@ function CardRowKebab({
               Edit card instance
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => { setOpen(false); wishlist.toggle(cardName, deckId) }}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-[length:var(--fs-xs)] text-foreground transition-colors hover:bg-white/[0.05]"
+          >
+            <Heart className="size-3" />
+            {wishlist.has(cardName) ? 'Remove from wishlist' : 'Add to wishlist'}
+          </button>
           <button
             type="button"
             onClick={() => { setPrintingPickerOpen(true); setOpen(false) }}

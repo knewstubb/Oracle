@@ -1,4 +1,4 @@
--- NOT APPLIED. Needs the owner's explicit approval first; run on a throwaway database before the hosted one.
+-- APPLIED to the hosted database on 2026-12-01 with the owner's explicit approval (migration name "wishlist").
 -- Feature: Wishlist. Spec: docs/oracle/specs/wishlist.md. Brief: docs/oracle/briefs/wishlist.md.
 -- Replaces supabase/drafts/20261117200400_cc18_wishlist.draft.sql (CC-18b); that draft must not also be applied.
 -- Numbered after the latest migration, 20261122120000_deck_order.

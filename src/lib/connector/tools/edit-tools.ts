@@ -218,7 +218,7 @@ async function submit(ctx: EditContext, action: ChangeAction, payload: Record<st
 const notFoundCard = (name: string): ToolOutput => editError('card_not_found', `Oracle could not find a card called "${name}". Nothing was changed. Check the spelling.`)
 
 /** Resolve names five at a time. Returns the first failure so the whole request is refused, never half-done. */
-async function resolveNames(ctx: EditContext, names: string[], printingId?: string): Promise<{ ok: true; cards: Map<string, ResolvedCard>; warnings: string[] } | { ok: false; out: ToolOutput }> {
+export async function resolveNames(ctx: EditContext, names: string[], printingId?: string): Promise<{ ok: true; cards: Map<string, ResolvedCard>; warnings: string[] } | { ok: false; out: ToolOutput }> {
   const unique = [...new Set(names.map((n) => n.trim()))]
   const cards = new Map<string, ResolvedCard>()
   const warnings: string[] = []

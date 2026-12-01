@@ -38,6 +38,7 @@ interface NavItem {
 const mainNavItems: NavItem[] = [
   { label: 'Decks', href: '/' },
   { label: 'Collection', href: '/collection' },
+  { label: 'Wishlist', href: '/wishlist' },
 ]
 
 const toolsMenuItems: NavItem[] = [

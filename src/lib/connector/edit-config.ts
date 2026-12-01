@@ -36,9 +36,11 @@ export const CONNECTOR_WRITE_TOOLS = [
   'create_proxy_for_slot',
   'request_card_move',
   'undo_change',
+  'wishlist_add',
+  'wishlist_remove',
 ] as const
 
-export const CONNECTOR_READ_TOOLS_B = ['get_change_status', 'list_recent_changes'] as const
+export const CONNECTOR_READ_TOOLS_B = ['get_change_status', 'list_recent_changes', 'list_wishlist'] as const
 
 /** Only these two may say destructiveHint: true (they can take a card off a deck list; neither can touch the collection). */
 export const DESTRUCTIVE_HINT_TOOLS = ['remove_cards_from_deck', 'undo_change'] as const

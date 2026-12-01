@@ -10,6 +10,7 @@ import { getBuyingList, getBuyingListInput } from './get-buying-list'
 import type { ToolContext, ToolOutput } from './common'
 import type { EditContext } from '../user-client'
 import * as E from './edit-tools'
+import * as W from './wishlist-tools'
 
 export const READ_ONLY_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const
 
@@ -58,8 +59,11 @@ export const CONNECTOR_TOOLS: ConnectorTool[] = [
   edit('create_proxy_for_slot', 'Make one proxy copy for a deck slot that has no copy. Only the owner can undo this, in Oracle. Always send reason: one plain sentence saying why you are making this change (at most 200 characters, no line breaks); the owner reads it next to "Changed by Claude" in Recent changes and in the deck\'s History, and a request without one is refused.', E.createProxyInput, E.createProxyForSlot),
   edit('request_card_move', 'Ask to move a sleeved copy from the deck it is in to another deck. The move goes straight through, no approval needed, and the owner can undo it in Oracle for 7 days (only the owner can undo a move). Use it only when the owner asked to move that specific copy; building from unused cards uses free copies only. Always send reason: one plain sentence saying why you are making this change (at most 200 characters, no line breaks); the owner reads it next to "Changed by Claude" in Recent changes and in the deck\'s History, and a request without one is refused.', E.requestMoveInput, E.requestCardMove),
   edit('undo_change', 'Undo an earlier change made through this connection, by group_id, within 7 days. Refused when the deck changed since, or for adds to the collection, proxies, moves and deck creation (only the owner can undo those), or for changes over 200 cards. Nothing is partly undone.', E.undoInput, E.undoChange, true),
+  edit('wishlist_add', 'Add cards to the owner\'s wishlist: cards they want to buy but do not own. Use it when you suggest an upgrade the owner does not have, or when the owner asks you to wishlist something. Send all cards for one job in ONE call (up to 100). Each card has a name, an optional quantity (default 1), an optional deck_id (the deck it is wanted for; leave out for a general entry) and an optional short note. Printing and finish are left open on purpose: any version counts, including foil, and the owner chooses later. Adding a card already on the wishlist for the same deck raises its quantity. A wishlist entry is not a copy and changes no deck, count or allocation; to also put the card in a deck, use add_cards_to_deck separately. When the owner later adds the card to their collection, the entry removes itself. You cannot see shop prices.', W.wishlistAddInput, W.wishlistAdd),
+  edit('wishlist_remove', 'Remove wishlist entries by id (from list_wishlist). You can only remove entries Claude added; entries the owner added are never removed by Claude (they come back in not_removed_ids). Removing is soft: the owner can put an entry back on the Wishlist page.', W.wishlistRemoveInput, W.wishlistRemove),
   readB('get_change_status', 'Check whether a change that was waiting for the owner\'s yes has been approved, declined, expired or cancelled. Read-only.', E.changeStatusInput, E.getChangeStatus),
   readB('list_recent_changes', 'List the changes made through Oracle in the last 7 days, the reason given for each (older changes have none) and whether Claude can undo each. Read-only.', E.listRecentInput, (ctx) => E.listRecentChanges(ctx)),
+  readB('list_wishlist', 'List the owner\'s current wishlist: id, card name, quantity, the deck it is wanted for (deck_id, null for a general entry), a note, who added it, and whether Claude may remove it (removable_by_claude). No prices. Read-only.', W.listWishlistInput, W.listWishlist),
 ]
 
 export function toJsonSchema(schema: z.ZodType): Record<string, unknown> {

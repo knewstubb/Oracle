@@ -60,6 +60,17 @@ export type ApproveResult =
 export type DeclineResult = { success: boolean; outcome: string }
 export type ReenableRpcResult = { success: boolean; error?: 'not_found' | 'needs_reconnect'; already_on?: boolean }
 export type ConnectionRow = { id: string; client_id: string; client_name: string | null; created_at: string; last_used_at: string | null; revoked_at: string | null }
+export interface WishlistAddResult {
+  success: boolean
+  count: number
+  results: { id: number; oracle_id: string; card_name: string; outcome: 'added' | 'raised' }[]
+}
+export interface WishlistRemoveResult {
+  success: boolean
+  count: number
+  removed_ids: number[]
+  not_removed_ids: number[]
+}
 export type RevokeRpcResult = { success: boolean; client_id: string | null; cancelled_pending: number }
 
 export interface ResolvedCard {
@@ -93,6 +104,10 @@ export interface Gateway {
   approve(userId: string, pendingId: string): Promise<GatewayResult<ApproveResult>>
   decline(userId: string, pendingId: string): Promise<GatewayResult<DeclineResult>>
   movedSlots(userId: string, deckId: number): Promise<GatewayResult<MovedSlot[]>>
+  /** Wishlist: add cards (a card already wished has its quantity raised). Claude's own entries are tagged added_by claude. */
+  wishlistAdd(a: { userId: string; connectionId: string; items: Record<string, unknown>[] }): Promise<GatewayResult<WishlistAddResult>>
+  /** Wishlist: soft-remove entries by id; the database only removes rows Claude itself added. */
+  wishlistRemove(a: { userId: string; connectionId: string; ids: number[] }): Promise<GatewayResult<WishlistRemoveResult>>
   revoke(userId: string, connectionId: string): Promise<GatewayResult<RevokeRpcResult>>
   /** Newest connection row, switched off or not. Null when Claude was never connected. */
   latestConnection(userId: string): Promise<GatewayResult<ConnectionRow | null>>

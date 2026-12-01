@@ -20,7 +20,8 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { applyStatusPatch, type StatusPatch } from '@/lib/generic-status-patch'
-import { ChevronDown, ChevronRight, Tags, MoreVertical, Trash2, GripVertical, Sparkles, Check, AlertCircle, Crown, Pencil, Info } from 'lucide-react'
+import { ChevronDown, ChevronRight, Tags, MoreVertical, Trash2, GripVertical, Sparkles, Check, AlertCircle, Crown, Pencil, Info, Heart } from 'lucide-react'
+import { useWishlist } from '@/hooks/useWishlist'
 import { useCommanderActions } from '@/hooks/useCommanderActions'
 import { actionLabel } from '@/lib/commander-card-actions'
 import { toast } from 'sonner'
@@ -276,6 +277,8 @@ function UnifiedCardRow({
   const isMobile = useIsMobile()
   const cardWindow = useCardDetails()
   const movedSlot = useMovedSlots(deckId).get(card.id)
+  const wishlist = useWishlist()
+  const wished = wishlist.has(card.card_name)
 
   const { triggerProps } = useCardHoverPreview({
     scryfallId: card.scryfall_id,
@@ -419,6 +422,12 @@ function UnifiedCardRow({
         </span>
       )}
 
+      {wished && (
+        <Heart className="size-3.5 shrink-0 text-[#E8C14A]" fill="#E8C14A" aria-label="On your wishlist">
+          <title>On your wishlist</title>
+        </Heart>
+      )}
+
       {/* Status indicator — simple dot on mobile, full chip on desktop */}
       {isMobile ? (
         <MobileStatusDot status={status} />
@@ -499,6 +508,14 @@ function UnifiedCardRow({
           >
             <Pencil className="size-3" />
             Edit card instance
+          </button>
+          <button
+            type="button"
+            onClick={() => { setContextMenuPos(null); wishlist.toggle(card.card_name, deckId) }}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-[length:var(--fs-xs)] text-foreground transition-colors hover:bg-white/[0.05]"
+          >
+            <Heart className="size-3" />
+            {wished ? 'Remove from wishlist' : 'Add to wishlist'}
           </button>
           <button
             type="button"
@@ -1505,6 +1522,7 @@ function SpecificLandRow({
   onSelectionChange?: (cardId: number, selected: boolean) => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const wishlist = useWishlist()
   const queryClient = useQueryClient()
   const { triggerProps: specificHover } = useCardHoverPreview({ scryfallId, cardName: displayName })
 
@@ -1560,6 +1578,12 @@ function SpecificLandRow({
         <span className="w-4 shrink-0 text-right text-[length:var(--fs-xs)] text-muted-foreground">{count}</span>
         <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)]" {...specificHover}>{displayName}</span>
 
+        {wishlist.has(displayName) && (
+          <Heart className="size-3.5 shrink-0 text-[#E8C14A]" fill="#E8C14A" aria-label="On your wishlist">
+            <title>On your wishlist</title>
+          </Heart>
+        )}
+
         {/* Status chip */}
         <CardSlotBadge status={status} lifecycle={lifecycle} variant="icon" />
 
@@ -1598,6 +1622,14 @@ function SpecificLandRow({
                   +
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); wishlist.toggle(displayName, deckId) }}
+                className="mb-1 flex w-full items-center gap-2 rounded px-1 py-1 text-[length:var(--fs-xs)] text-foreground transition-colors hover:bg-white/[0.05]"
+              >
+                <Heart className="size-3" />
+                {wishlist.has(displayName) ? 'Remove from wishlist' : 'Add to wishlist'}
+              </button>
               <button
                 type="button"
                 onClick={() => updateQtyMutation.mutate(0)}

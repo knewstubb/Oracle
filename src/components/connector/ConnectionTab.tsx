@@ -25,7 +25,7 @@ const CANT = [
   'Do edits over 120 cards in one request without your yes here (over 200 is refused)',
   "Approve its own waiting changes",
   "See anyone else's data",
-  'Buy cards for you, or keep a wishlist (not built yet)',
+  'Buy cards for you, or remove wishlist cards you added yourself',
 ]
 
 export function CapabilitiesPanel() {

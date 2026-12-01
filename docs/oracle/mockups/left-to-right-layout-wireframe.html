@@ -1,0 +1,56 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Left-to-right layout wireframe</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9e9ee;font:13px -apple-system,Helvetica,sans-serif;color:#333;width:1552px}
+h2{margin:24px 24px 8px;font-size:16px}
+.win{width:1552px;height:860px;background:#f6f6f8;display:flex;border:1px solid #bbb;position:relative}
+.col{height:100%;border-right:1px solid #c8c8d0;padding:16px;position:relative}
+.nav{width:56px;background:#2b2b33;padding:12px 0;display:flex;flex-direction:column;align-items:center;gap:14px;border:0}
+.nav i{width:28px;height:28px;border-radius:6px;background:#55555f;display:block}.nav i.on{background:#7138cc}
+.w{position:absolute;bottom:6px;left:6px;right:6px;text-align:center;font-size:10px;color:#888}
+.dim{position:absolute;top:2px;left:0;right:0;text-align:center;font-size:11px;color:#7138cc;font-weight:600}
+.b{background:#d9d9e0;border-radius:6px;margin-bottom:10px}
+.fill{flex:1;padding:16px;position:relative}
+.t{font-weight:600;margin-bottom:10px;margin-top:14px}
+.grid{display:grid;gap:12px}
+.tile{height:120px}.card{height:150px}
+.row{height:34px}
+</style></head><body>
+
+<h2>1. Decks: primary nav (56) · folders (220) · decks (list or tiles)</h2>
+<div class="win">
+ <div class="col nav"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+ <div class="col" style="width:220px"><div class="dim">220</div><div class="t">Folders</div>
+  <div class="b row"></div><div class="b row" style="margin-left:16px"></div><div class="b row" style="margin-left:16px"></div><div class="b row"></div><div class="b row" style="margin-left:16px"></div><div class="b row"></div></div>
+ <div class="fill"><div class="dim">remaining: 1276</div><div class="t">Decks (toolbar: search, filter, list/tiles)</div>
+  <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+   <div class="b tile"></div><div class="b tile"></div><div class="b tile"></div><div class="b tile"></div>
+   <div class="b tile"></div><div class="b tile"></div><div class="b tile"></div><div class="b tile"></div>
+   <div class="b tile"></div><div class="b tile"></div><div class="b tile"></div><div class="b tile"></div></div></div>
+</div>
+
+<h2>2. Deck view: nav (56) · deck details (280) · cards · card details (340, only when a card is clicked)</h2>
+<div class="win">
+ <div class="col nav"><i></i><i class="on"></i><i></i><i></i><i></i></div>
+ <div class="col" style="width:280px"><div class="dim">280</div><div class="t">Deck details</div>
+  <div class="b" style="height:90px"></div><div class="b" style="height:150px"></div><div class="b" style="height:150px"></div><div class="b" style="height:200px"></div></div>
+ <div class="fill"><div class="dim">cards: 876 (card details open)</div><div class="t">Cards (tabs, toolbar)</div>
+  <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+   <div class="b card"></div><div class="b card"></div><div class="b card"></div><div class="b card"></div>
+   <div class="b card"></div><div class="b card"></div><div class="b card"></div><div class="b card"></div>
+   <div class="b card"></div><div class="b card"></div><div class="b card"></div><div class="b card"></div></div></div>
+ <div class="col" style="width:340px;border-right:0;border-left:1px solid #c8c8d0"><div class="dim">340</div><div class="t">Card details</div>
+  <div class="b" style="height:300px"></div><div class="b" style="height:60px"></div><div class="b" style="height:120px"></div><div class="b" style="height:120px"></div></div>
+</div>
+
+<h2>3. Collection: nav (56) · locations (220) · card list · card details (340)</h2>
+<div class="win">
+ <div class="col nav"><i></i><i></i><i class="on"></i><i></i><i></i></div>
+ <div class="col" style="width:220px"><div class="dim">220</div><div class="t">Locations</div>
+  <div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div></div>
+ <div class="fill"><div class="dim">list: 936</div><div class="t">Card list (toolbar, filters)</div>
+  <div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div><div class="b row"></div></div>
+ <div class="col" style="width:340px;border-right:0;border-left:1px solid #c8c8d0"><div class="dim">340</div><div class="t">Card details</div>
+  <div class="b" style="height:300px"></div><div class="b" style="height:60px"></div><div class="b" style="height:120px"></div></div>
+</div>
+<div style="height:24px"></div>
+</body></html>

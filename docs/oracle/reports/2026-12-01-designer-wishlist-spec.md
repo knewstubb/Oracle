@@ -38,3 +38,6 @@ There is now a written spec and a clickable mockup of the Wishlist page and the 
 ## Verification
 - curl robots.txt and home page of mtgsingles.co.nz — 200, ~0.1 s; robots allows all, names ClaudeBot/anthropic-ai/Claude-Web as disallowed, no AI-input signal.
 - Mockup opened in the browser canvas; screenshot timed out, so visual check not done.
+
+## Update 2026-12-01: owner answers applied
+All seven questions answered: cheapest elsewhere shown; daily refresh plus button; shop list fills itself from store names seen and Brad marks Auckland ones; partial arrival lowers quantity; Brad emails the shop before price work; Claude sees no prices in v1; no language; pasted 'Wishlist' section stays maybeboard. NZD wishlist price source treated as approved.

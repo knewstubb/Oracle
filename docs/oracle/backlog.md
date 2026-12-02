@@ -1,4 +1,7 @@
 # Oracle backlog
+Updated 22 November 2026 (fifth update: the Combos tab and the two Claude combo tools are built on a branch, not merged, waiting for your click-through; EDHREC card scores still wait for your approval of the stored-data draft).
+Updated 22 November 2026 (fourth update: you approved the combos and EDHREC card scores brief; combos come first).
+Updated 22 November 2026 (third update: brief and audit drafted for combos and EDHREC card scores, awaiting your approval).
 Updated 22 November 2026 (second update, audit clean-up built but not merged: see the new section below; items for removed features corrected).
 Updated 22 November 2026 (deck rename, reorder and faster deck opening are finished and no longer listed).
 Updated 19 November 2026 (planning round: briefs and designs drafted for the deck page, Strategy window, card Tags and Claude change reason; all awaiting owner approval).
@@ -16,6 +19,7 @@ Decided so far: clean-up, then rename and reorder decks, then faster deck openin
 ## Polish waiting for your choice
 - Spacing differences from the Figma design, found by the 2026-11-22 check: the rail titles "Strategy & bracket" and "Deck health" sit 5 px too low (recommended first); the tab underline in the Deck settings window is 5 px too far; spacing and width of the line above Mana production differ; card group headings have less space than the design (that design frame is older, so confirm it first). You have not yet chosen which to fix.
 
+- Use the word "Open" instead of "Available" on the Cards tab, so a free card reads the same on the Combos tab and the Cards tab (your answer 22 Nov: stick with one word). Not done now; the Cards tab is unchanged until you approve the word change.
 ## Approved work being progressed
 
 - **Bigger Claude edits:** build or change a whole deck, move cards and undo the whole request in one click. Partly built; the stored-data change is still awaiting approval.
@@ -64,12 +68,12 @@ The header, sidebar, Deck health and deck-page reviews should be considered toge
 - Account for commanders changing a card's role; for example, Urza makes artifacts into mana sources.
 - Allow a reference or "secret" commander; for example, use Norin's suggestions for a Rocco deck built around Norin.
 - Finish each deck's strategy, win conditions and bracket, and check that advice uses them.
-- Load EDHREC suggestions for the owner's commanders and deck styles.
+- Load EDHREC card scores for every deck with a commander, for Claude's answers only (no new screen). Brief approved 22 Nov; comes after combos, as its own piece. Not started: it waits for your approval of the stored-data draft (nothing is stored yet). EDHREC requests stay few and slow; EDHREC's permission is needed before any public version. A small "in 92% of decks" note in the app is a later idea.
 - Improve matching between what cards produce and what a deck needs.
 - Compare suggestions using three real decks and the actual collection.
-- Add Commander Spellbook combo notes and fix the known combo-lookup issues.
+- Combos tab: built and checked on a branch, not merged. Waiting for your click-through (open a deck, Combos tab, check, Add to deck and Undo). Not built yet: a Sleeve button on cards held by another deck, and combos on a phone-width screen.
 - Add mana base maths to Deck health: land count including double-faced lands, colour balance, and the chance of too few or too many lands. (New 2026-11-19.)
-- Compare the bracket a deck's cards imply (Game Changers and known combos) with the bracket you set, and flag a mismatch. (New 2026-11-19.)
+- Compare the bracket a deck's cards imply (Game Changers and known combos) with the bracket you set, and flag a mismatch. (New 2026-11-19.) The combos brief keeps what this will need, so it can follow later.
 
 ## More Claude improvements
 

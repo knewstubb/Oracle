@@ -3,6 +3,7 @@
 // no insert, update, upsert, delete or rpc.
 import { createClient } from '@supabase/supabase-js'
 import type { Gateway } from './write-types'
+import type { SaveCheckInput } from '../combos/save-check'
 
 export interface QueryResult {
   data: unknown
@@ -54,4 +55,10 @@ export interface EditContext extends ToolContext {
   clientId: string
   clientName: string
   gateway: Gateway
+  /** The narrow cache write path (cache-store.ts). Optional so existing callers and tests are unchanged; without it a check still runs but is not saved. */
+  cache?: CacheStore
+}
+
+export interface CacheStore {
+  saveDeckComboCheck(input: SaveCheckInput): Promise<string>
 }

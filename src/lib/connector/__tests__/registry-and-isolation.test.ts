@@ -17,13 +17,14 @@ function walk(dir: string): string[] {
 }
 
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+const CACHE_REFRESH = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
 const EDIT = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 
 describe('registered tools', () => {
   it('are exactly the slice A readers plus the slice B list, in order', () => {
     expect(CONNECTOR_TOOLS.map((t) => t.name)).toEqual([
       'get_collection_summary', 'search_collection', 'list_decks', 'get_deck', 'get_deck_health', 'list_deck_cards_by_ownership', 'get_buying_list',
-      ...CONNECTOR_WRITE_TOOLS, ...CONNECTOR_READ_TOOLS_B,
+      ...CONNECTOR_WRITE_TOOLS, ...CONNECTOR_READ_TOOLS_B, 'get_deck_combos', 'check_deck_combos',
     ])
   })
   it('CC-15: the tool list is the old list plus exactly create_deck and set_deck_setup, and Claude still has no delete tool', () => {
@@ -32,6 +33,7 @@ describe('registered tools', () => {
       'get_collection_summary', 'search_collection', 'list_decks', 'get_deck', 'get_deck_health', 'list_deck_cards_by_ownership', 'get_buying_list',
       'add_cards_to_deck', 'remove_cards_from_deck', 'set_card_zone', 'set_card_category', 'create_deck', 'set_deck_setup', 'set_card_why', 'add_card_to_collection',
       'sleeve_free_copy', 'make_slot_original', 'create_proxy_for_slot', 'request_card_move', 'undo_change', 'wishlist_add', 'wishlist_remove', 'get_change_status', 'list_recent_changes', 'list_wishlist',
+      'get_deck_combos', 'check_deck_combos',
     ])
     expect(names.filter((n) => /delete|remove_deck|drop|clear/.test(n))).toEqual([])
     expect(isBlockedToolName('delete_deck')).toBe(true)
@@ -67,7 +69,8 @@ describe('registered tools', () => {
   it('readers are read-only; writers are not; destructiveHint only where the contract says', () => {
     for (const t of CONNECTOR_TOOLS) {
       const isWriter = (CONNECTOR_WRITE_TOOLS as readonly string[]).includes(t.name)
-      if (!isWriter) expect(t.annotations, t.name).toEqual(READ)
+      if (t.name === 'check_deck_combos') expect(t.annotations, t.name).toEqual(CACHE_REFRESH)
+      else if (!isWriter) expect(t.annotations, t.name).toEqual(READ)
       else expect(t.annotations, t.name).toEqual((DESTRUCTIVE_HINT_TOOLS as readonly string[]).includes(t.name) ? { ...EDIT, destructiveHint: true } : EDIT)
     }
   })
@@ -100,6 +103,18 @@ describe('service-role isolation and read-only wrapper', () => {
       const src = readFileSync(f, 'utf8')
       expect(src, f).not.toMatch(/connection-store|write-gateway|\.(insert|update|upsert|delete|rpc)\(/)
     }
+  })
+  it('the combo tools carry the guidance Claude needs', () => {
+    const d = (n: string) => CONNECTOR_TOOLS.find((t) => t.name === n)!.description
+    for (const n of ['get_deck_combos', 'check_deck_combos']) {
+      expect(d(n), n).toMatch(/D-036b/)
+      expect(d(n), n).toMatch(/D-063/)
+      expect(d(n), n).toMatch(/checked date/)
+    }
+    expect(d('get_deck_combos')).toMatch(/call check_deck_combos/)
+    expect(d('get_deck_combos')).toMatch(/never contacts Commander Spellbook/)
+    expect(d('check_deck_combos')).toMatch(/not changed/)
+    expect(d('check_deck_combos')).toMatch(/never means "no combos"/)
   })
   it('the health loader and the card library view never write', () => {
     for (const f of ['deck-health-loader.ts', 'read-only-ref-client.ts', path.join('tools', 'card-facts.ts'), path.join('tools', 'bracket.ts')]) {

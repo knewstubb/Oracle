@@ -7,6 +7,7 @@ import { createConnectorServer } from './server'
 import { createUserScopedClient, type ReadOnlyDb } from './user-client'
 import { verifyConnectorToken } from './verify-token'
 import { createGateway } from './write-gateway'
+import { saveDeckComboCheck } from './cache-store'
 import type { Gateway } from './write-types'
 
 export const ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com']
@@ -73,6 +74,7 @@ export async function handleMcpRequest(req: Request, deps: McpDeps = defaultDeps
     clientId: v.clientId,
     clientName: c.clientName,
     gateway: (deps.gateway ?? createGateway)(),
+    cache: { saveDeckComboCheck },
   })
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   await server.connect(transport)

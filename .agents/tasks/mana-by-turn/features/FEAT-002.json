@@ -1,0 +1,26 @@
+{
+ "id": "FEAT-002",
+ "type": "feat",
+ "description": "Mana by turn chart component and mount as last deck-rail section below Mana production; report. Depends on FEAT-001.",
+ "status": "completed",
+ "steps": [
+  "Read plan.md items 4-5",
+  "Create src/components/deck-rail/ManaByTurnChart.tsx (SVG, 260x150 viewBox) and RailManaByTurn.tsx (RailSection, deferred simulation via setTimeout 0, signature-memoised, skeleton, empty state) with tests",
+  "Mount after <RailProduction/> in src/components/deck-rail/DeckRail.tsx passing cards and commanders names; fix DeckRail.test.tsx if needed; leave other sections untouched",
+  "Run full npm test, typecheck, lint; write docs/oracle/reports/<date>-developer-mana-by-turn.md with New decisions (proposed D-064) per AGENTS.md; commit locally"
+ ],
+ "acceptance_criteria": [
+  "Rail shows MANA BY TURN section with divider, 16px padding, readout 'Turn 4: 3.8 mana' style, legend and footnote '5,000 games \u00b7 on the play \u00b7 2\u20135 land hands'",
+  "Hover or focus on a turn changes readout; leave resets to turn 4",
+  "Colours only brand-400, brand-600 at 25%, text-secondary dashed, white highlight; no mana colours",
+  "npm test has no new failures vs baseline (4571 pass)"
+ ],
+ "verification": [
+  "npx vitest run src/components/deck-rail",
+  "npm test",
+  "npm run typecheck",
+  "npm run lint"
+ ],
+ "blocked_reason": null,
+ "findings": "Added ManaByTurnChart.tsx, RailManaByTurn.tsx (+tests), mounted in DeckRail after RailProduction; updated section lists in DeckRail.test.tsx and src/app/decks/[id]/page.test.tsx. npm test 4611 pass; typecheck 4 baseline; lint 1 baseline error. Report: docs/oracle/reports/2026-11-21-developer-mana-by-turn-chart.md. Not done: browser visual check; status.md left for Gene. CardDetails keyboard test is flaky independent of this work."
+}

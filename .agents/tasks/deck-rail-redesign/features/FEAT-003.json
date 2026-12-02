@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Build step 3: Deck health (Command Zone ranges, spec look) and Mana (merged curve + colour balance). Full detail and contradiction table: /Users/bradknewstubb/Developer/Personal/oracle_app/.agents/tasks/deck-rail-redesign/plan.md",
+  "status": "completed",
+  "steps": [
+    "Add src/lib/deck-rail-health-view.ts (shortfalls first, verdict line, delta) without changing buildDeckHealth or get_deck_health output.",
+    "Rebuild RailHealth rows: label | 6px range-band meter | have and range | amber -N below minimum only; Game Plan plain total; EDHREC reference footnote with amber small-sample note at N<1000; keep DeckHealthPanel opening and focus return.",
+    "Create RailMana.tsx merging RailCurve and RailColourNeeds; add avgManaValue, curveByColour, colourBalance to src/lib/deck-rail-stats.ts; delete RailCurve.tsx and RailColourNeeds.tsx after moving tests.",
+    "Tests per plan item 3; run npm run check."
+  ],
+  "acceptance_criteria": [
+    "Rail numbers equal buildDeckHealth for all six rows",
+    "No Ok/Light/Heavy words in the rail",
+    "Under-supply chip at >=5 points only; mono-colour line; empty 0 column dropped",
+    "Small-sample note shown at N=999, absent at 1000"
+  ],
+  "verification": [
+    "npx vitest run src/lib/deck-health src/lib/deck-rail src/components/deck-rail src/components/DeckHealthPanel",
+    "npm run check"
+  ],
+  "blocked_reason": null,
+  "findings": "Done. Rail Deck health: new src/lib/deck-rail-health-view.ts (railHealthView) orders shortfalls first (largest first), Game Plan last; verdict 'Light on X and Y' / 'Well covered'; amber -N only below minimum; rail aria labels have no Ok/Light/Heavy; row type has proposed:false flag. Meter (proposed, flag in report): 6px track, muted band min..max with two 2px ticks, fill=count, amber when under else neutral grey; scale top=max(ceil(max*1.3), have, max+1). ADDITIVE API CHANGE (flag in report): DeckHealthResponse.reference gained sample: number|null (EDHREC deck count; label string was not parsed). get_deck_health output therefore carries one extra key reference.sample; rows/ranges/verdicts identical (pinned in deck-health.test.ts). Updated 3 exact-match tests that pinned reference (deck-health.test.ts, connector/__tests__/deck-health-live.test.ts x2, deck-health-chat.test.ts type). Mana: RailMana.tsx replaces RailCurve/RailColourNeeds (deleted); section heading is now 'Mana' (sections: Command zone, Cards, Deck health, Mana). Added avgManaValue, curveByColour, colourBalance (+UNDER_SUPPLY_POINTS=5) to deck-rail-stats.ts; colourNeeds kept. Chip compares whole-percent pips vs source share; no chip when no land makes any identity colour (assumption, flag). Mono-colour: verdict 'Mono-colour: nothing to balance' plus the one line; colourless: 'Colourless deck'. Multiple under-supplied colours read 'Green and Blue are under-supplied'. Extra small caption 'Under-supplied means sources trail pips by 5 points or more.' added. Verification: npx vitest run (deck-health, deck-rail, components/deck-rail, DeckHealthPanel, app/decks, connector) all pass; npm run check: vitest 1 known failure only (ImportIntentFlow, confirmed on stashed baseline), typecheck only the 4 known AddToPicklist errors, lint 1 pre-existing error in PicklistV2.tsx (<a> to /storage/missing/, not touched). C14 note: DeckHealthPanel dialog still uses Ok/Light/Heavy words (unchanged)."
+}

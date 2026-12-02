@@ -1,0 +1,53 @@
+decks 23 deck_cards rows 2017
+
+== Khalni Ambush // Khalni Territory | deck_cards rows: 1 decks 1127550923 ["Khalni Ambush // Khalni Territory"]
+ exact: [] 
+ ilike prefix: [] 
+ front-face eq: [] 
+
+== Find // Finality | deck_cards rows: 1 decks 1127550923 ["Find // Finality"]
+ exact: [] 
+ ilike prefix: [{"name":"Find the Path","commander_legal":true,"color_identity":"G"}] 
+ front-face eq: [] 
+
+== Revitalizing Repast // Old-Growth Grove | deck_cards rows: 1 decks 1127550923 ["Revitalizing Repast // Old-Growth Grove"]
+ exact: [] 
+ ilike prefix: [] 
+ front-face eq: [] 
+
+== Bridgeworks Battle // Tanglespan Bridgeworks | deck_cards rows: 1 decks 1127550923 ["Bridgeworks Battle // Tanglespan Bridgeworks"]
+ exact: [] 
+ ilike prefix: [] 
+ front-face eq: [] 
+
+distinct names 1253 missing from ref_cards by exact name 4 commander_legal null 0
+missing names: 4
+  NOT in ref_cards at all: Khalni Ambush // Khalni Territory
+  NOT in ref_cards at all: Find // Finality
+  NOT in ref_cards at all: Revitalizing Repast // Old-Growth Grove
+  NOT in ref_cards at all: Bridgeworks Battle // Tanglespan Bridgeworks
+deck_cards rows affected 4
+decks affected [["1127550923","Elfball with Partners",4]]
+
+=== Gate B
+flag-no-change | deck 1869466561 Isshin, Two Heavens as One | commander | today=brewing proposed=brewing (without size: brewing) | size=2/100 sleeved=0 | issues=none | unverified rows=0
+flag-no-change | deck 792425645 Tidus | commander | today=assembling proposed=assembling (without size: playable) | size=98/100 sleeved=98 | issues=none | unverified rows=0
+flag-no-change | deck 793088939 Yedora the Explorer | commander | today=assembling proposed=assembling (without size: playable) | size=102/100 sleeved=102 | issues=none | unverified rows=0
+flag-no-change | deck 905138208 Test C | commander | today=brewing proposed=brewing (without size: brewing) | size=61/100 sleeved=0 | issues=none | unverified rows=0
+flag-no-change | deck 393582501 TEST A | commander | today=brewing proposed=brewing (without size: brewing) | size=61/100 sleeved=0 | issues=none | unverified rows=0
+flag-no-change | deck -2103214467 E2E Read-only Snapshot Fixture | commander | today=brewing proposed=brewing (without size: brewing) | size=13/100 sleeved=0 | issues=none | unverified rows=0
+flag-no-change | deck 1127550923 Elfball with Partners | commander | today=brewing proposed=brewing (without size: brewing) | size=100/100 sleeved=0 | issues=none | unverified rows=4
+flag-no-change | deck 789202706 World Breaker | commander | today=assembling proposed=assembling (without size: playable) | size=97/100 sleeved=97 | issues=none | unverified rows=0
+flag-no-change | deck 789240763 Arti-facts | commander | today=assembling proposed=assembling (without size: playable) | size=84/100 sleeved=84 | issues=none | unverified rows=0
+flag-no-change | deck 789659812 Murky Business | commander | today=assembling proposed=assembling (without size: playable) | size=101/100 sleeved=101 | issues=none | unverified rows=0
+flag-no-change | deck 791112176 All gas, no brakes | commander | today=assembling proposed=assembling (without size: playable) | size=98/100 sleeved=98 | issues=none | unverified rows=0
+total decks 23
+%Khalni% [{"name":"Khalni Garden","commander_legal":true},{"name":"Khalni Gem","commander_legal":true},{"name":"Khalni Heart Expedition","commander_legal":true},{"name":"Khalni Hydra","commander_legal":true}]
+%Finality% [{"name":"Angel of Finality","commander_legal":true},{"name":"Cruel Finality","commander_legal":true},{"name":"Archetype of Finality","commander_legal":true}]
+'[{"name":"Old-Growth Troll","commander_legal":true},{"name":"Old-Growth Dryads","commander_legal":true},{"name":"Old-Growth Educator","commander_legal":true}]'ld-Growth%
+%Tanglespan% [{"name":"Tanglespan Lookout","commander_legal":true}]
+%Bridgeworks% []
+%Revitalizing% []
+ref_cards with " // ": 189
+ref_cards total 32633
+name,type_line,color_identity,mana_cost,mana_value,oracle_text,power,toughness,edhrec_rank,commander_legal,is_legendary,is_creature,default_category,can_be_commander,keywords

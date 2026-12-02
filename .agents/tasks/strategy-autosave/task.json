@@ -1,0 +1,12 @@
+{
+  "task_id": "task-strategy-autosave",
+  "task_description": "Autosave for the Strategy window (shared useAutosave hook + SaveStatus line, Save/Cancel removed, conflict handling with live refresh) and let Claude rewrite the Strategy text (new S5 database draft, set_deck_setup rewrite with read-marker compare, get_deck marker).",
+  "status": "pending",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003",
+    "FEAT-004"
+  ],
+  "blocked_reason": null
+}

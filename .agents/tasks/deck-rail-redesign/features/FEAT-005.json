@@ -1,0 +1,21 @@
+{
+  "id": "FEAT-005",
+  "type": "docs",
+  "description": "Evidence, report and rebase (runs after the review loop so screenshots show final code). Full detail and contradiction table: /Users/bradknewstubb/Developer/Personal/oracle_app/.agents/tasks/deck-rail-redesign/plan.md",
+  "status": "completed",
+  "steps": [
+    "Start the app from the worktree on a free port; say in the report that Playwright cannot run (no isolated test login); take real-browser screenshots by hand of Rocco's Secret Sauce, Sliver me timbers, Arti-facts, Elfball with Partners at 1280 and at the narrowest rail width (800 px page); save to docs/oracle/reports/evidence/deck-rail-redesign/.",
+    "Write docs/oracle/reports/2026-11-20-developer-deck-rail-redesign-steps-1-3.md in AGENTS.md format with: contradictions table (C1-C17), Gate A findings, Gate B list (from FEAT-004 findings), Gate C proposal with before/after, flags for every visual choice, countLandSources answer, 5-minute test on the four decks. Start the final message with 'Status: ...'.",
+    "Rebase onto current main (git rebase main), keep both sides on conflicts with card-details-speed, rerun npm run check. Never push."
+  ],
+  "acceptance_criteria": [
+    "8 screenshots exist",
+    "Report exists with every required section",
+    "npm run check matches baseline after the rebase"
+  ],
+  "verification": [
+    "npm run check"
+  ],
+  "blocked_reason": null,
+  "findings": "Rebased onto main 0c0a8e3 with no conflicts. 8 screenshots and report committed in docs/oracle/reports. npm run check matches baseline: vitest 1 known ImportIntentFlow failure, typecheck 4 known AddToPicklist errors, lint 1 pre-existing error in PicklistV2.tsx. Dev server stopped; a copy of .env.local (gitignored) was placed in the worktree. Never pushed."
+}

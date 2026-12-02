@@ -1,0 +1,5 @@
+session.json
+results/
+build.log
+build.time
+*.log

@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Database draft S5 (NOT applied): let Claude's ai_set_deck_setup replace the Strategy text. Independent of the UI features. Facts: S3 and S4 are LIVE. S3's ai_set_deck_setup (draft lines ~65-150) refuses a strategy_notes value that does not start with the current text (notes_replace_refused, lines ~99-103) and checks strategy_notes_base (notes_changed). The undo function _ai_undo_deck_setup already restores strategy_notes from before (S3 draft line ~182) and blocks if text changed since, so Undo needs no change. S4 does not replace ai_set_deck_setup (it renames ai_submit_change and ai_approve_pending only).",
+  "status": "completed",
+  "steps": [
+    "Create supabase/drafts/20261119120000_s5_strategy_replace.draft.sql: guard block (S3 applied, S5 not applied: detect via a COMMENT ON FUNCTION marker or by comparing prosrc), then CREATE OR REPLACE FUNCTION public.ai_set_deck_setup with the S3 body byte for byte except the 'Add only' block (v_kept / notes_replace_refused) removed. Keep notes_changed base check, bad_notes, notes_too_long, reason-recording unaffected. Allow strategy_notes null/empty (clear). No data touched, no destructive op.",
+    "Create 20261119120000_s5_strategy_replace.rollback.sql that restores the S3 function body byte for byte (copy from the S3 draft) and refuses nothing destructive (no data rows depend on it).",
+    "Create docs/oracle/reports/evidence/roles-db/test_s5.sh modelled on test_s4.sh: (a) bare cc15b base apply + rollback + exact fingerprint restore; (b) live state DB-1..DB-5, CC-25, S3, S4 applied, then S5: Claude replaces text that does not start with the old text (accepted, one log row with before/after), stale strategy_notes_base refused notes_changed, clear to null, over 4000 refused, Undo restores previous text, Undo blocked when owner edited since, other keys (summary, playgroup, bracket, commander) unchanged, second user cannot touch; before S5 the same replace is refused notes_replace_refused; (c) S5 rolled back with S3/S4 still applied restores fingerprint; reverse-order rollbacks of the earlier drafts still pass. Add the row to README.md in that folder.",
+    "Run ./run.sh test_s5 and also re-run test_s3, test_s4 and test_chain to show they still pass; save test_s5.out."
+  ],
+  "acceptance_criteria": [
+    "test_s5 shows all PASS, 0 FAIL",
+    "test_s3, test_s4, test_chain still pass",
+    "S3 and S4 draft/rollback files are byte-identical to before (git diff empty)",
+    "Nothing applied anywhere"
+  ],
+  "verification": [
+    "cd docs/oracle/reports/evidence/roles-db && ./run.sh test_s5",
+    "./run.sh test_s4 && ./run.sh test_s3 && ./run.sh test_chain",
+    "git diff --stat -- supabase/drafts/20261119100000* supabase/drafts/20261119110000* (empty)"
+  ],
+  "blocked_reason": null,
+  "findings": "Created supabase/drafts/20261119120000_s5_strategy_replace.{draft,rollback}.sql (NOT applied). Draft = S3 ai_set_deck_setup body with only the 'Add only' block removed (v_kept/notes_replace_refused); S3 body copied byte for byte into the rollback. Guard: needs S3 (deck_strategy.summary) and detects 'already applied' by notes_replace_refused missing from the function source (no COMMENT marker, so the fingerprint is unchanged). Behaviour for later steps: strategy_notes replaces the whole text; null or '' clears; text identical to current = outcome no_change (no log row); strategy_notes_base (current text or null) still refused as notes_changed when stale; limit 4000 notes_too_long; Undo works unchanged. After S5 the code error notes_replace_refused can no longer come from the database (connector code/change-sentences may keep it for the pre-S5 state). Before S5 is applied the DB still refuses replaces. Rollback order: roll S5 back BEFORE S3 (S3 rollback would overwrite the function). test_s5: 34 PASS 0 FAIL; test_s3 38/0, test_s4 38/0, test_chain 16/0 PASS. Re-running run.sh rewrites old .out files with the worktree path only; I reverted test_s3/s4/chain .out. S3/S4 drafts unchanged (git diff empty). README row added (test_chain row there says 14, run gives 16, pre-existing)."
+}

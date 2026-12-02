@@ -1,0 +1,20 @@
+{
+  "id": "FEAT-001",
+  "type": "chore",
+  "description": "Why-it's-here draft migration (deck_cards.why_here, nullable text, 200-char cap) with rollback, rehearsed on the throwaway database with every live draft still passing; also create the slice report with the contradictions section. Independent of FEAT-002/003.",
+  "status": "completed",
+  "steps": [
+    "Create docs/oracle/reports/2026-11-20-developer-card-details-modal-slice-1.md with the AGENTS.md report format and copy the 'Contradictions' section from plan.md.",
+    "Plan item 2: supabase/drafts/20261120110000_why_here_deck_cards.draft.sql and .rollback.sql.",
+    "Plan item 3: test_why.sh, extend test_chain.sh, README row, saved .out files."
+  ],
+  "acceptance_criteria": [
+    "Draft and rollback exist at 20261120110000; nothing applied",
+    "./run.sh test_why, test_chain, test_db1..5, test_s3, test_s4, test_s5, test_tags all 0 FAIL"
+  ],
+  "verification": [
+    "cd docs/oracle/reports/evidence/roles-db && ./run.sh test_why && ./run.sh test_chain (plus the others)"
+  ],
+  "blocked_reason": null,
+  "findings": "Commit bd078a4 on card-details-modal. Created supabase/drafts/20261120110000_why_here_deck_cards.{draft,rollback}.sql (column deck_cards.why_here text NULL, constraint deck_cards_why_here_max_200, 200 chars; rollback refuses while any why exists, override via oracle.rollback_allow_data_loss). test_why.sh (20 PASS), test_chain.sh extended (19 PASS), README row, .out saved. All of test_db1-5, s3, s4, s5, tags re-run: 0 FAIL (their .out files left as committed; test_tags 20 PASS without optional Part B). Report skeleton created at docs/oracle/reports/2026-11-20-developer-card-details-modal-slice-1.md (Status PARTIAL, Contradictions copied; Summary, Changed files, Decisions, Verification sections need to be extended by later FEATs/item 12). Note for later: constraint name deck_cards_why_here_max_200; the PUT why route should still enforce trim + 200 limit and treat 42703 as not available. Nothing applied."
+}

@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "UI: CopySwatch, modal shell, Overview, Printings, Copies, Rulings; replace CardWindow at CardsTab and CardGroupSection; remove roles UI/client code and the roles route; tests; browser evidence; finish the slice report. Depends on FEAT-002.",
+  "status": "completed",
+  "steps": [
+    "Plan items 6 to 12 in order.",
+    "Fill in report sections: removed vs kept, flags, Why approval note, buying-list note, Tags-read-path note."
+  ],
+  "acceptance_criteria": [
+    "Modal 1080x600 on desktop on every tab; full-screen sheet below sm",
+    "Radios disabled with note when slot is sleeved; printing change never changes the copy",
+    "Playable source shows inline warning before Move here is confirmed",
+    "Why textarea hidden while the column is missing; autosave and retry when present",
+    "Yedora health numbers unchanged (Lands 37, Ramp 18, Card Advantage 6, Targeted Removal 6, Board Wipes 0, Game Plan 34)",
+    "npm test passes; typecheck/lint only known errors"
+  ],
+  "verification": [
+    "npx vitest run src/components src/lib src/app/api/decks",
+    "npm test",
+    "npm run typecheck",
+    "npm run lint",
+    "Playwright script exits 0 with screenshots in docs/oracle/reports/evidence/card-details-modal/"
+  ],
+  "blocked_reason": null,
+  "findings": "UI done in src/components/card-details/* (CardDetailsProvider, CardDetails, Overview/Printings/Copies/Rulings tabs, shared.tsx), CopySwatch.tsx; CardsTab/CardGroupSection switched; old CardWindow, card-window-* libs and roles route deleted (type-line-dfc-front.test.ts fixed to use allCardTypes). load.ts now returns commanderLegality. Swap in NOT built (no route replaces a filled slot's copy); Open copy on a filled slot shows note only. Tests: 28 in card-details/CardDetails.test.tsx. npm test: only pre-existing ImportIntentFlow failure. Typecheck/lint only known errors. Browser evidence used fixture harness (session is test user); screenshots + capture.mjs in docs/oracle/reports/evidence/card-details-modal/. Report finished (Status DONE). Needs CHROMIUM env to run capture.mjs (installed browser build differs)."
+}

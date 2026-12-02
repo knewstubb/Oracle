@@ -1,0 +1,7 @@
+{
+  "task_id": "slice-3-left-rail",
+  "task_description": "Slice 3 of the 2026-11-19 plan: the deck page left rail (DV-01) in the Oracle app. Sticky 304px rail replaces the deck header, slot-usage bar and Deck health footer; '...' menu; strategy block hosted in the rail; phone collapse. No stored-data change. Full decisions in plan.md next to this file.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

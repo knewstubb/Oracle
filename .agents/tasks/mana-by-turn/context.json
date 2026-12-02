@@ -1,0 +1,15 @@
+{
+"project_type":"Next.js App Router + TypeScript + Tailwind + Supabase (Oracle MTG deck manager); worktree /Users/bradknewstubb/Developer/Personal/oracle_app/.worktrees/mana-by-turn",
+"language":"TypeScript",
+"build_system":"npm (next build); vitest for tests",
+"test_framework":"vitest (tests colocated as *.test.ts / *.test.tsx)",
+"build_command":"npm run typecheck",
+"test_command":"npm test",
+"verification_instructions":"Per FEAT: run targeted `npx vitest run <path>`; at the end npm test, npm run typecheck, npm run lint. Baseline: 4571 tests pass, tsc 4 errors, lint 1 error (all pre-existing).",
+"snapshot_or_generated_files":null,
+"environment_constraints":"Use absolute worktree paths. No destructive DB ops, no migrations applied (none needed). Never push. Do not edit docs/oracle/decisions.md.",
+"contribution_requirements":"AGENTS.md: report at docs/oracle/reports/<YYYY-MM-DD>-<role>-<slug>.md in the given format; final message starts with 'Status: DONE|PARTIAL|BLOCKED' line; owner-facing text has no code/paths-inline; allocation terminology rule (Original/Open/Claimed/Proxy; Sleeve/Assign/Release) if card status is mentioned.",
+"key_patterns":"Rail sections use RailSection (src/components/deck-rail/RailSection.tsx); RailCurve.tsx is the pattern for header readout and focusable bars; pure functions with colocated tests; roles via rolesForCard in src/lib/card-roles.ts (same classifier as Deck health).",
+"relevant_files":["/Users/bradknewstubb/Developer/Personal/oracle_app/.agents/tasks/mana-by-turn/plan.md","src/components/deck-rail/DeckRail.tsx","src/components/deck-rail/RailSection.tsx","src/components/deck-rail/RailCurve.tsx","src/components/deck-rail/RailProduction.tsx","src/components/deck-rail/DeckRail.test.tsx","src/lib/card-roles.ts","src/lib/deck-rail-stats.ts","src/lib/opening-hand.ts","src/components/CardGrid.tsx","src/app/api/decks/[id]/route.ts","src/styles/tokens.css","src/lib/ui-tokens.ts"],
+"directory_structure":"src/lib (pure logic), src/components/deck-rail (rail UI), src/app/api/decks/[id] (deck fetch), docs/oracle/{briefs,reports,decisions.md}"
+}

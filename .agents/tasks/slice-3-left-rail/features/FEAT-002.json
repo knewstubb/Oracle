@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Mount the rail in the deck page, remove the old header, slot-usage bar and footer health strip, add the phone collapse, then verify in a browser and write the report. Depends on FEAT-001. Read plan.md in the same folder (items 5-7 and the old-element map) before starting.",
+  "status": "completed",
+  "steps": [
+    "Rewrite the layout in src/app/decks/[id]/page.tsx: container-query root row, DeckRail (StrategyBlock passed as strategySlot), workspace with the tab row, DeckMenu and BuildSelector (commander format only) at its right end, VersionHistoryPanel with hideTrigger and the existing historyOpen state. Stop mounting PersistentHeader and HealthStrip (leave their files). Keep the art background, LegalityBanner, import result line, all seven tabs and handleContentScroll. Below 720px container width: one scrolling column, rail collapsed to a 64px aria-expanded button, tab panels without inner scroll.",
+    "In src/components/CardsTab.tsx remove the PicklistProgress block and ProgressBarSkeleton import, and the onViewPicklist wiring if unused. Do not edit PicklistV2.tsx.",
+    "In src/components/deck-strategy/StrategyBlock.tsx change only wrapper classes (drop mx-auto/max-w/px-6/sm:max-w-md) so it fits the 304px rail; its tests must still pass.",
+    "Add src/app/decks/[id]/page.test.tsx: all rail sections with real-shape data, 'n over' state, strategy block empty and set open the window, menu items and Delete confirmation, old header/slot bar/footer absent, phone collapse toggles aria-expanded, all seven tabs switch, Add card control still present.",
+    "Run npm test (baseline from the main checkout /Users/bradknewstubb/Developer/Personal/oracle_app: only the known ImportIntentFlow failure), npm run typecheck, npm run lint. Run npm run dev on a free port in the worktree; with Playwright open Yedora and one other deck at 1280px and 390px, check console is clean, tab order, menu keyboard, 44px targets; save screenshots to docs/oracle/reports/evidence/slice-3-left-rail/ and compare with docs/oracle/mockups/deck-rail-strategy-tags.html.",
+    "Write docs/oracle/reports/2026-11-19-developer-slice-3-left-rail.md in the AGENTS.md report format: plain owner summary, 5-minute test on Yedora and one more deck, table of every removed header/slot-bar/footer element and where it went (map in plan.md), flags (build picker location, health row opens details panel, extra Available/Generic lines, View Picklist button gone, old 'Bracket N' text dropped, sources partial via countLandSources, curve partial for cards without cost, partner slot read-only in the rail with editing left in the Cards tab), verification list. Commit on the branch; never push."
+  ],
+  "acceptance_criteria": [
+    "npx vitest run \"src/app/decks/[id]/page.test.tsx\" src/components/deck-rail src/components/deck-strategy passes",
+    "Full npm test shows no failure beyond the known ImportIntentFlow env flag test",
+    "npm run typecheck shows only the 4 known AddToPicklist errors; npm run lint adds no new errors",
+    "Deck page at 1280px shows the 304px sticky rail that scrolls on its own, and at 390px the collapsed rail above the workspace, with no console errors",
+    "No PersistentHeader, slot-usage bar or footer health strip on the deck page; Export, History, Delete reachable from the '...' menu with Delete last",
+    "Report file exists with screenshots or a written comparison to the mockup"
+  ],
+  "verification": [
+    "npx vitest run \"src/app/decks/[id]/page.test.tsx\" src/components/deck-rail src/components/deck-strategy src/components/VersionHistoryPanel.test.tsx",
+    "npm test",
+    "npm run typecheck",
+    "npm run lint",
+    "Playwright browser check at 1280px and 390px on Yedora and one other deck, console clean"
+  ],
+  "blocked_reason": null,
+  "findings": "Mounted DeckRail (StrategyBlock as strategySlot) and DeckMenu+BuildSelector in tab row in src/app/decks/[id]/page.tsx; root is @container, wide = row with sticky 304px rail, narrow (<720px) = one scrolling column, tab panels use @[720px]:overflow-y-auto. VersionHistoryPanel mounted with hideTrigger at page level. PersistentHeader/HealthStrip unmounted (files kept). CardsTab: PicklistProgress block, ProgressBarSkeleton import, onViewPicklist prop removed. StrategyBlock wrapper classes only. New src/app/decks/[id]/page.test.tsx (8 tests, mocks heavy tabs). Verification: targeted vitest 69 pass; npm test 330 files pass/6 skipped, 0 failures (ImportIntentFlow did not fail); typecheck only 4 AddToPicklist errors; lint 1 pre-existing PicklistV2 error. Browser: Playwright MCP browser kept closing, used headless Chromium script (/tmp/slice3-check.mjs, not committed) on port 3137 with a temporary .env.local symlink (removed); Yedora 793088939 and A rot to process 792901206 at 1280/390, 0 console errors, rail 304px sticky, 64px collapse toggle, menu 44px items, Escape returns focus. Screenshots in docs/oracle/reports/evidence/slice-3-left-rail/. Report at docs/oracle/reports/2026-11-19-developer-slice-3-left-rail.md. Mockup diff: mockup has a 'Strategy' h2 above the strategy box; rail has none. DeckViewSkeleton still shows old header shape (not changed; plan said only if needed)."
+}

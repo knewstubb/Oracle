@@ -1,0 +1,28 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Rail building blocks, none mounted yet (deck page unchanged and still works): pure counting functions, the rail section components, the '...' menu, and the two small refactors that let Delete and History open from a menu. Independent of FEAT-002 only in that FEAT-002 needs all of it. Read plan.md in the same folder (section 'Decisions made' and items 1-4) before starting.",
+  "status": "completed",
+  "steps": [
+    "Create src/lib/deck-rail-stats.ts (manaCurveBuckets 0..7+, colourNeeds, cardCountView) from calculateCMC, analyzeColorRequirements, countLandSources (src/lib/mana-analysis.ts) and isLandTypeLine (src/lib/card-roles.ts); no new maths; cards with no mana_cost counted as unknown, never estimated. Add deck-rail-stats.test.ts.",
+    "In src/components/DeleteDeckButton.tsx extract a controlled DeleteDeckDialog({deckId, deckName, open, onOpenChange}) with the existing dialog body unchanged; keep DeleteDeckButton as a wrapper.",
+    "In src/components/VersionHistoryPanel.tsx add optional hideTrigger prop (no History button rendered); add a test in VersionHistoryPanel.test.tsx.",
+    "Create src/components/deck-rail/ DeckRail.tsx, RailCommander.tsx, RailCards.tsx, RailHealth.tsx, RailCurve.tsx, RailColourNeeds.tsx per plan.md (order, copy, states: n over with icon+word, Checking\u2026 while statuses load, Met/Short with icon+word, partial notes for curve and sources, Choose a commander slot, Colourless deck). RailHealth reuses deckKeys.health query and opens the existing DeckHealthPanel with no onChat. DeckRail takes a strategySlot node so the page can pass StrategyBlock in. Add DeckRail.test.tsx with Yedora-shaped data.",
+    "Create src/components/deck-rail/DeckMenu.tsx ('...' button, Export, History, separator, Delete deck last, using ui/dropdown-menu and DeleteDeckDialog) and DeckMenu.test.tsx."
+  ],
+  "acceptance_criteria": [
+    "npx vitest run src/lib/deck-rail-stats.test.ts src/components/deck-rail src/components/VersionHistoryPanel.test.tsx passes",
+    "Rail renders every section in spec order; 102 of 100 shows '102 / 100' and '2 over' with an icon; 100 shows no over text",
+    "Menu items in order Export, History, Delete deck; Delete opens the confirmation and never deletes on first click; Escape returns focus to the trigger",
+    "npm run typecheck reports only the 4 known AddToPicklist errors; npm run lint adds no new errors",
+    "src/app/decks/[id]/page.tsx is unchanged by this FEAT"
+  ],
+  "verification": [
+    "npx vitest run src/lib/deck-rail-stats.test.ts src/components/deck-rail src/components/VersionHistoryPanel.test.tsx",
+    "npx vitest run src/components/PersistentHeader.test.tsx src/components/HealthStrip.chat.test.tsx src/components/HealthStrip.gap.test.tsx src/components/deck-strategy",
+    "npm run typecheck",
+    "npm run lint"
+  ],
+  "blocked_reason": null,
+  "findings": "Built, none mounted; page.tsx untouched. Exports: src/lib/deck-rail-stats.ts (manaCurveBuckets->{buckets[8],unknown}, colourNeeds->{colourless,rows,landCount}, cardCountView, type RailCard). DeleteDeckDialog({deckId,deckName,open,onOpenChange}) exported from DeleteDeckButton.tsx; VersionHistoryPanel has hideTrigger. src/components/deck-rail/: DeckRail props {deck{id,name,commander_scryfall_id,colour_identity,deck_type,is_precon_mod,salt_score}, commanderNames:string[], cards:RailCard[] (main-deck only), totalCards, deckSize:number|null, hasCompanion, totalValue, strategySlot}. DeckRail root aside is w-full on narrow and 304px at @[720px] (needs an @container ancestor, FEAT-002); it has its own collapse button (aria-expanded, hidden at @[720px]) and the body is hidden when collapsed on narrow. Aside uses @[720px]:h-full/sticky so the page row must give it a height. DeckMenu props {deckId,deckName,cards (exportDeckAsText input),onOpenHistory}; it owns the Export clipboard+toast and DeleteDeckDialog. RailCards/RailHealth fetch themselves (cardStatusesQueryOptions, deckKeys.health). RailCards shows Original, Proxy, In other decks, Unowned, Available, Generic(>0), 'N in deck', short-generics line, Estimated value; 'View Picklist' not rendered. Verification: new tests 34 pass; PersistentHeader/HealthStrip/deck-strategy 50 pass; typecheck only the 4 AddToPicklist errors; lint 1 error pre-existing in PicklistV2.tsx (no-html-link-for-pages), none in new files. Test gotchas: health row accessible names have no spaces (match /^Ramp\\s*18/); headline button also starts with 'Ramp'."
+}

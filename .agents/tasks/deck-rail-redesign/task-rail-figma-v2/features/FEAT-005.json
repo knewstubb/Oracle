@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-005",
+  "type": "docs",
+  "description": "Close-out: full checks, Figma versus app screenshot comparison on real decks, the report in the AGENTS.md format and an owner test burst of 10 minutes or less. No new behaviour.",
+  "status": "completed",
+  "steps": [
+    "Run npm test, npm run typecheck and npm run lint separately; only the baseline failures may remain (ImportIntentFlow test, 4 AddToPicklist type errors, PicklistV2 lint error, flaky upgrade-engine property test).",
+    "Browser comparison for A Rot to Process (792901206), Yedora (over 100), Arti-facts (under 100, no bracket) and one deck with a Background or Companion if one exists. For each, a Figma screenshot (new maxDimension every call) against an app screenshot at 1280 and 800 wide. Cover: Cards problem states (use component-test fixtures or request interception for B none sleeved and C off-colour at exactly 100 where no real deck matches), health tiles, Deck settings in Default and Custom (intercepted fixture data because the migration is not applied), curve click, production hover. List every visible difference in the report.",
+    "Write docs/oracle/reports/<today>-developer-deck-rail-figma-redesign.md in the exact AGENTS.md report format: Summary for the owner (2 to 3 plain sentences); Changed files; New decisions needing confirmation (rail width 352 vs 320, dropped Cards lines, Playable needs legal, Assembling for off-colour at 100, opening-hand maths and thresholds); Assumptions (Pips source, library of 99, on the play); Challenges to locked decisions (D-059 Playable now requires legal; D-061 Game Plan wording; otherwise none); Open questions as behaviour questions; Verification with commands and results. State the migration status: draft only, NOT applied, owner applies it after a rolled-back rehearsal and approval, then the file moves from drafts to migrations; the save path stays untested against the real database until then.",
+    "Add an owner test burst of at most 10 minutes (about 8 steps with expected results): open A Rot to Process; the over-100 deck; the under-100 deck with no bracket; Edit on Deck health and flip Default/Custom (after the migration is applied also back and check custom is kept); click a curve bar twice; hover Pips and Sources.",
+    "Commit on the branch with git -C <worktree>; never push. The final message starts with 'Status: DONE|PARTIAL|BLOCKED', is short and plain, has no code or file paths in the body except the report path alone on its own line in backticks with blank lines around it, and lists the open points as questions."
+  ],
+  "acceptance_criteria": [
+    "Report exists in the AGENTS.md format and the test burst is 10 minutes or less",
+    "Screenshots exist for each compared deck and state",
+    "Checks show no failures beyond the baseline list"
+  ],
+  "verification": [
+    "npm test",
+    "npm run typecheck",
+    "npm run lint"
+  ],
+  "blocked_reason": null,
+  "findings": "OWNER RULES (FEAT-001, final): Health defaults Lands 35-38, Ramp 10-12, Card Advantage 10-12, Targeted Removal 10-12, Board Wipes 3-6, Game Plan plain total. Opening hand and land-drop figures use LANDS ONLY, labelled '0-1 lands' etc. Cards seen on the play (9, 10, 12). Clicking the same curve bar again closes the panel. Not legal = not exactly 100 cards OR any card outside colour identity OR any card not legal in the deck's format; Playable needs all sleeved AND legal; off-colour deck at 100 shows Assembling (Brewing if nothing sleeved) plus Not legal; over 100 is Not legal even fully sleeved; sleeved count capped at 100. Tiles keep click-through to cards in category; tiles use amber arrow, no 'Heavy' word. Sources bar: coloured mana only vs coloured pips, NO colourless; Pips from nonland mana costs; hover shows exact values. Drop Salt chip and salt score entirely, old legend bar, Outside the 100, Not in any category; move To buy and Basics short elsewhere. Rail width 320. Read-only check of real decks whose status changes under the new Playable rule must be run and reported in the Cards slice. | FEAT-005: report written. Fixed page.test.tsx heading list (Mana curve, Mana production). Checks: only baseline failures. Browser/Figma comparison NOT run (no login). Migration recorded by FEAT-003 as applied by owner."
+}

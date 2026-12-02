@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Claude can rewrite the Strategy text in the connector (decision B). Replace strategy_add with a full replacement guarded by the read marker; works safely before S5 is applied (database refuses with notes_replace_refused, shown as a plain 'update not applied yet' message). Notes: there is no separate Notes box on this path (Strategy and Notes are the same column deck_strategy.strategy_notes); report it.",
+  "status": "completed",
+  "steps": [
+    "edit-tools.ts: in setDeckSetupInput replace strategy_add with strategy (string, trim, max STRATEGY_MAX, may be empty? no: min 1) and based_on (string, required when strategy is sent: the lastChanged.at value from get_deck, or the literal 'none' when get_deck shows no strategy yet). Update the refine message and the tool description (keep refining the Strategy as the deck evolves; call get_deck first; write one clean piece of text, not appended paragraphs; give a one-sentence reason).",
+    "setDeckSetup: when strategy given, read deck_strategy strategy_notes, updated_at (and updated_by) for the user and deck; if updated_at differs from based_on (null row matches 'none') refuse editError('strategy_changed', 'The Strategy changed after you read it. Call get_deck again, rewrite from the new text, and send again. Nothing was changed.'); else patch.strategy_notes = new text and patch.strategy_notes_base = current text (so the database also compares). Stop using addDatedParagraph for Strategy; remove the function and its test if no other user (grep first), else leave.",
+    "change-sentences.ts: add the strategy_changed message; change notes_replace_refused text to: 'Oracle cannot replace the Strategy yet: the stored-data update for rewriting has not been applied. Nothing was changed. Ask the owner to apply it.'; change notes_changed text to tell Claude to call get_deck and rewrite again; notes_too_long wording no longer mentions a paragraph. Add the sentence for the change log: 'Claude rewrote the Strategy of {deck}.' wherever describeGroup builds deck_setup sentences (check change-sentences.ts around the deck_setup kind).",
+    "get-deck.ts / deck-strategy-read.ts: strategy view already has lastChanged.at; add an explicit strategy.version field (same value, or 'none') and a one-line note telling Claude to send it as based_on. Update deck-strategy types if any.",
+    "Tests: edit-tools.test.ts, strategy-window-connector.test.ts, claude-reason.test.ts, bracket.test.ts, registry-and-isolation.test.ts (snapshots): rewrite accepted and sends strategy_notes_base; stale based_on refused with nothing written; missing reason refused; over 4000 refused; Strategy shown as one replaced text (no 'Claude, <date>:' paragraph); database refusal notes_replace_refused maps to the plain not-applied message; undo of a rewrite goes through the existing undo path (mock gateway) and the group appears in list_recent_changes."
+  ],
+  "acceptance_criteria": [
+    "A rewrite with matching based_on is sent with strategy_notes and strategy_notes_base",
+    "A stale marker is refused before any write with a plain message",
+    "Without S5, the refusal reads as 'update not applied yet', not a technical code",
+    "get_deck returns the marker",
+    "No test or code path still builds a dated paragraph for the Strategy"
+  ],
+  "verification": [
+    "npx vitest run src/lib/connector",
+    "npm run typecheck",
+    "npm run lint"
+  ],
+  "blocked_reason": null,
+  "findings": "Done. set_deck_setup now takes strategy + based_on (strategy_add removed; addDatedParagraph and its tests removed; longDate left exported, now unused). Marker = deck_strategy.updated_at, compared as times (Date.parse) so +00:00 and Z match; 'none' matches a missing row. Patch sends strategy_notes and strategy_notes_base (current stored text, null if none). New error code strategy_changed; notes_replace_refused now reads 'Oracle cannot replace the Strategy yet... Ask the owner to apply it.'; notes_changed tells Claude to call get_deck and rewrite. get_deck strategy view has version ('none' or updated_at) and versionNote. Change-log sentence: log rows carry no field info, so the deck_setup sentence is generic: 'Claude changed the setup of {deck} (commander, target bracket, summary, playgroup, or a rewrite of the Strategy).' A specific 'Claude rewrote the Strategy of {deck}.' needs a change-kind or field list from the database (S5 could add it). Notes: no separate Notes box on this path; Strategy and Notes are the same column deck_strategy.strategy_notes. Without S5 the database RPC refuses replacement with notes_replace_refused (assumed from S4-era RPC behaviour); S5 must accept replacement when strategy_notes_base equals the stored text and keep returning notes_changed otherwise. Verification: npx vitest run src/lib/connector = 446 passed, 4 skipped; npx vitest run src/lib = 2611 passed. typecheck: only 4 pre-existing errors in src/components/AddToPicklist.test.tsx (also on base). lint: 1 pre-existing error in PicklistV2.tsx (<a> to /storage/missing/), none from this FEAT."
+}

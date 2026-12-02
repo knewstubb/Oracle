@@ -1,0 +1,11 @@
+{
+  "task_id": "task-card-details-modal",
+  "task_description": "Slice 1 of the card details modal: shared shell plus deck context (Overview, Printings, Copies, Rulings) replacing CardWindow, plus the Why-it's-here draft migration. Plan: plan.md in this folder.",
+  "status": "pending",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003"
+  ],
+  "blocked_reason": null
+}

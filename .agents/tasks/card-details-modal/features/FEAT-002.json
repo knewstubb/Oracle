@@ -1,0 +1,21 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Server and lib layer: labels, Tags read function, Why column probe, printings/copies shaping, details route, why route, PATCH guard. Depends on nothing but FEAT-001's column name why_here.",
+  "status": "completed",
+  "steps": [
+    "Plan items 4 and 5 (src/lib/card-details/*, details route, why route, PATCH slotOnly guard) with tests.",
+    "Check other PATCH callers before adding the guard (opt-in slotOnly)."
+  ],
+  "acceptance_criteria": [
+    "Details route returns facts, tags, printings, copies, rulings from ref_rulings and whyAvailable",
+    "why route returns 409 when column is missing; 404 for another user's deck",
+    "PATCH with slotOnly on a sleeved slot returns 409 and changes nothing"
+  ],
+  "verification": [
+    "npx vitest run src/lib/card-details \"src/app/api/decks/[id]/cards\"",
+    "npm run typecheck (only the 4 known errors)"
+  ],
+  "blocked_reason": null,
+  "findings": "Commit on card-details-modal (see git log). Added src/lib/card-details/{labels,card-tags-read,why-column,printings,copies,load}.ts (+tests, + fake-client.ts test helper). Routes: GET .../cards/[cardId]/details (returns deckId, deckName, deckCardId, cardName, oracleId, slot{scryfallId,setCode,copyId,finish}, facts, tags[{key,displayName,kind}], printings[one row per printing+finish: scryfallId,setCode,setName,collectorNumber,rarity,finish,priceUsd|null,releasedAt,imageSmall,imageNormal,owned,isSlotPrinting], copies[{copyId,isProxy,finish,condition,printingId,printing,where{kind:deck|storage},state:in_this_deck|open|claimed|proxy_elsewhere|missing,action:sleeve_here|move_here|swap_in|null}], rulings[{publishedAt,comment}], whyAvailable, why); PUT .../why {why:string|null} (400 over 200 or non-string, 404 other user's deck, 409 code why_not_available). PATCH guard is opt-in: body slotOnly:true plus a printing/finish/language change on a slot with copy_id returns 409 code 'slot_has_copy' and writes nothing; without slotOnly behaviour unchanged. Only CardGroupSection's edit-instance dialog sends printing to this route for sleeved slots (it mirrors onto the copy), hence opt-in; the modal must send slotOnly:true. Facts: ref_cards has no loyalty column (loyalty always null) and no oracle_id (matched by name, front-face fallback). Etched price is null (no stored etched price; foil price not borrowed). 'owned' counts non-missing, non-proxy copies by printing_id+finish. labels.ts: swapIn label = 'Sleeve here' with swapInNote 'replaces the copy now in this slot'; CopyState words map to Open/Claimed/Proxy/In this deck; inDeckLabel(deck, state) gives 'In X \u00b7 Playable'. Move here two-step warning is UI work (use playableWarning with where.deckState==='playable'); move-here route unchanged. Oracle id resolved in TS (slot scryfall_id -> copy's user_cards -> name), not the _slot_oracle_id RPC. Verification: npx vitest run src/lib/card-details 'src/app/api/decks/[id]/cards' = 12 files 60 tests pass; npm run typecheck = only the 4 known AddToPicklist.test.tsx errors."
+}

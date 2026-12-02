@@ -1,0 +1,12 @@
+{
+  "task_id": "task-type-line-alignment",
+  "task_description": "Align every reading of a card's type line with Comprehensive Rules 205 via one shared parser (src/lib/type-line.ts + constants), replace substring reads, add Basic/Snow filters and supertype display, keep database change a draft only if measurement demands it, update docs.",
+  "status": "pending",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003",
+    "FEAT-004"
+  ],
+  "blocked_reason": null
+}

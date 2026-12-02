@@ -1,0 +1,18 @@
+{
+  "id": "FEAT-004",
+  "type": "docs",
+  "description": "Reports. Write docs/oracle/reports/<today>-developer-strategy-autosave.md in the AGENTS.md report format (owner summary in plain words; 3-minute test; deliberately deferred: Undo and History entries for the owner's own edits; Strategy and Notes are the same stored text so 'Notes stays add-only' has nothing separate to protect; other writers that skip the rewrite compare: old Deck Intent route src/app/api/decks/[id]/strategy/route.ts and the window's own save, both owner writes; undo restores Strategy already per S3 line ~182; S5 plain approval note: what it changes (Claude may replace Strategy text), touches no existing data, how undone via rollback file, owner applies it, until then Claude's rewrite is refused with a plain message). Also write the S5 approval note into a short docs/oracle/reports/<today>-developer-s5-strategy-replace.md. Do not edit decisions.md or status.md.",
+  "status": "completed",
+  "steps": [
+    "Write both reports using real results from FEAT-001..003 findings (test counts, rehearsal outcome).",
+    "Run the full check."
+  ],
+  "acceptance_criteria": [
+    "Reports exist and follow the format; no code paths in the owner summary; paths on their own lines"
+  ],
+  "verification": [
+    "npm run check"
+  ],
+  "blocked_reason": null,
+  "findings": "Wrote docs/oracle/reports/2026-11-20-developer-strategy-autosave.md and 2026-11-20-developer-s5-strategy-replace.md. npm run check: npm test 337 files passed, 4191 tests passed, 46 skipped (no flake this run); typecheck fails only on 4 pre-existing errors in AddToPicklist.test.tsx (so lint not reached by the chained command; lint earlier: 1 pre-existing error in PicklistV2.tsx). Playwright not run (no auth session)."
+}

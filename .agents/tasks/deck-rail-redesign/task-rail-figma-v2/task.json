@@ -1,0 +1,7 @@
+{
+  "task_id": "task-rail-figma-v2",
+  "task_description": "Implement the owner-approved Figma deck rail (file YCoOUFO1BOsUUxAPbh52TZ, page Redesign, frames 338:1472, 341:2978 variants, 350:1562 states sheet) in the real deck page: commander block, Cards (status and legality chips, problem checklist), Strategy & bracket, Deck health tiles, Deck settings modal (Strategy tab + Deck health tab with Default values / Custom categories), Mana curve with click panel, Mana production (Pips, Sources, opening hand, land drops). Migration is a draft file only, never applied.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005"],
+  "blocked_reason": null
+}

@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Build step 2: Header (commander rows, role chip, combined identity), Strategy block, Cards section with status ladder using today's legality rules. Full detail and contradiction table: /Users/bradknewstubb/Developer/Personal/oracle_app/.agents/tasks/deck-rail-redesign/plan.md",
+  "status": "completed",
+  "steps": [
+    "Add color_identity to the card rows from src/app/api/decks/[id]/route.ts (read-only) and the page's card type; pass full cards and commander data to DeckRail.",
+    "Rewrite visible part of StrategyBlock.tsx: label + one Edit link, Bracket N chip, neutral Salt chip, dashed '+ Set bracket' link, summary or italic link; keep window, autosave, offline chip, data-testid.",
+    "Rebuild RailCards: 'N / 100 Planned' + 'Est. value', segmented bar, legend Sleeved/Not sleeved/Empty (zero groups hidden), 'Basics short', 'To buy', Outside the 100 chips (RailOutside.tsx).",
+    "Add RailLegality (three states by props; fed only Legal/Not legal today; C6-C8 wording) using one shared query for /api/decks/[id]/legality; add RailBuildStatus + railBuildStatus adapter in src/lib/deck-rail-stats.ts calling computeDeckReadiness; show 'Playable needs a legal list first.' only when Not legal and status is not Playable.",
+    "Tests per plan item 2."
+  ],
+  "acceptance_criteria": [
+    "Rail shows Legal / Not legal / Unverified correctly from props",
+    "Salt chip shows with and without bracket; unset bracket is a dashed link, never amber",
+    "Partner decks show role chip and Combined identity; companion only under Outside the 100",
+    "railBuildStatus matches computeDeckReadiness at 0/62/99/100/101 cards",
+    "No green status colour in the rail"
+  ],
+  "verification": [
+    "npx vitest run src/components/deck-rail src/components/deck-strategy src/lib/deck-rail-stats src/lib/deck-readiness",
+    "npm run typecheck",
+    "npm run lint"
+  ],
+  "blocked_reason": null,
+  "findings": "Commit d784bbc on deck-rail-redesign. Verified: full vitest = only known ImportIntentFlow failure; FEAT-002 vitest set passes; typecheck = 4 known AddToPicklist errors; lint = 1 pre-existing error (storage/missing <a>), no new problems. Built: RailCommander now takes commanders[{name,colourIdentity,role}] + combinedIdentity, section title is 'Command zone' (was 'Commander'); salt chip moved into StrategyBlock (new saltScore prop, testids strategy-block (wrapper div), bracket-chip, set-bracket, salt-chip, Edit button aria-label 'Edit strategy' is the focus-return target); DeckRail props: commanderNames/hasCompanion/deck.salt_score removed, commanders + allCards added; RailCards now renders legend/bar/basics short/To buy/RailOutside plus ladder (RailLegality + RailBuildStatus, both read shared query options: legalityQueryOptions in src/lib/deck-legality-query.ts, deckKeys.legality = ['deck-legality', id], LegalityBanner now uses it). deck-rail-stats gained cardLegend, toBuyView, outsideTheHundred, railBuildStatus(counts, deckSize, countRule) [3rd param totalCards from plan dropped, not needed], legalityView, showsPlayableNeedsLegal. CopySwatch exports swatchStyle. SECTION_LABEL_CLASS added to ui-tokens (RailSection uses it). GET /api/decks/[id] cards now carry color_identity (read-only, DFC front-face fallback); DeckCard type has color_identity. Page tests and VersionHistoryPanel.test updated for the new Edit button. For the report / FEAT-003: (1) Bracket chip shows only 'Bracket N'; the bracket name moved to the chip's title tooltip (spec chip text). (2) Bracket-exceeded amber warning kept (real problem, not the unset warning). (3) Legality: 'Legal' at full size, 'Legal so far' (amber dot, 'Nothing found illegal. N of 100 cards.') when legal but count differs (C7); the unverified/size/partner bullets are supported by RailLegalityView props but not produced yet (Gate A). (4) Playable-needs-legal line only when Not legal and not Playable (C8). (5) Legend: Sleeved = Original, Proxy, Basics; Not sleeved = Open (available + in_hand), Basics not sleeved, In other decks, Unowned; Empty = deckSize - counts.size; segment bar is one flex segment per item. Counts are card-statuses ROW counts (not quantities). (6) To buy price sums price_usd of unowned rows from the deck page cards; shows '(some unpriced)' when partial; deck-health-buy.ts was NOT reused (it prices EDHREC buy ideas, not deck cards). (7) Tokens count: no tokens concept exists in the data; counted from category 'Tokens' or type line starting 'Token', so it will usually be absent. (8) Role chip only 'Partners' / 'Background'; Partner with, Friends forever, Doctor's companion not storable today (C11). (9) '2 over' amber line kept under the headline when count > deck size. (10) Companion sleeved = row has_copy. (11) Per-commander identity falls back to deck.colour_identity only for a single commander; 2+ commanders without color_identity show no symbols on that row, combined row uses deck.colour_identity. (12) RailCards no longer reads a hasCompanion prop. (13) DeckRail still renders RailCurve/RailColourNeeds/RailHealth unchanged for FEAT-003."
+}

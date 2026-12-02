@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Build step 1: shared token module, rail container (card surface, gutter, header art clipped to top radius, 352px column), principles 1-4 on existing rail components. Full detail and contradiction table: /Users/bradknewstubb/Developer/Personal/oracle_app/.agents/tasks/deck-rail-redesign/plan.md",
+  "status": "completed",
+  "steps": [
+    "Run npm run check once and record the baseline in findings.",
+    "Create src/lib/ui-tokens.ts, tokens in src/styles/tokens.css, src/components/ManaSymbol.tsx, extend src/components/CopySwatch.tsx (kinds basics/unowned/empty, Original no longer green), src/lib/contrast.ts with tests. Grep users of --mana-white..green and replace duplicates.",
+    "Export the card surface class from the shared module and import it in src/components/CardGroupSection.tsx with identical output; keep card-details edits to the swatch styling import only.",
+    "Rebuild DeckRail.tsx shell and add RailSection (11px/600/uppercase labels, hairlines, 20px padding); 24px gutter; top aligned with tab row; widen to 352 and update railBreakpoint.test.ts and DeckViewSkeleton.tsx.",
+    "Apply principles: remove 'N in deck', the five ownership rows, the colour-identity text; remove green from RailCards/RailCurve/RailColourNeeds/rail health; icon+text for every state; ManaSymbol replaces the letter circle.",
+    "Update DeckRail.test.tsx for the changed headings and removed text."
+  ],
+  "acceptance_criteria": [
+    "No 'signal-success' in src/components/deck-rail/*.tsx",
+    "Every mana fill >=3:1 and muted text >=4.5:1 against the card surface composited over --bg-canvas",
+    "CardGroupSection output unchanged",
+    "Card details window tests still pass"
+  ],
+  "verification": [
+    "npx vitest run src/components/deck-rail src/components/CopySwatch src/components/card-details src/lib/contrast",
+    "npm run typecheck (only the 4 known errors)",
+    "npm run lint"
+  ],
+  "blocked_reason": null,
+  "findings": "Commit 31cbe96 on deck-rail-redesign. \nBASELINE (before edits, base 9bb83f5): npm run check stops at tests. Full vitest: 1 failed (ImportIntentFlow built: checks the collection...) | 356 files passed; 4419 tests passed, 46 skipped. tsc: only the 4 AddToPicklist.test.tsx errors (lines 45,57). eslint: 1 error (PicklistV2.tsx:686 no-html-link-for-pages) + 275 warnings. After FEAT-001: full vitest 1 failed (same ImportIntentFlow), 4444 passed; tsc same 4 errors; eslint error count unchanged, no new warnings in touched files.\nSETUP: worktree had no node_modules; I symlinked node_modules -> parent workspace's (gitignored, not committed). Use 'npm run typecheck' and 'npm run lint' separately since npm run check stops at the known test failure.\nBUILT: src/lib/ui-tokens.ts (CARD_SURFACE_CLASS/STYLE, mana fill + swatch var names), tokens.css (--surface-card, --text-muted, --warn-amber, --mana-fill-*, --swatch-*), src/lib/contrast.ts(+test), ManaSymbol(+test), CopySwatch kinds basics/unowned/empty + dotBackground, Original now neutral grey (+test), RailSection, DeckRail card shell (352 col, 24 gutter, header art clipped by overflow-hidden card, data-testid rail-card / rail-art), RailCommander (ManaSymbols, no colour text, neutral salt chip 'Salt X.X'), RailCards (no ownership rows, no 'N in deck'; keeps count, bar, over, 'Basics short: ...', value, Checking/Couldn't check with icons), RailCurve/RailColourNeeds/RailHealth no signal-success. deck-health-parts.tsx got an optional neutral prop (VerdictMark, HeaderIcon) used by the rail only; the dialog panel unchanged. CardGroupSection imports CARD_SURFACE_CLASS/STYLE; test CardGroupSection.surface.test.tsx pins identical output. Also updated src/app/decks/[id]/page.test.tsx (removed 'Original' and 'Commander \u00b7 Green' expectations).\nNO page.tsx change was needed. Contrast: all tokens pass as specified; no mana fill needed adjusting (black #8E7F9E ok).\nFOR LATER STEPS: RailCards still fetches card-statuses but only uses unsleevedGenericNames; FEAT-002 rebuilds it with the counts (StatusCounts interface was trimmed to generic_unsleeved + names). Old --mana-white..green are left in use by DeckTile, CommanderCard, CollectionToolbar, settings/components page (different screens, not replaced). Rail 'over' uses amber and keeps the word 'N over'; health rows in the rail still say Light/Ok/Heavy (C14 wording is FEAT-003). Top alignment with the tab row is approximate (pt-2 on the aside); not checked visually. Precon mod chip still uses --signal-warning."
+}

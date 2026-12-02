@@ -1,0 +1,28 @@
+{
+  "id": "FEAT-004",
+  "type": "docs",
+  "description": "Deliverables 5 and 6. Measure the connector with the new app-side parsing, decide on a database change (default: none), write docs, write the single task report. Depends on FEAT-001..003.",
+  "status": "completed",
+  "steps": [
+    "Measure: with the read-only Supabase tool run (no writes) the same five queries as the audit section 5 plus the type-line-carrying variants the new code issues (whole-collection narrow read now selecting type_line; legendary/basic/snow pushdown; summary group_by type). Record before (audit numbers: 37.5, 94.0, 48.4, 29.1, 57.9 ms) and after in docs/oracle/reports/evidence/2026-11-18-type-line-after.json. Threshold: every query well under 2 seconds, and the connector tool path under its present timeout.",
+    "If all are well under 2 s (expected, the audit shows under 100 ms): NO database change. State this in the report. If any is not: write a DRAFT only in supabase/drafts/20261118130000_connector_view_type_line.draft.sql plus .rollback.sql (header 'DRAFT. NOT APPLIED. Needs owner approval', create or replace view adding supertypes/card_types text[] and primary_type via a SQL function; keep every existing column so the app works before and after; state the apply order in the header), and a throwaway-Postgres test docs/oracle/reports/evidence/type-line-db/ (copy the harness shape from docs/oracle/reports/evidence/roles-db/: 00_base.sql, run.sh on 127.0.0.1:55434, apply the real migrations, then the draft, check old vs new answers on fixture rows, rollback restores exactly, re-apply works). Never applied by an agent.",
+    "Library data is not changed. If a data fix is wanted (for example normalising the 30 mixed-format rows), only describe it in the report as a candidate dry-run script following supabase/drafts/cc14-backfill-ref-cards.ts; do not write it unless the dry-run pattern is followed and nothing is run.",
+    "Docs: add '## Type line' to docs/oracle/specs/vocabulary.md in plain words with examples (supertypes then card types then dash then subtypes; Legendary = legend rule, not a copy limit; Basic = supertype, 'any number in a deck' is a separate rule, Commander is singleton except basic lands; several card types allowed; two faces joined by //; Kindred renamed from Tribal; where the app shows each group). Do not renumber existing sections: insert after section 3 or append before section 11 and say so.",
+    "Update docs/oracle/contracts/connector-collection-search.md (sections 5, 6, 12 and a new dated AMENDMENT 2026-11-18 section: basic, snow, 15 types, type from the type line not substring, 'Artifact Creature counts under both', summary bucket rule, correct the '100 cards have no facts' number to 0 as live-read 2026-11-18 only if the owner confirms, otherwise flag) and .types.ts; update tool descriptions already changed in FEAT-003 if wording drifted.",
+    "Write the single report docs/oracle/reports/2026-11-18-developer-type-line-alignment.md in the AGENTS.md format. 'Summary for the owner' in plain words, no code. Open points in plain words: primary-type bucket rule (and the audit's inconsistency: its order puts Kindred after Enchantment but says 4 Kindred cards get their own bucket; plan chose Kindred before Instant so they do), all card types on tile vs window only, tokens and art cards ignored by owner decision, subtype search stays whole word across both faces, deck 'Group: Type' now reads the type line (needs owner yes), default-category change for Land Creature, Hide Basics now works, Legendary-Vehicle commander mismatch, empty user_cards.type_line. Include a 'Suggested decision text for Gene' section (do not edit decisions.md or status.md).",
+    "Run the full suite and typecheck."
+  ],
+  "acceptance_criteria": [
+    "Measured before/after table is in the evidence file; each query well under 2 seconds",
+    "Either no database file exists, or a draft + rollback + throwaway test exist and the header says DRAFT. NOT APPLIED. Needs owner approval",
+    "vocabulary.md has a 'Type line' section; connector contract amended; report written; decisions.md and status.md untouched (git diff --stat shows neither)"
+  ],
+  "verification": [
+    "npm test (full): all pass",
+    "npm run typecheck && npm run lint",
+    "git diff --stat main..HEAD shows no change to docs/oracle/decisions.md, docs/oracle/status.md, Picklist components, Decks list page, or applied supabase/migrations",
+    "If a draft was written: run its throwaway-Postgres script and record PASS/FAIL counts in its .out file"
+  ],
+  "blocked_reason": null,
+  "findings": "Done. No database change: live read-only EXPLAIN of the 5 audit queries + 4 type-line variants, worst cold run 976.8 ms, warm 29-89 ms (evidence/2026-11-18-type-line-after.json). No draft/rollback/throwaway test written. Docs: vocabulary.md new '## Type line' inserted before section 12 (no renumbering); connector contract sections 5.1 and 6 corrected and new section 15 amendment; .types.ts already updated in FEAT-003 (unchanged here); tool descriptions had no drift. The '100 cards have no facts' number NOT corrected (audit live read shows 0); flagged for owner/Gene. Report: docs/oracle/reports/2026-11-18-developer-type-line-alignment.md (13 open points, Suggested decision text for Gene). No test expectation changed in this FEAT. Library data not changed; mixed-format normalisation only described as candidate. Verification: npm test 308 files passed/6 skipped, 3816 tests passed/46 skipped, 0 failed; typecheck only the 4 pre-existing AddToPicklist.test.tsx errors; lint 2 errors+278 warnings = baseline; git diff --stat main..HEAD shows no change to decisions.md, status.md, Picklist, Decks list page or migrations."
+}

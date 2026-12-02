@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Claude tools create_deck and set_deck_setup, gateway methods, contract types file, Recent-changes sentences and refusal texts, bracket tool-text change, and unit tests for each tool. Plan steps 3 and 4. Needs the database function names from FEAT-001.",
+  "status": "completed",
+  "steps": [
+    "Write docs/oracle/contracts/claude-connector-cc15-deck-create.md and .types.ts first.",
+    "write-types.ts + write-gateway.ts: createDeck / setDeckSetup calling ai_create_deck / ai_set_deck_setup.",
+    "edit-tools.ts: strict zod createDeckInput / setDeckSetupInput (no user id field), handlers using resolveNames and fetchCardFacts for commander ids and colours.",
+    "tools/index.ts: register create_deck and set_deck_setup (EDIT_ANNOTATIONS); update list_decks/get_deck/undo_change text; bracket.ts BRACKET_WHY_EMPTY and comment; edit-config.ts CONNECTOR_WRITE_TOOLS. Do not touch BLOCKED_TOOL_NAMES.",
+    "change-sentences.ts / change-groups.ts: sentences for deck_create, deck_setup and refusal texts deck_not_empty, deck_in_use, deck_gone, changed_since; confirm owner_only reaches ChangeLogRow for deck_create; confirm the Recent changes screen shows owner Undo for it.",
+    "Tests in src/lib/connector/__tests__: create deck; set bracket/strategy; Undo of empty created deck; Undo refused once a card is on it; Claude cannot delete (registry snapshot = old list + two names, delete_deck still blocked); bracket.test.ts and snapshots updated."
+  ],
+  "acceptance_criteria": [
+    "Each new tool has unit tests covering the five done-check cases",
+    "Tool list snapshot contains exactly two new names and no delete tool",
+    "No tool input accepts a user id"
+  ],
+  "verification": [
+    "npx vitest run src/lib/connector",
+    "npm run typecheck"
+  ],
+  "blocked_reason": null,
+  "findings": "DONE on branch cc-15-claude-create-deck. Tools create_deck and set_deck_setup built; no database touched.\nFiles: contracts claude-connector-cc15-deck-create.{md,types.ts}; slice-b.types.ts (new ChangeKind adds deck_create/deck_setup to ChangeLogRow.kind); connector-card-facts types (bracket text); src/lib/connector/{write-types,write-gateway,edit-config,change-sentences}.ts, tools/{edit-tools,index,bracket}.ts; tests edit-tools, registry-and-isolation, bracket.\nVerification: npx vitest run src/lib/connector -> 288 pass, 1 fail (the known TIDY-01: get_deck 'estimate' wording, fails on the untouched base too). typecheck: only the 4 known TIDY-02 errors. eslint src/lib/connector: 3 errors, all in untouched files (known).\nFor later steps:\n- Tool list snapshot is old list + create_deck, set_deck_setup (placed after set_card_category); delete_deck still blocked; destructive hint tools still 2.\n- Isolation (FEAT step 5): the new handlers take no user id; isolation test for owner A vs B deck id NOT yet added (plan step 5), the mock gateway receives userId from ctx only.\n- Recent changes: ai_list_recent_changes strips before/after, so the deck_setup sentence is generic ('Claude changed the setup of X (commander, bracket or strategy notes)'); naming the exact fields would need the DB to expose them. deck_create sentence uses card_name != deck_name to say the commander. Owner screen needed no change: RecentChangesTab/ChangeRow does not gate Undo on owner_only and shows refusal_text from the server (undoRefusalText) which now has deck_not_empty, deck_in_use, changed_since, too_old texts.\n- create_deck looks up commander colours via fetchCardFacts and passes normalised letters ('' if no library facts); refuses on lookup failure.\n- Test-plan G2 (plan step 7) must say: create_deck(name, format, commander), set_deck_setup(deck_id, commander?, strategy_notes?, bracket?), owner Undo only while empty."
+}

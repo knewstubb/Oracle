@@ -1,0 +1,77 @@
+# Implementation Plan: slice 3, deck page left rail (DV-01)
+
+Worktree: `/Users/bradknewstubb/Developer/Personal/oracle_app/.worktrees/slice-3-left-rail` (branch `slice-3-left-rail`, base 5bb312a). Commands run from the worktree: `npx vitest run <path>`, `npm run typecheck`, `npm run lint`, `npm test`. No stored-data change, no migration, no hosted write, no push.
+
+Decomposition: two sequential features. FEAT-001 builds the rail pieces and the "..." menu as unmounted, tested components plus pure counting functions (page unchanged, still builds). FEAT-002 mounts them in the deck page, removes the old header, slot bar and footer, handles phone layout, runs the browser check and writes the report.
+
+## Decisions made (so the implementer does not choose)
+
+- **Layout**: page root becomes a row. Rail `<aside aria-label="Deck summary">` is 304px wide, `sticky`, full height, `overflow-y-auto`; the workspace (tabs) is `min-w-0 flex-1`. Narrow layout uses Tailwind v4 container queries (`@container` on the root, `@[720px]:` variants), not viewport breakpoints, because the Oracle chat panel can narrow the page. Below 720px: root scrolls as one column, rail on top and collapsed to a 64px button (`aria-expanded`), tab panels lose their inner scroll (`@[720px]:overflow-y-auto`).
+- **Menu**: reuse `src/components/ui/dropdown-menu.tsx` (base-ui Menu: arrow keys, Escape, focus return built in). Trigger is a 44px "..." button at the right end of the tab row. Items: Export, History, separator, Delete deck (red, icon + word, last). Items get `min-h-11`.
+- **Delete**: refactor `DeleteDeckButton.tsx` to export a controlled `DeleteDeckDialog({deckId, deckName, open, onOpenChange})` holding the existing dialog body unchanged; keep `DeleteDeckButton` as a thin wrapper so nothing else breaks. The menu item opens the dialog; the dialog is never skipped.
+- **History**: add optional `hideTrigger?: boolean` to `VersionHistoryPanel` (it always renders its own History button today). The page mounts it with `hideTrigger open={historyOpen} onOpenChange={setHistoryOpen}`. The menu item and the Strategy window's "See in History" both set `historyOpen`.
+- **Build picker stays**: `BuildSelector` (commander format only) was inside `PersistentHeader` actions. The header goes, so render `<BuildSelector deckId>` at the right end of the tab row, next to "...". This is the nearest place to "where it is now"; flag it in the report. `CommandZoneSlots` (partner/companion editing) and the category manager stay in the Cards tab / Strategy tab, untouched.
+- **Counts**: n = existing `totalCards` in page.tsx (Maybeboard and Sideboard excluded); over = `max(0, n - deckSize)`, `deckSize` from `getFormatConfig(deck.format).deckSize` (null target: show only `n`). Companion shown as "+ Companion" via `deckCountLabel` from `src/lib/command-zone.ts`. Ownership split reads the same `cardStatusesQueryOptions(deckId)` data the slot bar used (`counts.original/proxy/available/claimed/unowned`, generic from `generic_land`, `generic_unsleeved`). Labels: Original, Proxy, In other decks (= claimed), Unowned. To lose nothing, also show "Available" (counts.available) and "Generic" (only when greater than 0), as the old bar did; flag as an addition to the spec's four. While statuses load or fail show "Checking…" / "Couldn't check" with Try again, never zeros (vocabulary.md rule). Value: existing `totalValue` formatted with `formatPrice`.
+- **Deck health**: new `RailHealth` uses the same query as `HealthStrip` (`deckKeys.health(deckId)`, `/api/decks/${id}/health`, type `DeckHealthResponse`) and shows rows `label have / typical` with tick + "Met" (state ok) or warning icon + "Short" (state light), plus `sourceLine` as the one-line note. Groups and targets are untouched. Each row and the headline are 44px buttons that open the existing `DeckHealthPanel` (otherwise the gap detail and add/buy actions would be lost with the footer). Pass no `onChat` (chat paused, DV-03). `HealthStrip.tsx` and its tests stay in the repo, unmounted. Flag: the spec says the rail is read-only; opening the existing details panel is a read action and was kept so nothing is lost.
+- **Mana curve**: new pure function counting non-land cards from `activeCards` by `calculateCMC(mana_cost)` (`src/lib/mana-analysis.ts`), buckets 0..7+, land test `isLandTypeLine(type_line)` from `src/lib/card-roles.ts`. Cards with no `mana_cost` and not a land are not guessed (no category estimate, unlike AnalysisTab); they are listed as "N cards have no cost on file" and the chart shows the spec's partial state. Chart has a text alternative listing every value. No "sample" label (data is real).
+- **Colour needs**: Symbols = share of coloured pips per deck colour from `analyzeColorRequirements(nonLandActiveCards).totalPips` (percent of the deck's coloured pips). Sources = `countLandSources(landCards, colour_identity)` over `L` lands (same call as AnalysisTab line 291), shown "n of L". `countLandSources` only knows basics and a hard-coded list of dual, fetch, triome and "any colour" lands, so the Sources row carries the note "Counts basic lands and well-known dual lands only." Flag in report: no mana base maths (RQ-13) is added, and sources are partial for decks with other nonbasic lands. Deck with no colour identity: show "Colourless deck" instead of rows.
+- **Phone**: "Choose a commander" dashed slot when no commander; very long names wrap.
+- **Strategy block**: `StrategyBlock` is mounted unchanged in behaviour inside the rail; only its wrapper classes change (currently `mx-auto max-w-[var(--content-max-width)] px-6 pt-3` and `sm:max-w-md`, in all of its loading, failed and set returns) so it fills 304px minus rail padding. Its tests must still pass.
+- **Old element map for the report** (what each showed, where it went):
+  - Header: avatar (rail art, bigger); name (rail h1); Precon mod badge (chip under the name); commander chip (rail Commander section); "n cards + Companion" (Cards section); "n proxies" (Cards section, Proxy count); "Bracket N" from `decks.bracket` (Strategy block shows target bracket; the old text is dropped, flag); estimated value (Cards section); salt score chip (Commander section, same colour logic and title text); BuildSelector (tab row); Export, History, Delete (menu).
+  - Slot bar: "n/100 slots · x in deck", legend counts, Generic count, "short generics" text, empty-slot fill, "View Picklist" button. Move: Cards section carries counts and bar; "in deck" count (original + proxy + sleeved generics) shown as a line; short-generics text kept under the bar; "View Picklist" button is gone and the Picklist tab (one click away) replaces it (flag).
+  - Footer health strip: verdict button, five role pills, loading skeleton, error + Try again, panel. All in RailHealth.
+- **Not touched**: `PicklistV2.tsx` (its own `PicklistProgress` inside the Picklist tab stays), chat code, `decisions.md`, `status.md`, migrations.
+
+## Items
+
+- [ ] 1. Add pure counting functions and tests.
+      Create `src/lib/deck-rail-stats.ts` exporting `manaCurveBuckets(cards)`, `colourNeeds(cards, colourIdentity)`, `cardCountView(total, target)` (returns `{label, over}`), built only from `calculateCMC`, `analyzeColorRequirements`, `countLandSources`, `isLandTypeLine`. Tests cover 0 and 7+ buckets, lands excluded, missing mana cost counted as unknown, colourless deck, 102 gives over 2, 100 gives none, null target.
+      Files: `src/lib/deck-rail-stats.ts`, `src/lib/deck-rail-stats.test.ts`
+      Verify: `npx vitest run src/lib/deck-rail-stats.test.ts` passes.
+
+- [ ] 2. Make Delete and History usable from a menu (no behaviour change).
+      Split `DeleteDeckDialog` out of `DeleteDeckButton.tsx`; add `hideTrigger` to `VersionHistoryPanel.tsx`.
+      Files: `src/components/DeleteDeckButton.tsx`, `src/components/VersionHistoryPanel.tsx`, `src/components/VersionHistoryPanel.test.tsx` (add one test: `hideTrigger` renders no History button, `open` still shows the dialog)
+      Verify: `npx vitest run src/components/VersionHistoryPanel.test.tsx`; `npm run typecheck` shows only the 4 known AddToPicklist errors.
+
+- [ ] 3. Build the rail section components (depends on 1).
+      Create `src/components/deck-rail/`: `DeckRail.tsx` (aside, order per spec, collapse button for narrow, empty "Choose a commander"), `RailCommander.tsx`, `RailCards.tsx`, `RailHealth.tsx`, `RailCurve.tsx`, `RailColourNeeds.tsx`, all with the focus ring from `src/components/deck-strategy/focus.ts` and icons plus words (not colour alone). Props receive already loaded deck, cards, totals; sections that query (health, statuses) use the same query keys as today. Each section gets a test with real-shape deck data (Yedora sample: 102 cards, Ramp 18/15 etc. mocked at `fetch`).
+      Files: `src/components/deck-rail/*.tsx`, `src/components/deck-rail/DeckRail.test.tsx`
+      Verify: `npx vitest run src/components/deck-rail` passes (every section renders, "2 over" with icon and word, 100 shows no over text, statuses loading shows "Checking…", health Met/Short, curve text alternative, colourless deck, no-commander slot).
+
+- [ ] 4. Build the "..." menu (depends on 2).
+      Create `src/components/deck-rail/DeckMenu.tsx`: trigger "..." (aria-label "More deck actions", 44px), items Export (existing `exportDeckAsText` + clipboard + toasts from page.tsx), History (calls `onOpenHistory`), Delete deck last (opens `DeleteDeckDialog`). Test: items in order, Delete last, Escape returns focus to trigger, Delete shows confirmation and does not call the delete request until confirmed, History callback fires.
+      Files: `src/components/deck-rail/DeckMenu.tsx`, `src/components/deck-rail/DeckMenu.test.tsx`
+      Verify: `npx vitest run src/components/deck-rail/DeckMenu.test.tsx`.
+
+- [ ] 5. Mount the rail and remove the old pieces (depends on 3 and 4).
+      Rewrite the layout in `src/app/decks/[id]/page.tsx`: container root, `DeckRail` (with `StrategyBlock` as its Strategy section), workspace with tab row + `DeckMenu` + `BuildSelector`, history panel with `hideTrigger`. Delete the `PersistentHeader` and `HealthStrip` usages (leave the files). Remove the `PicklistProgress` block and `ProgressBarSkeleton` use from `CardsTab.tsx` (keep `PicklistProgress` in `PicklistV2.tsx`); drop the then-unused `onViewPicklist` prop wiring if nothing else reads it. Keep the commander art background, legality banner, import result line, tab content and `handleContentScroll`. Adjust `StrategyBlock.tsx` wrapper classes only. Narrow behaviour per Decisions.
+      Files: `src/app/decks/[id]/page.tsx`, `src/components/CardsTab.tsx`, `src/components/deck-strategy/StrategyBlock.tsx`, `src/components/DeckViewSkeleton.tsx` only if the skeleton shows the old header
+      Verify: `npx vitest run src/components/deck-strategy src/components/deck-rail`; `npm run typecheck` (only the 4 known errors).
+
+- [ ] 6. Page-level tests (depends on 5).
+      Create `src/app/decks/[id]/page.test.tsx` rendering the page with mocked `fetch` (deck, health, statuses, strategy-window): rail renders all sections in order; 102 cards shows "102 / 100" and "2 over"; strategy block empty and set open the window (dialog role); menu items and Delete confirmation; old header (`PersistentHeader` testid or h1 duplicate), slot bar text "slots ·" and footer `health-strip` absent; phone collapse (mock container width through a class check or `matchMedia`-independent `aria-expanded` toggle); each of the seven tabs switches (Cards, Picklist, Workbench, Analysis, Combos, Upgrade, Strategy) and Add card control still renders. Mock heavy tab children if needed with `vi.mock` of the tab modules (not the Picklist internals).
+      Files: `src/app/decks/[id]/page.test.tsx`
+      Verify: `npx vitest run "src/app/decks/[id]/page.test.tsx"` passes.
+
+- [ ] 7. Full checks, browser check, report (depends on 6).
+      Run `npm test` and compare with main (`git -C <worktree> stash` is not allowed; instead run `npx vitest run` in the main checkout `/Users/bradknewstubb/Developer/Personal/oracle_app` for the baseline, expect only the ImportIntentFlow env-flag failure), `npm run typecheck`, `npm run lint`. Start `npm run dev` in the worktree on a free port (never restart another running dev server), open Yedora and one other deck at 1280px and 390px with Playwright, record zero console errors, save screenshots to `docs/oracle/reports/evidence/slice-3-left-rail/`, and compare with the mockup `docs/oracle/mockups/deck-rail-strategy-tags.html`. Check keyboard: Tab order, menu arrows, Escape, 44px targets. Write `docs/oracle/reports/2026-11-19-developer-slice-3-left-rail.md` in the AGENTS.md format: Status line, owner summary (plain), 5-minute test on Yedora and one more deck, old-element map (above), flags (build picker location, health row opens details, extra Available/Generic lines, View Picklist button gone, old Bracket text dropped, sources partial, curve partial, partner slot read-only), "Challenges: none". Commit. Rebase on main and ff-only merge are done by the workflow merge step; do not push.
+      Files: report, evidence folder
+      Verify: all three commands show no new failures; screenshots exist; console log clean.
+
+## Digest
+
+Verified by reading (not run): build/test commands from `package.json`: `npm test` (`vitest --run`), `npm run typecheck` (`tsc --noEmit`), `npm run lint` (`eslint`). Vitest uses jsdom, `globals: true`, setup `src/test/setup.ts` (matchMedia stub, AI chat flag on). Test style example: `src/components/deck-strategy/StrategyBlock.test.tsx` (QueryClientProvider, `vi.stubGlobal('fetch')`, userEvent). Pass state today was not run; task states known failures: ImportIntentFlow env flag test; 4 AddToPicklist typecheck errors.
+
+| File | Block to change | Test |
+|---|---|---|
+| `src/app/decks/[id]/page.tsx` (416 lines) | `DeckViewPage` return JSX: `<PersistentHeader …/>` (lines ~213-270), `<StrategyBlock …/>` (~295), tab row `div` (~306), `<HealthStrip/>` (~405); computed `totalCards`, `proxyCount`, `totalValue` at ~203-206 stay; `historyOpen` state ~66 | new `page.test.tsx` |
+| `src/components/CardsTab.tsx` | `ProgressBarSkeleton` import (21), `onViewPicklist` prop (47, 352), progress block (~801-826) | rail tests; no CardsTab component test exists (`CardsTab.type-group.test.ts` only) |
+| `src/components/PersistentHeader.tsx` | unmounted, unchanged (also holds the BuildSelector, Precon badge, salt chip logic to copy) | existing `PersistentHeader.test.tsx` still passes |
+| `src/components/HealthStrip.tsx` | unmounted, unchanged; copy its `useQuery` and panel wiring; tests `HealthStrip.chat.test.tsx`, `HealthStrip.gap.test.tsx` stay | existing |
+| `src/components/DeleteDeckButton.tsx` | `DeleteDeckButton({deckId, deckName})` uses `Dialog` + `DialogTrigger`; extract dialog body | `DeckMenu.test.tsx` |
+| `src/components/VersionHistoryPanel.tsx` | props (line 39-52), `DialogTrigger` button (~159-166); already has `open`/`onOpenChange` | `VersionHistoryPanel.test.tsx` |
+| `src/components/deck-strategy/StrategyBlock.tsx` | wrapper `div` classes in loading, failed and set returns (~96, 105, 119) | `StrategyBlock.test.tsx` |
+| `src/lib/mana-analysis.ts` | read only: `calculateCMC`, `analyzeColorRequirements(cards)`, `countLandSources(lands, identity)` | `deck-rail-stats.test.ts` |
+| `src/lib/command-zone.ts` | read only: `deckCountLabel`, `commanderChipText`, `isCompanion`, `isSecondCommander` | — |

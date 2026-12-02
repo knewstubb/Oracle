@@ -1,0 +1,7 @@
+{
+  "task_id": "cc14-search",
+  "task_description": "CC-14 items 2-5 and 6: Claude connector collection search by rules text, Legendary, can-be-commander, sort by name or mana value, counts by subtype and mana value, rules text off by default, a filter listing cards with no card facts; plus a prepared (never applied) data script to add the 100 owned cards missing from the card library and fill rules text for 132 two-faced library rows. Full audit and decisions in plan.md.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

@@ -1,0 +1,13 @@
+{
+  "task_id": "task-deck-rail-redesign",
+  "task_description": "Deck rail redesign build steps 1-3 (container+tokens, Header/Strategy/Cards ladder, Deck health+Mana) plus read-only Gate A cause and Gate B impact findings, evidence and report. Full plan: /Users/bradknewstubb/Developer/Personal/oracle_app/.agents/tasks/deck-rail-redesign/plan.md",
+  "status": "pending",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003",
+    "FEAT-004",
+    "FEAT-005"
+  ],
+  "blocked_reason": null
+}

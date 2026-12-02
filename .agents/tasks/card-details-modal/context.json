@@ -1,0 +1,33 @@
+{
+  "project_type": "Next.js App Router + TypeScript + Tailwind + shadcn/base-ui, Supabase/Postgres",
+  "language": "TypeScript",
+  "build_system": "npm; vitest; next build",
+  "test_framework": "vitest (+ jsdom/RTL component tests); SQL rehearsals via docs/oracle/reports/evidence/roles-db/run.sh",
+  "build_command": "npm run typecheck",
+  "test_command": "npx vitest run <paths>; full: npm test",
+  "verification_instructions": "Typecheck has 4 known errors in AddToPicklist.test.tsx; lint has 1 known error in PicklistV2.tsx. Anything else is new. No migration applied, no hosted write. Read-only hosted queries allowed (env in main repo .env.local).",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Worktree is /Users/bradknewstubb/Developer/Personal/oracle_app/.worktrees/card-details-modal; relative paths land in the parent workspace. Never push. Do not edit docs/oracle/decisions.md or status.md. Do not touch card-tags-display files (collection search filter, connector search_collection/get_deck). Do not touch Picklist internals or InstanceDetailPanel/collection page. Do not change deck health numbers.",
+  "contribution_requirements": "AGENTS.md: report at docs/oracle/reports/2026-11-20-developer-card-details-modal-slice-1.md; owner-facing words follow vocabulary.md and allocation terminology (Planned/In deck/Open/Original/Proxy/Claimed/Unowned; Sleeve/Assign/Release/Reassign); statuses Brewing/Assembling/Playable.",
+  "key_patterns": "See plan.md in /Users/bradknewstubb/Developer/Personal/oracle_app/.agents/tasks/card-details-modal/ (contradictions + Digest). Routes use requireAuth + createAdminClient + ownership check (see roles/route.ts). Autosave: src/hooks/useAutosave.ts + SaveStatus.tsx (example StrategyWindow.tsx). Drafts pattern: supabase/drafts/20261119100000_s3_*.",
+  "relevant_files": [
+    "src/components/CardWindow.tsx",
+    "src/components/CardsTab.tsx",
+    "src/components/CardGroupSection.tsx",
+    "src/app/api/decks/[id]/cards/[cardId]/route.ts",
+    "src/app/api/decks/[id]/cards/[cardId]/categories/route.ts",
+    "src/app/api/decks/[id]/move-here/route.ts",
+    "src/lib/move-here.ts",
+    "src/components/MoveHereControl.tsx",
+    "src/hooks/useAutosave.ts",
+    "src/components/SaveStatus.tsx",
+    "src/components/deck-rail/RailCards.tsx",
+    "src/styles/tokens.css",
+    "src/lib/card-tags.ts",
+    "supabase/drafts/20261119100000_s3_strategy_window_fields.draft.sql",
+    "docs/oracle/reports/evidence/roles-db/test_tags.sh",
+    "docs/oracle/reports/evidence/roles-db/test_chain.sh",
+    "docs/oracle/specs/vocabulary.md"
+  ],
+  "directory_structure": "src/components (UI), src/lib (pure logic), src/app/api (routes), supabase/drafts (unapplied SQL), docs/oracle/reports (reports + evidence)"
+}

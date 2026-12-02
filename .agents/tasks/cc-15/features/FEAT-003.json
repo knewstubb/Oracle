@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-003",
+  "type": "test",
+  "description": "Read-only isolation verification, full npm run check, test plan G2 update, and the completion report. Plan steps 5 to 8.",
+  "status": "completed",
+  "steps": [
+    "Extend registry-and-isolation.test.ts: both new handlers as owner A on owner B's deck id; expect not-found and no write.",
+    "Record the throwaway two-user read-only isolation result from FEAT-001 in the report.",
+    "Run npm run check in the worktree; record counts; only TIDY-01, TIDY-02 and the 4 known lint errors may remain.",
+    "Edit section G2 'Create and set up decks (CC-15)' and the line near the top of docs/oracle/test-plan-2026-11-17.md in the MAIN checkout to match what was built (built, waiting for live apply). Do not edit decisions.md or status.md.",
+    "Write docs/oracle/reports/2026-11-17-developer-cc15-deck-create.md in AGENTS.md format: two migrations and separate tests, d14e9b0 dependency (20261117120000 not applied live), live-step list needing owner approval (20261117120000, DB-A, DB-B, then code), box kinds in DB-A flagged, D-034a challenge. Final message starts with 'Status: ...'."
+  ],
+  "acceptance_criteria": [
+    "npm run check shows no failures beyond TIDY-01/TIDY-02/known lint",
+    "G2 section matches the built tools and screens",
+    "Report lists exactly what must be run live and flags owner approval"
+  ],
+  "verification": [
+    "npm run check",
+    "npx vitest run src/lib/connector/__tests__/registry-and-isolation.test.ts"
+  ],
+  "blocked_reason": null,
+  "findings": "DONE. Isolation tests added (registry-and-isolation.test.ts, commit 7abc364). npm run check: tests 3488 pass / 2 fail (known ImportIntentFlow + get_deck 'estimate', both fail on base); typecheck 4 errors known; lint 4 errors known. Test plan G2 and status line rewritten in main checkout; report at docs/oracle/reports/2026-11-17-developer-cc15-claude-create-deck.md. Live steps need owner approval: 20261117120000, DB-A, DB-B, then code."
+}

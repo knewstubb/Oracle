@@ -20,6 +20,10 @@ export interface StorageCopy {
   typeLine: string | null
   /** USD price for this copy's finish (foil price for foil/etched when known). */
   priceUsd: number | null
+  /** Colour identity letters (W U B R G); empty = colourless. */
+  colorIdentity: string[]
+  /** System binders only: where the card was headed or last seen, shown under the name. */
+  note?: string | null
 }
 
 interface PrintingRow {
@@ -31,6 +35,7 @@ interface PrintingRow {
   type_line: string | null
   price_usd: number | null
   price_usd_foil: number | null
+  color_identity: string[] | null
 }
 
 interface CopyRow {
@@ -88,12 +93,35 @@ export async function fetchStorageCopies(
   // Unsorted = no location AND not assigned to a deck
   const kept = locationId === null ? rows.filter((r) => !r.deck_cards || r.deck_cards.length === 0) : rows
 
+  return rowsToCopies(supabase, kept)
+}
+
+/** Fetch copies by id (the system binders: In your hand and Missing), unassigned to any deck. */
+export async function fetchStorageCopiesByIds(
+  supabase: SupabaseClient,
+  userId: string,
+  ids: readonly number[]
+): Promise<StorageCopy[]> {
+  const rows: CopyRow[] = []
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase
+      .from('user_copies')
+      .select('id, printing_id, finish, is_proxy, condition, user_cards!user_copies_card_id_fkey(card_name)')
+      .eq('user_id', userId)
+      .in('id', ids.slice(i, i + 200))
+    if (error) throw new Error(error.message)
+    rows.push(...((data ?? []) as unknown as CopyRow[]))
+  }
+  return rowsToCopies(supabase, rows)
+}
+
+async function rowsToCopies(supabase: SupabaseClient, kept: CopyRow[]): Promise<StorageCopy[]> {
   const printingIds = [...new Set(kept.map((r) => r.printing_id).filter((x): x is string => !!x))]
   const printings = new Map<string, PrintingRow>()
   for (let i = 0; i < printingIds.length; i += 200) {
     const { data } = await supabase
       .from('ref_printings')
-      .select('scryfall_id, set_name, set_code, rarity, mana_cost, type_line, price_usd, price_usd_foil')
+      .select('scryfall_id, set_name, set_code, rarity, mana_cost, type_line, price_usd, price_usd_foil, color_identity')
       .in('scryfall_id', printingIds.slice(i, i + 200))
     for (const p of (data ?? []) as PrintingRow[]) printings.set(p.scryfall_id, p)
   }
@@ -114,6 +142,7 @@ export async function fetchStorageCopies(
       rarity: p?.rarity ?? null,
       manaCost: p?.mana_cost ?? null,
       typeLine: p?.type_line ?? null,
+      colorIdentity: p?.color_identity ?? [],
       priceUsd: (isFoil ? p?.price_usd_foil ?? p?.price_usd : p?.price_usd) ?? null,
     }
   })

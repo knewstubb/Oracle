@@ -1,3 +1,3 @@
 'use client'
-import { InHandPage } from '@/components/SystemPlacePages'
-export default function Page() { return <InHandPage /> }
+import { BinderDetail } from '@/components/storage/BinderDetail'
+export default function Page() { return <BinderDetail kind="hand" /> }

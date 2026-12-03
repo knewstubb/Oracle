@@ -12,6 +12,7 @@ import { CollectionExportButton } from '@/components/collection/CollectionExport
 import {
   CollectionToolbar,
   getPersistedViewMode,
+  ROLLUP_KEY,
   VIEW_MODE_KEY,
   type ViewMode,
 } from '@/components/collection/CollectionToolbar'
@@ -35,6 +36,8 @@ export default function CollectionPage() {
 
   // ─── Proxy toggle ──────────────────────────────────────────────
   const [includeProxies, setIncludeProxies] = useState(false)
+  // List view Roll up: one row per card instead of one per printing (remembered, read with the view below)
+  const [rollup, setRollup] = useState(false)
 
   // ─── Toolbar state ─────────────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState('')
@@ -68,7 +71,10 @@ export default function CollectionPage() {
     }
 
     let resolvedView: ViewMode
+    let resolvedRollup = false
     try {
+      resolvedRollup = localStorage.getItem(ROLLUP_KEY) === 'true'
+
       const raw = localStorage.getItem(VIEW_MODE_KEY)
       resolvedView = raw === null
         ? (resolveIsMobile() ? 'list' : 'grid')
@@ -82,6 +88,7 @@ export default function CollectionPage() {
 
     queueMicrotask(() => {
       setViewMode(resolvedView)
+      setRollup(resolvedRollup)
       setViewResolved(true)
     })
   }, [])
@@ -154,6 +161,11 @@ export default function CollectionPage() {
     setPrintingPage(1)
   }, [])
 
+  const handleRollupChange = useCallback((value: boolean) => {
+    setRollup(value)
+    setPrintingPage(1)
+  }, [])
+
   // ─── Fetch rollup data via hook (server-side paginated) ────────
   const { data: rollupData, rows, totalCount, page, pageSize, lastPriceRefresh, isPriceStale, isLoading, isFetching, error, expand } =
     useCollectionRollup({
@@ -187,6 +199,7 @@ export default function CollectionPage() {
     colors: selectedColors,
     colorMode,
     includeProxies,
+    rollup,
     basic: basicOnly,
     tags: selectedTags,
     tagsMatch,
@@ -344,6 +357,8 @@ export default function CollectionPage() {
                 sortContext={isPrintingView ? 'printing' : 'rollup'}
                 basicOnly={basicOnly}
                 onBasicOnlyChange={handleBasicOnlyChange}
+                rollup={rollup}
+                onRollupChange={isPrintingView ? handleRollupChange : undefined}
                 tagControl={
                   <CollectionTagFilter
                     selectedTags={selectedTags}
@@ -417,6 +432,7 @@ export default function CollectionPage() {
                     sortField={printingSortField}
                     sortDirection={printingSortDirection}
                     onSort={handlePrintingSort}
+                    rolledUp={rollup}
                   />
                 </div>
               )

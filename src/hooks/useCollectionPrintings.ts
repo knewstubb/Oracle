@@ -30,6 +30,8 @@ export interface CollectionPrintingsParams {
   colors?: string[]
   colorMode?: ColorIdentityMode
   includeProxies?: boolean
+  /** One row per card (all printings, finishes and proxies combined) instead of one row per printing. */
+  rollup?: boolean
   /** Only Basic cards (Basic supertype). */
   basic?: boolean
   /** Tag keys the card must have (stored keys), and whether it needs all of them or any. */
@@ -60,6 +62,7 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}): 
     colors: colorsParam = [],
     colorMode = 'includes',
     includeProxies = false,
+    rollup = false,
     basic = false,
     tags: tagsParam = [],
     tagsMatch = 'all',
@@ -78,6 +81,7 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}): 
     sort,
     sortDir,
     includeProxies: String(includeProxies),
+    ...(rollup ? { rollup: 'true' } : {}),
     ...(search ? { search } : {}),
     ...(basic ? { basic: 'true' } : {}),
     ...(colors.length > 0 ? { colors: colors.join(','), colorMode } : {}),
@@ -86,7 +90,7 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}): 
   }).toString()
 
   return useQuery<CollectionPrintingsResponse>({
-    queryKey: ['collection', 'printings', page, pageSize, search, sort, sortDir, colors.join(','), colorMode, includeProxies, basic, tags.join(','), tagsMatch, statuses.join(',')],
+    queryKey: ['collection', 'printings', page, pageSize, search, sort, sortDir, colors.join(','), colorMode, includeProxies, rollup, basic, tags.join(','), tagsMatch, statuses.join(',')],
     queryFn: async ({ signal }) => {
       // signal: a request that is no longer wanted (the filter changed again) is cancelled
       const res = await fetch(`/api/collection/printings?${queryString}`, { signal })

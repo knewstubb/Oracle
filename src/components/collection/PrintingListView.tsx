@@ -23,6 +23,8 @@ export interface PrintingListViewProps {
   sortField: PrintingSortField
   sortDirection: SortDirection
   onSort: (field: PrintingSortField) => void
+  /** Roll up on: each row is one card (all printings combined) and the price column is the total value. */
+  rolledUp?: boolean
 }
 
 /* ─── Column Widths ─────────────────────────────────────────────────── */
@@ -146,7 +148,9 @@ export function PrintingListView({
   sortField,
   sortDirection,
   onSort,
+  rolledUp = false,
 }: PrintingListViewProps) {
+  const priceLabel = rolledUp ? 'Value' : 'Price'
   const isMobile = useIsMobile()
   
   // Mobile preview state
@@ -205,7 +209,7 @@ export function PrintingListView({
           <>
             <SortableHeader label="Qty" field="quantity" align="center" className="w-8 shrink-0" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
             <SortableHeader label="Name" field="cardName" align="left" className="flex-1 min-w-0" shrink={false} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <SortableHeader label="Price" field="price" align="right" className="w-14 shrink-0" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <SortableHeader label={priceLabel} field="price" align="right" className="w-14 shrink-0" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
           </>
         ) : (
           /* Desktop header: full layout */
@@ -231,7 +235,7 @@ export function PrintingListView({
             </div>
             {/* Group 3: Price + Added (Added hidden below lg) */}
             <div className="flex shrink-0 items-center gap-6">
-              <SortableHeader label="Price" field="price" align="right" className={COL.price} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+              <SortableHeader label={priceLabel} field="price" align="right" className={COL.price} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
               <div className="hidden w-20 shrink-0 lg:block">
                 <SortableHeader label="Added" field={null} align="left" className={COL.added} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
               </div>
@@ -339,6 +343,9 @@ export function PrintingListView({
                       )}
                       {row.isProxy && (
                         <span className="ml-1.5 text-[9px] uppercase" style={{ color: 'rgba(255,255,255,0.3)' }}>proxy</span>
+                      )}
+                      {!row.isProxy && row.proxyQty > 0 && row.printingCount !== undefined && (
+                        <span className="ml-1.5 text-[9px] uppercase" style={{ color: 'rgba(255,255,255,0.3)' }}>incl. {row.proxyQty} proxy</span>
                       )}
                     </span>
                   </div>

@@ -4,6 +4,8 @@ import { requireAuth } from '@/lib/auth'
 import {
   groupPhysicalCopiesToPrintingRows,
   computeAllocationState,
+  rollUpPrintingRows,
+  sortPrintingRows,
   type RawPhysicalCopy,
   type PrintingRowResponse,
 } from '@/lib/collection-printing-utils'
@@ -128,6 +130,7 @@ export async function GET(request: NextRequest) {
   const colorMode = searchParams.get('colorMode') || 'includes'
   const basicOnly = searchParams.get('basic') === 'true'
   const includeProxies = searchParams.get('includeProxies') === 'true'
+  const rollup = searchParams.get('rollup') === 'true'
   let tagFilter: ReturnType<typeof parseTagFilter>
   try {
     tagFilter = parseTagFilter(searchParams.get('tags'), searchParams.get('tagsMatch'))
@@ -150,7 +153,8 @@ export async function GET(request: NextRequest) {
     // The database filters, sorts and counts, and only one page of copies ever leaves it. Colour comes from
     // the connector_collection_copies view (colourless = no colours, see collection-colour-filter.ts).
     // ══════════════════════════════════════════════════════════════════════════
-    if (sort === 'cardName') {
+    // Roll up needs every matching copy to combine a card before paging, so it always takes the fallback path.
+    if (sort === 'cardName' && !rollup) {
       const colourFilter = parseColourFilter(colors, colorMode)
       // The freshness read does not depend on the page, so it starts now and runs alongside the rest.
       const refreshPromise = getLastRefreshTimestamp()
@@ -434,6 +438,73 @@ export async function GET(request: NextRequest) {
       return Response.json({
         rows: [],
         totalCount: 0,
+        page,
+        pageSize,
+        lastPriceRefresh,
+        isPriceStale: priceStale,
+      } as CollectionPrintingsResponse)
+    }
+
+    // ──── ROLL UP: one row per card (all printings, finishes and proxies combined) ────
+    // Rolled up and sorted over every matching copy first (without deck usage), so a card is never split across
+    // pages; deck usage is then read for the page's copies only and the page's rows are rolled up again with it.
+    if (rollup) {
+      type EnrichedCopy = (typeof enrichedCopies)[number]
+      const cardKey = (c: EnrichedCopy) => c.oracle_id ?? `card:${c.card_id}`
+      const toRaw = (c: EnrichedCopy, usage: ReturnType<typeof buildDeckUsageMap>): RawPhysicalCopy & { cardKey: string } => {
+        const usedByDecks = Array.from(usage.get(c.id) ?? [], ([deckId, { deckName, role }]) => ({ deckId, deckName, role }))
+        return {
+          id: c.id,
+          cardName: c.card_name,
+          scryfallPrintingId: c.printing_id || '',
+          setCode: c.setCode,
+          setName: c.setName,
+          isFoil: c.finish === 'foil' || c.finish === 'etched',
+          quantity: 1,
+          colorIdentity: c.colorIdentity,
+          usedByCount: usedByDecks.length,
+          usedByDecks,
+          price: c.price,
+          isProxy: Boolean(c.is_proxy),
+          manaCost: c.manaCost,
+          rarity: c.rarity,
+          collectorNumber: c.collectorNumber,
+          typeLine: c.typeLine,
+          addedAt: c.created_at || null,
+          cardKey: cardKey(c),
+        }
+      }
+      const noUsage: ReturnType<typeof buildDeckUsageMap> = new Map()
+      const allRows = rollUpPrintingRows(enrichedCopies.map((c) => toRaw(c, noUsage)), (c) => c.cardKey)
+      const sortedKeys = new Map(allRows.map(({ key, row }) => [row, key]))
+      const pageKeys = sortPrintingRows(allRows.map(({ row }) => row), sort, sortDir)
+        .slice(offset, offset + pageSize)
+        .map((row) => sortedKeys.get(row)!)
+      const pageKeySet = new Set(pageKeys)
+      const pageCopies = enrichedCopies.filter((c) => pageKeySet.has(cardKey(c)))
+      const pageCopyIds = pageCopies.map((c) => c.id)
+      const deckUsageRaw = pageCopyIds.length > 0
+        ? await supabase
+            .from('deck_cards')
+            .select(`
+              copy_id,
+              deck_id,
+              card_name,
+              ownership_status,
+              decks!deck_cards_deck_id_fkey ( name )
+            `)
+            .eq('user_id', userId)
+            .not('copy_id', 'is', null)
+            .in('copy_id', pageCopyIds)
+            .then(({ data }) => data || [])
+        : []
+      const usage = buildDeckUsageMap(deckUsageRaw)
+      const pageRowsByKey = new Map(
+        rollUpPrintingRows(pageCopies.map((c) => toRaw(c, usage)), (c) => c.cardKey).map(({ key, row }) => [key, row])
+      )
+      return Response.json({
+        rows: pageKeys.map((key) => pageRowsByKey.get(key)!),
+        totalCount: allRows.length,
         page,
         pageSize,
         lastPriceRefresh,

@@ -48,6 +48,11 @@ export interface PrintingRowResponse {
   typeLine: string | null
   /** When this copy was added to the collection (ISO timestamp) */
   addedAt: string | null
+  /**
+   * Only on rolled-up rows (list view "Roll up" on): how many different printings were
+   * combined into this row. On these rows `price` is the total value of every copy, not one copy's price.
+   */
+  printingCount?: number
 }
 
 /** Raw input type for the grouping function. */
@@ -167,6 +172,123 @@ export function groupPhysicalCopiesToPrintingRows(
   }
 
   return Array.from(groupMap.values())
+}
+
+/* ─── Card Rollup ───────────────────────────────────────────────────── */
+
+/**
+ * Rolls copies up to one row per card identity (the key from `keyOf`, normally the oracle_id),
+ * ignoring printing, finish and proxy status. Row order follows the first copy of each card.
+ *
+ * - quantity, usedByCount: summed; usedByDecks: merged, one entry per deck
+ * - price: total value of all priced copies (null when none is priced)
+ * - set/rarity/collector number: kept only when every copy is the same printing
+ * - preview printing: the first original (non-proxy) copy's printing
+ * - isProxy: true only when every copy is a proxy; originalQty/proxyQty split the quantity
+ * - addedAt: the earliest copy
+ */
+export function rollUpPrintingRows<T extends RawPhysicalCopy>(
+  copies: T[],
+  keyOf: (copy: T) => string
+): Array<{ key: string; row: PrintingRowResponse }> {
+  const groups = new Map<string, T[]>()
+  for (const copy of copies) {
+    const key = keyOf(copy)
+    const list = groups.get(key)
+    if (list) list.push(copy)
+    else groups.set(key, [copy])
+  }
+
+  return Array.from(groups, ([key, group]) => {
+    const first = group[0]
+    const representative = group.find((c) => !c.isProxy) ?? first
+    const printings = new Set(group.map((c) => c.scryfallPrintingId))
+    const samePrinting = printings.size === 1
+
+    let quantity = 0
+    let proxyQty = 0
+    let usedByCount = 0
+    let price: number | null = null
+    let addedAt: string | null = null
+    const decks = new Map<number, DeckReference>()
+    for (const c of group) {
+      quantity += c.quantity
+      if (c.isProxy) proxyQty += c.quantity
+      usedByCount += c.usedByCount
+      if (c.price !== null) price = (price ?? 0) + c.price * c.quantity
+      if (c.addedAt && (!addedAt || c.addedAt < addedAt)) addedAt = c.addedAt
+      for (const d of c.usedByDecks) if (!decks.has(d.deckId)) decks.set(d.deckId, d)
+    }
+    const originalQty = quantity - proxyQty
+
+    const row: PrintingRowResponse = {
+      id: first.id,
+      cardName: first.cardName,
+      scryfallPrintingId: representative.scryfallPrintingId,
+      setCode: samePrinting ? representative.setCode : '',
+      setName: samePrinting ? representative.setName : `${printings.size} printings`,
+      isFoil: group.every((c) => c.isFoil),
+      quantity,
+      colorIdentity: representative.colorIdentity,
+      usedByCount,
+      usedByDecks: Array.from(decks.values()),
+      price: price === null ? null : Math.round(price * 100) / 100,
+      isProxy: proxyQty === quantity,
+      originalQty,
+      proxyQty,
+      totalSupply: quantity,
+      activeDemand: usedByCount,
+      allocationState: computeAllocationState(originalQty, proxyQty, usedByCount),
+      manaCost: representative.manaCost,
+      rarity: samePrinting ? representative.rarity : null,
+      collectorNumber: samePrinting ? representative.collectorNumber : null,
+      typeLine: representative.typeLine,
+      addedAt,
+      printingCount: printings.size,
+    }
+    return { key, row }
+  })
+}
+
+const RARITY_RANK: Record<string, number> = { mythic: 4, rare: 3, uncommon: 2, common: 1 }
+
+/**
+ * Sorts list rows in place for the list view's sort fields. Ties (and unknown fields) fall back to card name;
+ * rows without a price always go last.
+ */
+export function sortPrintingRows(
+  rows: PrintingRowResponse[],
+  sort: string,
+  sortDir: 'asc' | 'desc'
+): PrintingRowResponse[] {
+  const dir = sortDir === 'asc' ? 1 : -1
+  const byName = (a: PrintingRowResponse, b: PrintingRowResponse) =>
+    a.cardName.toLowerCase().localeCompare(b.cardName.toLowerCase())
+  return rows.sort((a, b) => {
+    let diff = 0
+    switch (sort) {
+      case 'quantity':
+        diff = a.quantity - b.quantity
+        break
+      case 'usedByCount':
+        diff = a.usedByCount - b.usedByCount
+        break
+      case 'setCode':
+        diff = a.setName.toLowerCase().localeCompare(b.setName.toLowerCase())
+        break
+      case 'rarity':
+        diff = (RARITY_RANK[a.rarity?.toLowerCase() ?? ''] ?? 0) - (RARITY_RANK[b.rarity?.toLowerCase() ?? ''] ?? 0)
+        break
+      case 'price':
+        if (a.price === null || b.price === null) {
+          if (a.price !== b.price) return a.price === null ? 1 : -1
+        } else {
+          diff = a.price - b.price
+        }
+        break
+    }
+    return diff !== 0 ? dir * diff : dir * byName(a, b)
+  })
 }
 
 /**

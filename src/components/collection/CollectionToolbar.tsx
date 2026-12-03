@@ -22,6 +22,8 @@ import { DEFAULT_SORT_DIRECTIONS, DEFAULT_PRINTING_SORT_DIRECTIONS } from '@/lib
 /* ─── Constants ─────────────────────────────────────────────────────── */
 
 export const VIEW_MODE_KEY = 'oracle:collection:viewMode'
+/** Remembers the list view's Roll up toggle ('true' = one row per card). */
+export const ROLLUP_KEY = 'oracle:collection:listRollup'
 
 const SORT_FIELD_LABELS: Record<SortField, string> = {
   dateUpdated: 'Date Updated',
@@ -121,6 +123,9 @@ export interface CollectionToolbarProps {
   onBasicOnlyChange?: (basicOnly: boolean) => void
   /** The Tags button, shown at the right end of the filter row (collection Tag filter). */
   tagControl?: ReactNode
+  /** List view Roll up: one row per card. The chip appears only when onRollupChange is given; the choice is remembered. */
+  rollup?: boolean
+  onRollupChange?: (rollup: boolean) => void
 }
 
 /* ─── Main Component ────────────────────────────────────────────────── */
@@ -144,6 +149,8 @@ export function CollectionToolbar({
   basicOnly = false,
   onBasicOnlyChange,
   tagControl,
+  rollup = false,
+  onRollupChange,
 }: CollectionToolbarProps) {
   // ─── Internal debounced search ─────────────────────────────────
   const [localSearch, setLocalSearch] = useState(searchQuery)
@@ -199,6 +206,17 @@ export function CollectionToolbar({
     },
     [onViewModeChange]
   )
+
+  const handleRollupToggle = useCallback(() => {
+    if (!onRollupChange) return
+    const next = !rollup
+    onRollupChange(next)
+    try {
+      localStorage.setItem(ROLLUP_KEY, String(next))
+    } catch {
+      // localStorage unavailable — silently skip
+    }
+  }, [rollup, onRollupChange])
 
   // ─── Sort field change (also sets default direction for that field) ─
   const handleSortFieldChange = useCallback(
@@ -300,6 +318,29 @@ export function CollectionToolbar({
         </div>
 
         <div className="hidden flex-1 sm:block" />
+
+        {onRollupChange && (
+          <button
+            type="button"
+            onClick={handleRollupToggle}
+            className={cn(
+              'shrink-0 rounded-full px-2.5 py-[4px] text-[11px] transition-colors',
+              rollup
+                ? 'text-[var(--accent-primary-text)]'
+                : 'text-[rgba(255,255,255,0.35)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[rgba(255,255,255,0.5)]'
+            )}
+            style={{
+              border: rollup
+                ? '0.5px solid rgba(113,56,204,0.4)'
+                : '0.5px solid rgba(255,255,255,0.1)',
+              background: rollup ? 'rgba(113,56,204,0.1)' : undefined,
+            }}
+            aria-pressed={rollup}
+            title={rollup ? 'Show one row per printing' : 'Combine every printing of a card into one row'}
+          >
+            Roll up
+          </button>
+        )}
 
         {/* View toggle (List/Grid) */}
         <div

@@ -292,3 +292,56 @@ describe('GET /api/collection/printings — B1 price-freshness read', () => {
     })
   })
 })
+
+describe('GET /api/collection/printings — roll up (one row per card)', () => {
+  beforeEach(() => {
+    queues = {}
+    orCalls = []
+    clearFactlessCopyCache()
+    mockAuthResult = { id: 'user-123' }
+    mockGetLastRefreshTimestamp.mockResolvedValue(null)
+    mockIsPriceDataStale.mockResolvedValue(false)
+  })
+
+  it('combines every printing of a card before paging, so a card is never split across pages', async () => {
+    const sol = { card_name: 'Sol Ring', oracle_id: 'o-sol' }
+    queue('user_copies', {
+      data: [
+        { id: 1, card_id: 10, printing_id: 'p-cmm', finish: 'nonfoil', is_proxy: false, created_at: '2026-02-01T00:00:00Z', user_cards: sol },
+        { id: 3, card_id: 20, printing_id: 'p-sig', finish: 'nonfoil', is_proxy: false, created_at: '2026-01-01T00:00:00Z', user_cards: { card_name: 'Arcane Signet', oracle_id: 'o-sig' } },
+        { id: 2, card_id: 10, printing_id: 'p-c21', finish: 'foil', is_proxy: false, created_at: '2026-01-15T00:00:00Z', user_cards: sol },
+      ],
+      error: null,
+      count: 3,
+    })
+    queue('ref_printings', {
+      data: [
+        { scryfall_id: 'p-cmm', set_code: 'cmm', set_name: 'Commander Masters', rarity: 'uncommon', collector_number: '1', type_line: 'Artifact', color_identity: [], mana_cost: '{1}', price_usd: 1.25, price_usd_foil: null },
+        { scryfall_id: 'p-c21', set_code: 'c21', set_name: 'Commander 2021', rarity: 'uncommon', collector_number: '2', type_line: 'Artifact', color_identity: [], mana_cost: '{1}', price_usd: 1, price_usd_foil: 3 },
+        { scryfall_id: 'p-sig', set_code: 'c20', set_name: 'Commander 2020', rarity: 'common', collector_number: '3', type_line: 'Artifact', color_identity: [], mana_cost: '{2}', price_usd: 0.5, price_usd_foil: null },
+      ],
+      error: null,
+    })
+    queue('deck_cards', {
+      data: [{ copy_id: 2, deck_id: 7, card_name: 'Sol Ring', ownership_status: 'original', decks: { name: 'Korvold' } }],
+      error: null,
+    })
+
+    const res = await callGET({ rollup: 'true', pageSize: '1', page: '2' }) // name order: Arcane Signet, Sol Ring
+    expect(res.status).toBe(200)
+    const body = await res.json()
+
+    expect(body.totalCount).toBe(2)
+    expect(body.rows).toHaveLength(1)
+    expect(body.rows[0]).toMatchObject({
+      cardName: 'Sol Ring',
+      quantity: 2,
+      printingCount: 2,
+      setName: '2 printings',
+      price: 4.25,
+      usedByCount: 1,
+      usedByDecks: [{ deckId: 7, deckName: 'Korvold', role: 'original' }],
+      addedAt: '2026-01-15T00:00:00Z',
+    })
+  })
+})

@@ -134,7 +134,7 @@ export function CardGroupSection({
     >
       {/* Section header */}
       <div
-        className="flex w-full items-center gap-2 border-b px-3 py-2 transition-colors"
+        className="flex min-h-[var(--card-list-row-h)] w-full items-center gap-2 border-b px-3 transition-colors"
         style={{ borderColor: collapsed ? 'transparent' : 'var(--border-default)' }}
       >
         {/* Clickable area to collapse — everything except the action button */}
@@ -360,7 +360,7 @@ function UnifiedCardRow({
     <>
       <div
         role="listitem"
-        className="group relative flex items-center gap-2 px-3 py-1.5 sm:py-1.5 transition-colors hover:bg-white/[0.03] border-b border-[rgba(255,255,255,0.04)] last:border-b-0"
+        className="group relative flex min-h-[var(--card-list-row-h)] items-center gap-2 px-3 transition-colors hover:bg-white/[0.03] border-b border-[rgba(255,255,255,0.04)] last:border-b-0"
         onContextMenu={handleContextMenu}
     >
       {/* Drag handle — hidden on mobile, visible on hover on desktop */}
@@ -915,7 +915,7 @@ export function GenericLandRow({ landName, count, deckId, cardIds, cards, select
 
   return (
     <div role="listitem" className="border-b border-[rgba(255,255,255,0.04)] last:border-b-0">
-      <div className="group flex items-center gap-2 px-3 py-2 transition-colors hover:bg-white/[0.03]">
+      <div className="group flex min-h-[calc(var(--card-list-row-h)-1px)] items-center gap-2 px-3 transition-colors hover:bg-white/[0.03]">
         {/* Drag handle */}
         <GripVertical className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-40 transition-opacity cursor-grab" aria-hidden="true" />
 
@@ -1573,7 +1573,7 @@ function SpecificLandRow({
 
   return (
     <div role="listitem" className="border-b border-[rgba(255,255,255,0.04)] last:border-b-0">
-      <div className="group flex items-center gap-2 px-3 py-2 transition-colors hover:bg-white/[0.03]">
+      <div className="group flex min-h-[calc(var(--card-list-row-h)-1px)] items-center gap-2 px-3 transition-colors hover:bg-white/[0.03]">
         <GripVertical className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-40 transition-opacity cursor-grab" aria-hidden="true" />
         <input 
           type="checkbox" 

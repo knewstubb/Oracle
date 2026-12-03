@@ -89,6 +89,8 @@
   --row-h-pad: var(--space-3);
   --row-v-pad: var(--space-2);
   --status-slot-width: 24px;
+  --card-list-row-h: 36px; /* deck list: category header and card rows share this height (incl. 1px border) */
+  --card-list-section-gap: var(--space-4);
 
   /* ─── Layout – Master-Detail ─────────────────────────────────────── */
   --detail-panel-width: 320px;

@@ -1046,7 +1046,7 @@ function UnifiedListLayout({
   commanderSlots?: React.ReactNode
 }) {
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-[var(--card-list-section-gap)]">
       {groupedCards.map(([groupName, groupCards]) => {
         return (
           <Fragment key={groupName}>
@@ -1138,9 +1138,9 @@ function UnifiedGroupsLayout({
   }, [groupedCards, columnCount])
 
   return (
-    <div ref={containerRef} className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, ${MAX_SECTION_COLUMN_WIDTH}px))` }}>
+    <div ref={containerRef} className="grid gap-[var(--card-list-section-gap)]" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, ${MAX_SECTION_COLUMN_WIDTH}px))` }}>
       {columns.map((column, colIdx) => (
-        <div key={colIdx} className="flex flex-col gap-4">
+        <div key={colIdx} className="flex flex-col gap-[var(--card-list-section-gap)]">
           {column.map(([groupName, groupCards]) => {
             return (
               <Fragment key={groupName}>

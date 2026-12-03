@@ -2,7 +2,7 @@
  * GET /api/storage/overview
  *
  * Returns all storage locations with card counts + unsorted count.
- * Used by the Storage landing page grid.
+ * Used by the Binders rail. `isDefault` marks the built-in Unsorted binder.
  */
 import { requireAuth } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase'
@@ -18,7 +18,7 @@ export async function GET() {
   // Fetch all storage locations (type='storage' only, not deck locations)
   const { data: locations, error: locErr } = await supabase
     .from('user_locations')
-    .select('id, name, color')
+    .select('id, name, color, is_default')
     .eq('user_id', userId)
     .eq('type', 'storage')
     .order('sort_order', { ascending: true })
@@ -45,6 +45,7 @@ export async function GET() {
       id: loc.id,
       name: loc.name,
       color: loc.color,
+      isDefault: !!loc.is_default,
       cardCount: countMap.get(loc.id) ?? 0,
     })),
     unsortedCount,

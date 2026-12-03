@@ -8,7 +8,7 @@ export async function GET() {
   if (authResult instanceof Response) return authResult
   try {
     const copies = await fetchStorageCopies(createAdminClient(), authResult.id, null)
-    return Response.json({ locationName: 'Unsorted', locationColor: null, copies })
+    return Response.json({ locationName: 'No location', locationColor: null, copies })
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 500 })
   }

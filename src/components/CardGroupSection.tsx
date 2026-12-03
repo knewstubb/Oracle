@@ -20,7 +20,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { applyStatusPatch, type StatusPatch } from '@/lib/generic-status-patch'
-import { ChevronDown, ChevronRight, Tags, MoreVertical, Trash2, GripVertical, Sparkles, Check, AlertCircle, Crown, Pencil, Info, Heart } from 'lucide-react'
+import { Tags, MoreVertical, Trash2, GripVertical, Sparkles, Check, AlertCircle, Crown, Pencil, Info, Heart } from 'lucide-react'
 import { useWishlist } from '@/hooks/useWishlist'
 import { useCommanderActions } from '@/hooks/useCommanderActions'
 import { actionLabel } from '@/lib/commander-card-actions'
@@ -47,7 +47,7 @@ import { isBasicLand, isGenericSlot, isGenericSleeved, getBasicLandDefaultScryfa
 import { parseLandCount } from '@/lib/generic-land-count'
 import { ManaCost } from '@/components/ManaCost'
 import { formatPrice } from '@/lib/collection-printing-utils'
-import { CARD_SURFACE_CLASS, CARD_SURFACE_STYLE } from '@/lib/ui-tokens'
+import { CardListSection, CARD_LIST_ROW_CLASS } from '@/components/card-list/CardListSection'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -95,7 +95,6 @@ export function CardGroupSection({
   selectedIds,
   onSelectionChange,
 }: CardGroupSectionProps) {
-  const [collapsed, setCollapsed] = useState(defaultCollapsed)
   const count = groupCards.reduce((sum, c) => sum + (c.quantity || 1), 0)
 
   // Separate generic lands and group same-printing lands, other cards render individually
@@ -127,54 +126,18 @@ export function CardGroupSection({
   const isLandGroup = groupName.toLowerCase() === 'land' || groupName.toLowerCase() === 'lands'
 
   return (
-    <section
-      id={`category-${groupName.toLowerCase().replace(/\s+/g, '-')}`}
-      className={CARD_SURFACE_CLASS}
-      style={CARD_SURFACE_STYLE}
+    <CardListSection
+      title={groupName}
+      count={count}
+      defaultCollapsed={defaultCollapsed}
+      headerActions={isLandGroup ? (
+        /* Add a generic basic — generics are permanent and unlimited; no swap */
+        <AddGenericBasicButton
+          deckId={deckId}
+          genericCounts={new Map(Array.from(genericLandCounts.entries()).map(([n, g]) => [n, g.count]))}
+        />
+      ) : undefined}
     >
-      {/* Section header */}
-      <div
-        className="flex min-h-[var(--card-list-row-h)] w-full items-center gap-2 border-b px-3 transition-colors"
-        style={{ borderColor: collapsed ? 'transparent' : 'var(--border-default)' }}
-      >
-        {/* Clickable area to collapse — everything except the action button */}
-        <button
-          type="button"
-          onClick={() => setCollapsed((v) => !v)}
-          className="flex flex-1 items-center gap-2 text-left hover:opacity-80"
-          aria-expanded={!collapsed}
-          aria-controls={`category-content-${groupName.toLowerCase().replace(/\s+/g, '-')}`}
-        >
-          <span className="text-[length:var(--fs-sm)] font-medium uppercase tracking-wide text-muted-foreground">
-            {groupName} ({count})
-          </span>
-
-          <span className="flex-1" />
-
-          {collapsed ? (
-            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          )}
-        </button>
-
-        {/* Add a generic basic — generics are permanent and unlimited; no swap */}
-        {isLandGroup && !collapsed && (
-          <AddGenericBasicButton
-            deckId={deckId}
-            genericCounts={new Map(Array.from(genericLandCounts.entries()).map(([n, g]) => [n, g.count]))}
-          />
-        )}
-      </div>
-
-      {/* Card rows */}
-      {!collapsed && (
-        <div
-          id={`category-content-${groupName.toLowerCase().replace(/\s+/g, '-')}`}
-          role="list"
-          aria-label={`${groupName} cards`}
-          className="flex flex-col py-1"
-        >
           {/* Generic land rows */}
           {Array.from(genericLandCounts.entries()).map(([landName, { count, cards: landCards }]) => (
             <GenericLandRow
@@ -233,9 +196,7 @@ export function CardGroupSection({
               />
             )
           })}
-        </div>
-      )}
-    </section>
+    </CardListSection>
   )
 }
 
@@ -360,7 +321,7 @@ function UnifiedCardRow({
     <>
       <div
         role="listitem"
-        className="group relative flex min-h-[var(--card-list-row-h)] items-center gap-2 px-3 transition-colors hover:bg-white/[0.03] border-b border-[rgba(255,255,255,0.04)] last:border-b-0"
+        className={CARD_LIST_ROW_CLASS}
         onContextMenu={handleContextMenu}
     >
       {/* Drag handle — hidden on mobile, visible on hover on desktop */}

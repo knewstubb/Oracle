@@ -14,6 +14,23 @@ export interface StorageCopy {
   isFoil: boolean
   isProxy: boolean
   scryfallPrintingId: string | null
+  setCode: string | null
+  rarity: string | null
+  manaCost: string | null
+  typeLine: string | null
+  /** USD price for this copy's finish (foil price for foil/etched when known). */
+  priceUsd: number | null
+}
+
+interface PrintingRow {
+  scryfall_id: string
+  set_name: string | null
+  set_code: string | null
+  rarity: string | null
+  mana_cost: string | null
+  type_line: string | null
+  price_usd: number | null
+  price_usd_foil: number | null
 }
 
 interface CopyRow {
@@ -72,25 +89,32 @@ export async function fetchStorageCopies(
   const kept = locationId === null ? rows.filter((r) => !r.deck_cards || r.deck_cards.length === 0) : rows
 
   const printingIds = [...new Set(kept.map((r) => r.printing_id).filter((x): x is string => !!x))]
-  const setNames = new Map<string, string>()
+  const printings = new Map<string, PrintingRow>()
   for (let i = 0; i < printingIds.length; i += 200) {
     const { data } = await supabase
       .from('ref_printings')
-      .select('scryfall_id, set_name')
+      .select('scryfall_id, set_name, set_code, rarity, mana_cost, type_line, price_usd, price_usd_foil')
       .in('scryfall_id', printingIds.slice(i, i + 200))
-    for (const p of data ?? []) setNames.set(p.scryfall_id, p.set_name ?? '')
+    for (const p of (data ?? []) as PrintingRow[]) printings.set(p.scryfall_id, p)
   }
 
   return kept.map((r) => {
     const card = Array.isArray(r.user_cards) ? r.user_cards[0] : r.user_cards
+    const p = r.printing_id ? printings.get(r.printing_id) : undefined
+    const isFoil = r.finish === 'foil' || r.finish === 'etched'
     return {
       physicalCopyId: r.id,
       cardName: card?.card_name ?? 'Unknown card',
-      setName: (r.printing_id && setNames.get(r.printing_id)) || '',
+      setName: p?.set_name ?? '',
       condition: r.condition,
-      isFoil: r.finish === 'foil' || r.finish === 'etched',
+      isFoil,
       isProxy: !!r.is_proxy,
       scryfallPrintingId: r.printing_id,
+      setCode: p?.set_code ?? null,
+      rarity: p?.rarity ?? null,
+      manaCost: p?.mana_cost ?? null,
+      typeLine: p?.type_line ?? null,
+      priceUsd: (isFoil ? p?.price_usd_foil ?? p?.price_usd : p?.price_usd) ?? null,
     }
   })
 }

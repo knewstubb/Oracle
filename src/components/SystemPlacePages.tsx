@@ -39,7 +39,6 @@ function Shell({ title, subtitle, children }: { title: string; subtitle: string;
   usePageHeader({ title, subtitle })
   return (
     <div className="mx-auto w-full max-w-[var(--content-max-width)] px-5 py-6">
-      <Link href="/storage" className="text-[length:var(--fs-sm)] text-muted-foreground hover:text-foreground">← Binders</Link>
       {children}
     </div>
   )

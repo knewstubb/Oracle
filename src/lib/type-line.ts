@@ -168,3 +168,10 @@ export function isLegendaryCreatureLine(typeLine: string | null | undefined): bo
   const parsed = parseTypeLine(typeLine);
   return hasSupertype(parsed, 'Legendary', 'any') && hasCardType(parsed, 'Creature', 'any');
 }
+
+/** Order of type sections in card lists (deck List view and Binders). Unknown types sort last. */
+const TYPE_GROUP_ORDER = ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land', 'Planeswalker', 'Battle', 'Kindred', 'Conspiracy', 'Dungeon', 'Phenomenon', 'Plane', 'Scheme', 'Vanguard', 'Other'];
+export function typeGroupRank(type: string): number {
+  const i = TYPE_GROUP_ORDER.indexOf(type);
+  return i === -1 ? 99 : i;
+}

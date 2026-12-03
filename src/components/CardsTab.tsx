@@ -12,7 +12,7 @@ import { formatPrice } from '@/lib/collection-printing-utils'
 import { CardImage } from '@/components/CardImage'
 import { cn } from '@/lib/utils'
 import { findCommanderCards, withCommanderSection } from '@/lib/commander-card-flag'
-import { parseTypeLine, primaryType } from '@/lib/type-line'
+import { parseTypeLine, primaryType, typeGroupRank } from '@/lib/type-line'
 import { parseCategoriesCapped } from '@/lib/categoryUtils'
 import type { StructuredCategories } from '@/lib/categoryUtils'
 import { useDeckCategories } from '@/hooks/useDeckCategories'
@@ -196,11 +196,6 @@ function groupByCategory(cards: DeckCard[]): [string, DeckCard[]][] {
   })
 }
 
-const TYPE_GROUP_ORDER = ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land', 'Planeswalker', 'Battle', 'Kindred', 'Conspiracy', 'Dungeon', 'Phenomenon', 'Plane', 'Scheme', 'Vanguard', 'Other']
-function typeGroupRank(type: string): number {
-  const i = TYPE_GROUP_ORDER.indexOf(type)
-  return i === -1 ? 99 : i
-}
 export function groupByType(cards: DeckCard[]): [string, DeckCard[]][] {
   const groups: Record<string, DeckCard[]> = {}
   for (const card of cards) {

@@ -44,7 +44,7 @@ export function MobileCardPreview({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center ${OVERLAY_BACKDROP}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center ${OVERLAY_BACKDROP} pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -54,7 +54,7 @@ export function MobileCardPreview({
       <button
         type="button"
         onClick={onClose}
-        className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
+        className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
         aria-label="Close preview"
       >
         <X className="size-6" />
@@ -62,7 +62,7 @@ export function MobileCardPreview({
 
       {/* Card image */}
       <div
-        className="relative max-h-[80vh] max-w-[90vw]"
+        className="relative max-h-[70dvh] max-w-[90vw]"
         onClick={(e) => e.stopPropagation()}
       >
         <CardImage

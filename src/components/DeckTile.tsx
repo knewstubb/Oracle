@@ -178,7 +178,7 @@ export function DeckTile({
         draggable={!renaming && !dragLocked}
         onDragStart={handleDragStart}
         className={cn(
-          'group relative block w-full aspect-[236/260] min-w-[200px] overflow-hidden rounded-2xl',
+          'group relative block w-full aspect-[236/260] min-w-[200px] max-md:min-w-0 overflow-hidden rounded-2xl',
           '[box-shadow:0px_1px_3px_rgba(0,0,0,0.4),0px_4px_8px_3px_rgba(0,0,0,0.2)]',
           'transition-all duration-200 ease-out',
           'hover:-translate-y-1 hover:[box-shadow:0px_4px_8px_3px_rgba(0,0,0,0.4),0px_1px_3px_rgba(0,0,0,0.5)]',
@@ -250,7 +250,7 @@ export function DeckTile({
       </div>
 
       {/* Dark footer section — 40% of card height */}
-      <div className="flex h-[40%] flex-col justify-between bg-[#1A1A1A] px-3 pt-3 pb-2">
+      <div className="flex h-[40%] flex-col justify-between bg-[#1A1A1A] px-3 pt-3 pb-2 max-md:px-2 max-md:pt-2 max-md:pb-1.5">
         {/* Text content */}
         <div>
           {/* Deck name */}
@@ -260,18 +260,18 @@ export function DeckTile({
               name={name}
               onSave={renameDeck}
               onEditingChange={setRenaming}
-              textClassName="text-[14px] font-semibold text-white leading-[18px]"
+              textClassName="text-[14px] font-semibold text-white leading-[18px] max-md:text-[13px] max-md:leading-[16px]"
             />
           </h3>
           
           {/* Commander name — muted gray */}
-          <p className="mt-0.5 truncate text-[12px] text-[#808080] leading-[15px]">
+          <p className="mt-0.5 truncate text-[12px] text-[#808080] leading-[15px] max-md:text-[11px]">
             {commanderName}
           </p>
 
           {/* Card count: neutral grey, green when the deck is Playable */}
           <p
-            className="mt-2 truncate whitespace-nowrap text-[12px] leading-[15px]"
+            className="mt-2 max-md:mt-1 truncate whitespace-nowrap text-[12px] leading-[15px] max-md:text-[11px]"
             style={{ color: isPlayable ? 'var(--signal-success)' : '#808080' }}
           >
             {countText}{sleevedText}

@@ -436,7 +436,7 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
 
   const renderDeckGrid = (deckList: Deck[], group: string) => (
     <div
-      className="grid gap-3"
+      className="grid gap-3 max-md:gap-2 max-md:!grid-cols-2"
       style={{ gridTemplateColumns: DECK_GRID_COLUMNS }}
       {...(groupBy === 'none' ? zoneProps(group, deckList) : {})}
     >

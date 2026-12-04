@@ -35,15 +35,19 @@ function RailIconMark({ item }: { item: RailItem }) {
   }
 }
 
+export function railItemClass(active: boolean): string {
+  return cn(
+    'flex min-h-[var(--card-list-row-h)] items-center gap-2 rounded-md px-2 text-[length:var(--fs-sm)] transition-colors',
+    active ? 'bg-white/[0.08] font-medium text-foreground' : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground',
+  )
+}
+
 function RailLink({ item, active }: { item: RailItem; active: boolean }) {
   return (
     <Link
       href={item.href}
       aria-current={active ? 'page' : undefined}
-      className={cn(
-        'flex min-h-[var(--card-list-row-h)] items-center gap-2 rounded-md px-2 text-[length:var(--fs-sm)] transition-colors',
-        active ? 'bg-white/[0.08] font-medium text-foreground' : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground',
-      )}
+      className={railItemClass(active)}
     >
       <RailIconMark item={item} />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
@@ -52,7 +56,7 @@ function RailLink({ item, active }: { item: RailItem; active: boolean }) {
   )
 }
 
-function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+export function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between px-2 pb-1 pt-3">
       <span className="text-[length:var(--fs-xs)] font-medium uppercase tracking-wide text-muted-foreground">{children}</span>

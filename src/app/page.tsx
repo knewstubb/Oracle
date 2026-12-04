@@ -11,8 +11,11 @@ import { DeckImportButton } from '@/components/DeckImportButton'
 import { NewDeckModal } from '@/components/NewDeckModal'
 import { CollectionImportButton, CollectionImportDialogHost } from '@/components/collection/CollectionImportButton'
 import { DeckTile, StatusIcon, STATUS_BADGE } from '@/components/DeckTile'
-import { FolderChip, NewFolderChip } from '@/components/FolderChip'
-import { CreateFolderModal } from '@/components/CreateFolderModal'
+import { DecksRail } from '@/components/decks/DecksRail'
+import {
+  DECK_GROUP_STORAGE_KEY, DECK_PRESETS, deckInGroup, folderCounts as countFolders, folderIdOf,
+  parseSavedGroup, presetCounts as countPresets, type DeckGroup,
+} from '@/lib/deck-library-groups'
 import { usePageHeader } from '@/contexts/PageHeaderContext'
 import { moveInOrder } from '@/lib/deck-order'
 import { useSaveDeckOrder } from '@/hooks/useSaveDeckOrder'
@@ -221,68 +224,27 @@ export default function DashboardPage() {
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg-canvas)]">
-      <div className="mx-auto flex h-full w-full max-w-[var(--content-max-width)] flex-col">
-        {/* Single scrollable content area */}
-        <div className="flex-1 overflow-y-auto px-5 py-5">
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-[length:var(--fs-md)] text-destructive"
-            >
-              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-              <span className="flex-1">
-                Couldn&apos;t load decks. {(error as Error).message}
-              </span>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => queryClient.invalidateQueries({ queryKey: ['decks'] })}
-              >
-                <RefreshCw className="size-3.5" aria-hidden="true" data-icon="inline-start" />
-                Retry
-              </Button>
-            </div>
-          )}
-
-          {isLoading ? (
-            <div className="space-y-8">
-              {/* Dashboard skeleton */}
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">
-                <div className="space-y-2">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <Skeleton key={i} className="h-14 w-full rounded-lg" />
-                  ))}
-                </div>
-                <div className="space-y-2">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <Skeleton key={i} className="h-12 w-full rounded-lg" />
-                  ))}
-                </div>
-              </div>
-              {/* Decks grid skeleton */}
-              <div className="pt-8">
-                <Skeleton className="h-6 w-32 mb-6" />
-                <div className="flex flex-wrap gap-2">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="w-[236px] h-[260px] overflow-hidden rounded-2xl bg-[#1A1A1A]">
-                      <Skeleton className="h-[161px] w-full rounded-none" />
-                      <div className="px-3 pt-4 pb-2 space-y-2">
-                        <Skeleton className="h-5 w-3/4" />
-                        <Skeleton className="h-4 w-1/2" />
-                        <Skeleton className="h-4 w-24 mt-3" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-8">
-              {/* ═══ Decks Section ═══ */}
-              <DecksSection decks={decks ?? []} folders={folders} />
-            </div>
-          )}
+      {error && (
+        <div
+          role="alert"
+          className="mx-5 mt-5 flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-[length:var(--fs-md)] text-destructive"
+        >
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">
+            Couldn&apos;t load decks. {(error as Error).message}
+          </span>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => queryClient.invalidateQueries({ queryKey: ['decks'] })}
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" data-icon="inline-start" />
+            Retry
+          </Button>
         </div>
+      )}
+      <div className="min-h-0 flex-1">
+        <DecksSection decks={decks ?? []} folders={folders} />
       </div>
     </div>
   )
@@ -293,8 +255,24 @@ export default function DashboardPage() {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[] }) {
-  const [selectedFolderId, setSelectedFolderId] = useState<number | null>(null)
-  const [createFolderOpen, setCreateFolderOpen] = useState(false)
+  const [savedGroup, setSavedGroup] = useState<DeckGroup>(() => {
+    try {
+      return parseSavedGroup(localStorage.getItem(DECK_GROUP_STORAGE_KEY), folders.map(f => f.id))
+    } catch {
+      return 'all'
+    }
+  })
+  // A folder deleted since the choice was made quietly falls back to All.
+  const selectedGroup: DeckGroup = parseSavedGroup(savedGroup, folders.map(f => f.id))
+  const selectedFolderId = folderIdOf(selectedGroup)
+  const selectGroup = (group: DeckGroup) => {
+    setSavedGroup(group)
+    try {
+      localStorage.setItem(DECK_GROUP_STORAGE_KEY, group)
+    } catch {
+      // localStorage unavailable: the choice just isn't remembered
+    }
+  }
   const [groupBy, setGroupBy] = useState<DeckGroupBy>(readGroupBy)
   const [collapsedStatuses, setCollapsedStatuses] = useState<Set<string>>(new Set())
 
@@ -314,14 +292,10 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
       return next
     })
 
-  // Filter decks by selected folder
-  const filteredDecks = selectedFolderId !== null
-    ? decks.filter(d => d.folder_id === selectedFolderId)
-    : decks
-
+  const filteredDecks = decks.filter(d => deckInGroup(d, selectedGroup))
 
   const total = filteredDecks.length
-  const filterOn = selectedFolderId !== null
+  const filterOn = selectedGroup !== 'all'
   const { saveOrder, saving } = useSaveDeckOrder()
   // Carrying a tile. `spot` is where a drop would land inside the carried deck's own group.
   const [drag, setDrag] = useState<{ id: number; group: string } | null>(null)
@@ -349,7 +323,7 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
     : chipOver
       ? `File in ${chipOver}`
       : refusal?.kind === 'filter'
-        ? 'Reordering is off while a folder is open'
+        ? `Reordering is off while ${selectedFolderId !== null ? 'a folder' : 'a group'} is open`
         : refusal?.kind === 'group'
           ? `Not in ${groupLabel(refusal.group)}: status comes from a deck's cards`
           : spot
@@ -361,7 +335,7 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
     if (e.dataTransfer.dropEffect === 'none' && refusal) {
       toast.info(
         refusal.kind === 'filter'
-          ? 'Reordering is off while a folder is open. Show all decks to reorder.'
+          ? `Reordering is off while ${selectedFolderId !== null ? 'a folder' : 'a group'} is open. Show all decks to reorder.`
           : "Decks stay in their status group. Status comes from a deck's cards, so it can't be set by moving a tile.",
       )
     }
@@ -427,12 +401,11 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
   }
 
   // Compute deck counts per folder
-  const folderCounts = new Map<number, number>()
-  for (const deck of decks) {
-    if (deck.folder_id) {
-      folderCounts.set(deck.folder_id, (folderCounts.get(deck.folder_id) ?? 0) + 1)
-    }
-  }
+  const folderCountMap = countFolders(decks)
+  const presetCountMap = countPresets(decks)
+  const groupTitle = selectedFolderId !== null
+    ? folders.find(f => f.id === selectedFolderId)?.name ?? 'Folder'
+    : DECK_PRESETS.find(p => p.key === selectedGroup)?.label === 'All' ? 'All Decks' : DECK_PRESETS.find(p => p.key === selectedGroup)?.label
 
   const renderDeckGrid = (deckList: Deck[], group: string) => (
     <div
@@ -484,61 +457,26 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
   )
 
   return (
-    <div className="pt-4 border-t border-[var(--border-subtle)]">
-      {/* Folders section */}
-      {folders.length > 0 && (
-        <div className="mb-6">
-          <h2 className="mb-3 text-[length:var(--fs-xs)] font-medium uppercase tracking-wider text-muted-foreground">
-            Folders
-          </h2>
-          {/* Horizontally scrollable on mobile */}
-          <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-            <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-            {folders.map((folder) => (
-              <FolderChip
-                key={folder.id}
-                id={folder.id}
-                name={folder.name}
-                count={folderCounts.get(folder.id) ?? 0}
-                color={folder.color}
-                isSelected={selectedFolderId === folder.id}
-                carrying={drag !== null}
-                onDropTarget={(over) => {
-                  setChipOver(over ? folder.name : null)
-                  if (over) setRefusal(null)
-                }}
-                onClick={() => setSelectedFolderId(
-                  selectedFolderId === folder.id ? null : folder.id
-                )}
-              />
-            ))}
-            <NewFolderChip onClick={() => setCreateFolderOpen(true)} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Show + New folder even when no folders exist */}
-      {folders.length === 0 && (
-        <div className="mb-6">
-          <h2 className="mb-3 text-[length:var(--fs-xs)] font-medium uppercase tracking-wider text-muted-foreground">
-            Folders
-          </h2>
-          <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-            <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-            <NewFolderChip onClick={() => setCreateFolderOpen(true)} />
-            </div>
-          </div>
-        </div>
-      )}
-
+    <div className="flex h-full flex-col md:flex-row">
+      <DecksRail
+        selected={selectedGroup}
+        onSelect={selectGroup}
+        presetCounts={presetCountMap}
+        folders={folders}
+        folderCounts={folderCountMap}
+        carrying={drag !== null}
+        onDropTarget={(name) => {
+          setChipOver(name)
+          if (name) setRefusal(null)
+        }}
+      />
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-5">
+      <div className="mx-auto w-full max-w-[var(--content-max-width)]">
       {/* Decks header */}
       <div className="mb-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-[length:var(--fs-xs)] font-medium uppercase tracking-wider text-muted-foreground">
-            {selectedFolderId !== null
-              ? folders.find(f => f.id === selectedFolderId)?.name ?? 'Folder'
-              : 'All Decks'}
+            {groupTitle}
           </h2>
           {saving && (
             <span role="status" className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-[var(--text-secondary)]">
@@ -552,7 +490,7 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
               className="hidden text-[length:var(--fs-xs)] sm:inline"
               style={{ color: refusal?.kind === 'filter' ? 'var(--text-primary)' : 'var(--text-secondary)' }}
             >
-              Reordering is off while a folder is open. Dropping on a folder chip still files a deck.
+              Reordering is off while {selectedFolderId !== null ? 'a folder' : 'a group'} is open. Dropping on a folder in the rail still files a deck.
             </span>
           )}
           <select
@@ -569,10 +507,10 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
             <option value="status">Group: Status</option>
           </select>
         </div>
-        {selectedFolderId !== null && (
+        {filterOn && (
           <button
             type="button"
-            onClick={() => setSelectedFolderId(null)}
+            onClick={() => selectGroup('all')}
             className="mb-2 text-[length:var(--fs-xs)] text-[var(--accent-primary-text)] hover:underline"
           >
             ← Show all decks
@@ -633,9 +571,9 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
         </div>
       )}
       
-      {total === 0 && selectedFolderId !== null && (
+      {total === 0 && filterOn && (
         <p className="text-[length:var(--fs-sm)] text-muted-foreground">
-          No decks in this folder yet.
+          {selectedFolderId !== null ? 'No decks in this folder yet.' : `No ${groupTitle?.toLowerCase()} decks right now.`}
         </p>
       )}
 
@@ -648,7 +586,8 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
           {dropLabel}
         </div>
       )}
-      <CreateFolderModal open={createFolderOpen} onOpenChange={setCreateFolderOpen} />
+      </div>
+      </div>
     </div>
   )
 }

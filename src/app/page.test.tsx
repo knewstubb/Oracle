@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react'
 import { toast } from 'sonner'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import DashboardPage from './page'
@@ -505,5 +505,78 @@ describe('grouping decks by status', () => {
     })
     expect(hrefs(container)).toEqual(before)
     expect(sectionButtons()).toEqual(['Playable (2)', 'Assembling (1)', 'Brewing (2)'])
+  })
+})
+
+describe('decks side rail', () => {
+  const KEY = 'oracle:decks:group'
+  type S = 'brewing' | 'assembling' | 'playable'
+  const d = (id: number, name: string, status: S, folder_id: number | null = null) => ({
+    ...makeDeck(id, name, `Commander ${id}`, `abc${String(id).padStart(5, '0')}-0000-0000-0000-000000000000`, 'B'),
+    status,
+    folder_id,
+  })
+  const list = [d(1, 'Alpha', 'brewing'), d(2, 'Bravo', 'playable', 7), d(3, 'Charlie', 'assembling'), d(4, 'Delta', 'playable')]
+  function mockList(folders: unknown[] = [{ id: 7, name: 'Pod', color: null }]) {
+    mockFetch.mockImplementation((url: string) => {
+      if (url === '/api/decks/details') return new Promise(() => {})
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ decks: list, folders, hasCollection: true }) })
+    })
+  }
+  const rail = () => within(screen.getByRole('navigation', { name: 'Deck groups' }))
+  const hrefs = (c: HTMLElement) => Array.from(c.querySelectorAll('a[href^="/decks/"]')).map((a) => a.getAttribute('href'))
+
+  it('shows counts for All, Playable, Assembling, Brewing and the folders', async () => {
+    mockList()
+    const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
+    await waitFor(() => expect(hrefs(container)).toHaveLength(4))
+    expect(rail().getByRole('button', { name: 'All 4' })).toBeTruthy()
+    expect(rail().getByRole('button', { name: 'Playable 2' })).toBeTruthy()
+    expect(rail().getByRole('button', { name: 'Assembling 1' })).toBeTruthy()
+    expect(rail().getByRole('button', { name: 'Brewing 1' })).toBeTruthy()
+    expect(rail().getByRole('button', { name: 'Pod 1' })).toBeTruthy()
+  })
+
+  it('filters the grid by preset and by folder, and remembers the choice', async () => {
+    mockList()
+    const first = render(<DashboardPage />, { wrapper: createWrapper() })
+    await waitFor(() => expect(hrefs(first.container)).toHaveLength(4))
+    fireEvent.click(rail().getByRole('button', { name: 'Playable 2' }))
+    expect(hrefs(first.container)).toEqual(['/decks/2', '/decks/4'])
+    fireEvent.click(rail().getByRole('button', { name: 'Pod 1' }))
+    expect(hrefs(first.container)).toEqual(['/decks/2'])
+    expect(localStorageMock.setItem).toHaveBeenLastCalledWith(KEY, 'folder:7')
+    first.unmount()
+    const second = render(<DashboardPage />, { wrapper: createWrapper() })
+    await waitFor(() => expect(hrefs(second.container)).toEqual(['/decks/2']))
+  })
+
+  it('falls back to All when the remembered folder no longer exists', async () => {
+    localStorageMock.setItem(KEY, 'folder:99')
+    mockList()
+    const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
+    await waitFor(() => expect(hrefs(container)).toHaveLength(4))
+  })
+
+  it('offers the groups as a dropdown for phones', async () => {
+    mockList()
+    const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
+    await waitFor(() => expect(hrefs(container)).toHaveLength(4))
+    const select = screen.getByLabelText('Choose a deck group') as HTMLSelectElement
+    fireEvent.change(select, { target: { value: 'brewing' } })
+    expect(hrefs(container)).toEqual(['/decks/1'])
+  })
+
+  it('renames and deletes a folder from Manage folders', async () => {
+    mockList()
+    const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
+    await waitFor(() => expect(hrefs(container)).toHaveLength(4))
+    fireEvent.click(rail().getByRole('button', { name: /Manage folders/ }))
+    fireEvent.change(screen.getByLabelText('Name of folder Pod'), { target: { value: 'Pod 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('/api/folders/7', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ name: 'Pod 2' }) })))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete folder Pod' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete folder' }))
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('/api/folders/7', expect.objectContaining({ method: 'DELETE' })))
   })
 })

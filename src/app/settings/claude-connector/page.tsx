@@ -2,7 +2,6 @@
 
 import { Suspense } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { usePageHeader } from '@/contexts/PageHeaderContext'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConnectionTab } from '@/components/connector/ConnectionTab'
 import { RecentChangesTab } from '@/components/connector/RecentChangesTab'
@@ -12,7 +11,6 @@ const TABS = ['connection', 'changes', 'guide'] as const
 type TabKey = (typeof TABS)[number]
 
 function ClaudeConnectorContent() {
-  usePageHeader({ title: 'Claude connector', subtitle: 'Settings' })
   const params = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()

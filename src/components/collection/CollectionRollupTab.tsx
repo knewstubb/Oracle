@@ -8,6 +8,7 @@ import { useSelectionModel } from '@/hooks/useSelectionModel'
 import { RollupListPane } from './RollupListPane'
 import { CollectionCardDetails } from '@/components/card-details/CollectionCardDetails'
 import { BulkActionBar } from './BulkActionBar'
+import { PageRail, PageShell } from '@/components/layout/PageRail'
 import { hasSupertype, parseTypeLine } from '@/lib/type-line'
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
@@ -166,8 +167,28 @@ export function CollectionRollupTab() {
   }, [selection])
 
   // ─── Render ────────────────────────────────────────────────────
+  const allCount = data?.rows.length ?? 0
+  const allocatedCount = data?.rows.filter((r) => r.allocatedCount > 0).length ?? 0
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <PageShell
+      rail={(
+        <PageRail
+          title="Card Management"
+          subtitle="Allocation status and proxies across all decks"
+          ariaLabel="Card Management views"
+          groups={[{
+            label: 'Show',
+            items: [
+              { key: 'all', label: 'All cards', count: allCount },
+              { key: 'allocated', label: 'In a deck', count: allocatedCount },
+            ],
+          }]}
+          activeKey={allocatedFilter ? 'allocated' : 'all'}
+          onSelect={(k) => setAllocatedFilter(k === 'allocated')}
+        />
+      )}
+    >
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden">
         {/* The Collection list. A card opens in the card details window (a modal), so the list uses the full width. */}
         <RollupListPane
@@ -182,8 +203,6 @@ export function CollectionRollupTab() {
           onSortDirectionChange={setSortDirection}
           basicLandFilter={basicLandFilter}
           onBasicLandFilterChange={setBasicLandFilter}
-          allocatedFilter={allocatedFilter}
-          onAllocatedFilterChange={setAllocatedFilter}
           selectedOracleId={selectedOracleId}
           onRowClick={handleRowClick}
           onCheckboxToggle={handleCheckboxToggle}
@@ -213,6 +232,6 @@ export function CollectionRollupTab() {
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

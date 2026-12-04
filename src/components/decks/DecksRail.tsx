@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { SectionLabel, railItemClass } from '@/components/storage/BindersRail'
+import { RailHeader } from '@/components/layout/PageRail'
 import { CreateFolderModal } from '@/components/CreateFolderModal'
 import { cn } from '@/lib/utils'
 import {
@@ -38,6 +39,10 @@ interface DecksRailProps {
   carrying?: boolean
   /** Name of the folder under the carried tile, or null when it leaves or drops. */
   onDropTarget?: (folderName: string | null) => void
+  /** Rail header line under the title, e.g. the deck count. */
+  subtitle?: React.ReactNode
+  /** Import / New deck buttons: in the rail header on desktop, under the dropdown on phones. */
+  actions?: React.ReactNode
 }
 
 function RailButton({
@@ -189,14 +194,14 @@ function ManageFolderRow({ folder }: { folder: RailFolder }) {
   )
 }
 
-export function DecksRail({ selected, onSelect, presetCounts, folders, folderCounts, carrying, onDropTarget }: DecksRailProps) {
+export function DecksRail({ selected, onSelect, presetCounts, folders, folderCounts, carrying, onDropTarget, subtitle, actions }: DecksRailProps) {
   const [createOpen, setCreateOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
 
   return (
     <>
       {/* Phone and small tablet: one dropdown instead of the rail */}
-      <div className="flex items-center gap-2 border-b px-4 py-2 md:hidden" style={{ borderColor: 'var(--border-default)' }}>
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 md:hidden" style={{ borderColor: 'var(--border-default)' }}>
         <select
           aria-label="Choose a deck group"
           className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--border-default)] bg-card px-2 text-[length:var(--fs-sm)]"
@@ -228,10 +233,12 @@ export function DecksRail({ selected, onSelect, presetCounts, folders, folderCou
         >
           <Settings2 className="size-4" aria-hidden="true" />
         </button>
+        {actions && <div className="flex w-full flex-wrap items-center gap-2">{actions}</div>}
       </div>
 
       {/* Desktop rail */}
       <nav aria-label="Deck groups" className="hidden w-60 shrink-0 flex-col border-r md:flex" style={{ borderColor: 'var(--border-default)' }}>
+        <RailHeader title="Decks" subtitle={subtitle} actions={actions} />
         <div className="shrink-0 px-2 pb-2" data-testid="rail-presets">
           <SectionLabel>Decks</SectionLabel>
           <div className="flex flex-col gap-0.5">

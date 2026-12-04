@@ -5,7 +5,6 @@ import { useMutation } from '@tanstack/react-query'
 import { Loader2, Trash2, Palette } from 'lucide-react'
 import { toast } from 'sonner'
 import Link from 'next/link'
-import { usePageHeader } from '@/contexts/PageHeaderContext'
 import { Button } from '@/components/ui/button'
 import { CardDataSection } from '@/components/CardDataSection'
 import {
@@ -39,11 +38,6 @@ export default function SettingsPage() {
     onError: (err: Error) => {
       toast.error(`Reset failed: ${err.message}`)
     },
-  })
-
-  // Set page header at layout level
-  usePageHeader({
-    title: 'Settings',
   })
 
   return (

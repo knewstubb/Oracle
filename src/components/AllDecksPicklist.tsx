@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { usePageHeader } from '@/contexts/PageHeaderContext'
+import { PageBar, PageFooter, PageRail, PageShell, type PageRailGroup } from '@/components/layout/PageRail'
 import { Skeleton } from '@/components/ui/skeleton'
 import { undoToastText } from '@/lib/move-routines'
 import { sendTick } from '@/lib/picklist-tick-client'
@@ -28,6 +28,7 @@ function toBody(row: WalkRow) {
 export function AllDecksPicklist() {
   const qc = useQueryClient()
   const [announce, setAnnounce] = useState('')
+  const [view, setView] = useState<string>('all')
   const { data: serverData, isLoading, isError, refetch } = useQuery<Data>({
     queryKey: KEY,
     queryFn: async () => {
@@ -107,14 +108,57 @@ export function AllDecksPicklist() {
     onError: (e: Error) => { toast.error(e.message); setAnnounce(e.message) },
   })
   const rowActions: RowActions = { tick, undo, cancel: cancel.mutate, busy: cancel.isPending, isSaving: pending.isSaving }
-  usePageHeader({ title: 'Picklist', subtitle: 'All decks' })
 
-  const stops = (data?.takeFromBoxes.length ?? 0) + (data?.takeFromDecks.length ?? 0) + (data?.placeIn.length ?? 0) + (data?.unowned?.length ?? 0)
   const c = data?.counts
   const placed = c?.placed ?? 0
+  const rowCount = (list: WalkStop[]) => list.reduce((n, s) => n + s.rows.length, 0)
+  const sections = [
+    { key: 'storage', title: 'Storage', stops: data?.takeFromBoxes ?? [] },
+    { key: 'decks', title: 'Another deck', stops: data?.takeFromDecks ?? [] },
+    { key: 'place', title: 'Place in decks and boxes', stops: data?.placeIn ?? [] },
+    { key: 'unowned', title: 'Unowned', stops: data?.unowned ?? [] },
+  ]
+  const deckFilter = view.startsWith('deck:') ? Number(view.slice(5)) : null
+  const shown = sections
+    .filter((sec) => deckFilter !== null || view === 'all' || view === sec.key)
+    .map((sec) => ({
+      ...sec,
+      stops: deckFilter === null
+        ? sec.stops
+        : sec.stops.map((st) => ({ ...st, rows: st.rows.filter((r) => r.toDeckId === deckFilter) })).filter((st) => st.rows.length > 0),
+    }))
+  const stops = sections.reduce((n, sec) => n + sec.stops.length, 0)
+  const total = sections.reduce((n, sec) => n + rowCount(sec.stops), 0)
+  const shownRows = shown.reduce((n, sec) => n + rowCount(sec.stops), 0)
+
+  const groups: PageRailGroup[] = [
+    { label: 'Show', items: [{ key: 'all', label: 'Everything', count: total }, ...sections.map((sec) => ({ key: sec.key, label: sec.title, count: rowCount(sec.stops) }))] },
+    ...((data?.decks ?? []).length > 0
+      ? [{ label: 'Decks', items: data!.decks.map((d) => ({ key: `deck:${d.deckId}`, label: d.deckName, count: d.total })) }]
+      : []),
+  ]
 
   return (
-    <div className="mx-auto w-full max-w-[var(--content-max-width)] px-5 py-6">
+    <PageShell
+      rail={(
+        <PageRail
+          title="Picklist"
+          subtitle={c ? <span data-testid="all-decks-summary">{placedSummary(placed, c.total)}{c.missing > 0 ? ` · ${c.missing} missing` : ''}</span> : 'Loading…'}
+          ariaLabel="Picklist views"
+          groups={groups}
+          activeKey={view}
+          onSelect={setView}
+        />
+      )}
+    >
+      {c && (
+        <PageBar>
+          <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={c.total} aria-valuenow={placed}>
+            <div className="h-full bg-[var(--accent-primary)]" style={{ width: c.total ? `${(placed / c.total) * 100}%` : '0%' }} />
+          </div>
+        </PageBar>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
       {isLoading ? (
         <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 rounded-lg" />)}</div>
       ) : isError || !data ? (
@@ -124,13 +168,6 @@ export function AllDecksPicklist() {
         </div>
       ) : (
         <>
-          <h2 className="text-[length:var(--fs-lg)] font-semibold">Picklist · all decks</h2>
-          <p className="text-[length:var(--fs-sm)] text-muted-foreground" data-testid="all-decks-summary">
-            {placedSummary(placed, c!.total)}{c!.missing > 0 ? ` · ${c!.missing} missing` : ''}
-          </p>
-          <div className="my-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={c!.total} aria-valuenow={placed}>
-            <div className="h-full bg-[var(--accent-primary)]" style={{ width: c!.total ? `${(placed / c!.total) * 100}%` : '0%' }} />
-          </div>
           {(data.decks ?? []).length > 0 && (
             <ul className="mb-2 space-y-0.5 text-[length:var(--fs-sm)] text-muted-foreground" data-testid="deck-progress">
               {data.decks.map((d) => <li key={d.deckId}>{d.deckName}: {placedSummary(d.placed, d.total)}</li>)}
@@ -142,14 +179,15 @@ export function AllDecksPicklist() {
           ) : c!.total > 0 && placed === c!.total ? (
             <p className="mt-6 font-medium">All done. Everything on the Picklist is placed.</p>
           ) : null}
-          <Section title="Storage" stops={data.takeFromBoxes} actions={rowActions} />
-          <Section title="Another deck" stops={data.takeFromDecks} actions={rowActions} />
-          <Section title="Place in decks and boxes" stops={data.placeIn} actions={rowActions} />
-          <Section title="Unowned" stops={data.unowned ?? []} actions={rowActions} />
+          {shown.map((sec) => <Section key={sec.key} title={sec.title} stops={sec.stops} actions={rowActions} />)}
         </>
       )}
+      </div>
+      <PageFooter data-testid="picklist-footer">
+        Showing {shownRows.toLocaleString()} of {total.toLocaleString()} cards{c ? ` · ${placedSummary(placed, c.total)}` : ''}
+      </PageFooter>
       <p className="sr-only" role="status" aria-live="polite" data-testid="all-decks-announce">{announce}</p>
-    </div>
+    </PageShell>
   )
 }
 

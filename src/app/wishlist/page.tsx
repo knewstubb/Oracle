@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Heart, Minus, Plus, RefreshCw, Trash2, Undo2 } from 'lucide-react'
-import { usePageHeader } from '@/contexts/PageHeaderContext'
+import { BAR_CONTROL_CLASS } from '@/components/collection/CollectionToolbar'
+import { PageBar, PageFooter, PageRail, PageShell, type PageRailGroup } from '@/components/layout/PageRail'
 import { formatNzd } from '@/lib/wishlist/pricing'
 
 interface Item {
@@ -20,7 +21,7 @@ interface Data {
   lastRefresh: { finished_at: string } | null
 }
 interface Store { id: number; name: string; isAuckland: boolean; isNew: boolean }
-type Filter = 'all' | 'general' | 'deck' | 'claude'
+type Filter = 'all' | 'general' | 'deck' | 'claude' | `deck:${number}`
 
 const send = (method: string, url: string, body?: unknown) =>
   fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json())
@@ -73,13 +74,58 @@ export default function WishlistPage() {
   })
   const seen = useMutation({ mutationFn: () => send('POST', '/api/wishlist/arrivals'), onSuccess: refresh })
 
-  const items = (data?.items ?? []).filter((i) => (filter === 'general' ? !i.deck_id : filter === 'deck' ? !!i.deck_id : filter === 'claude' ? i.added_by === 'claude' : true))
-  const count = data?.items.length ?? 0
-
-  usePageHeader({ title: 'Wishlist', subtitle: isLoading ? 'Loading...' : `${count} card${count === 1 ? '' : 's'}` })
+  const all = data?.items ?? []
+  const items = all.filter((i) => {
+    if (filter === 'general') return !i.deck_id
+    if (filter === 'deck') return !!i.deck_id
+    if (filter === 'claude') return i.added_by === 'claude'
+    if (filter.startsWith('deck:')) return i.deck_id === Number(filter.slice(5))
+    return true
+  })
+  const count = all.length
+  const byDeck = [...new Map(all.filter((i) => i.deck_id && i.deck_name).map((i) => [i.deck_id as number, i.deck_name as string])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1]))
+  const groups: PageRailGroup[] = [
+    {
+      label: 'Show',
+      items: [
+        { key: 'all', label: 'All', count },
+        { key: 'general', label: 'General', count: all.filter((i) => !i.deck_id).length },
+        { key: 'deck', label: 'For a deck', count: all.filter((i) => !!i.deck_id).length },
+        { key: 'claude', label: 'Added by Claude', count: all.filter((i) => i.added_by === 'claude').length },
+      ],
+    },
+    ...(byDeck.length > 0
+      ? [{ label: 'Decks', items: byDeck.map(([id, deckName]) => ({ key: `deck:${id}`, label: deckName, count: all.filter((i) => i.deck_id === id).length })) }]
+      : []),
+  ]
+  const filterLabel = groups.flatMap((g) => g.items).find((i) => i.key === filter)?.label ?? 'All'
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4 pb-24">
+    <PageShell
+      rail={(
+        <PageRail
+          title="Wishlist"
+          subtitle={isLoading ? 'Loading…' : `${count} card${count === 1 ? '' : 's'}`}
+          ariaLabel="Wishlist groups"
+          groups={groups}
+          activeKey={filter}
+          onSelect={(k) => setFilter(k as Filter)}
+        />
+      )}
+    >
+      <PageBar>
+        <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate({ items: [{ card_name: name.trim() }] }) }}>
+          <input className="h-7 min-w-0 flex-1 rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-2.5 text-[length:var(--fs-sm)] sm:max-w-[280px]" placeholder="Add a card by name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Card name" />
+          <button className={BAR_CONTROL_CLASS} disabled={add.isPending}>Add</button>
+        </form>
+        <button className={BAR_CONTROL_CLASS} onClick={() => setShowPaste((v) => !v)}>Paste a list</button>
+        <button className={BAR_CONTROL_CLASS} onClick={() => priceRefresh.mutate()} disabled={priceRefresh.isPending}>
+          <RefreshCw className="size-3.5" aria-hidden="true" /> Refresh prices
+        </button>
+      </PageBar>
+
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
       {(data?.arrivals.length ?? 0) > 0 && (
         <div className="flex items-center justify-between rounded-lg border border-[#E8C14A]/40 bg-[#E8C14A]/10 p-3 text-sm">
           <span>
@@ -96,29 +142,12 @@ export default function WishlistPage() {
       )}
       {message && <div className="rounded-lg border border-border p-2 text-sm" role="status">{message}</div>}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate({ items: [{ card_name: name.trim() }] }) }}>
-          <input className="min-w-0 flex-1 rounded-md border border-border bg-transparent px-3 py-2 text-sm" placeholder="Add a card by name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Card name" />
-          <button className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50" disabled={add.isPending}>Add</button>
-        </form>
-        <button className="rounded-md border border-border px-3 py-2 text-sm" onClick={() => setShowPaste((v) => !v)}>Paste a list</button>
-        <button className="flex items-center gap-1 rounded-md border border-border px-3 py-2 text-sm" onClick={() => priceRefresh.mutate()} disabled={priceRefresh.isPending}>
-          <RefreshCw className="h-4 w-4" /> Refresh prices
-        </button>
-      </div>
-
       {showPaste && (
         <div className="space-y-2">
           <textarea className="h-32 w-full rounded-md border border-border bg-transparent p-2 text-sm" placeholder={'1 Sol Ring\n2 Arcane Signet'} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Pasted list" />
           <button className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" onClick={() => paste.trim() && add.mutate({ text: paste })}>Add these to my wishlist</button>
         </div>
       )}
-
-      <div className="flex gap-2 text-sm">
-        {([['all', 'All'], ['general', 'General'], ['deck', 'For a deck'], ['claude', 'Added by Claude']] as [Filter, string][]).map(([k, label]) => (
-          <button key={k} onClick={() => setFilter(k)} className={`rounded-full border px-3 py-1 ${filter === k ? 'border-primary bg-primary/10' : 'border-border'}`}>{label}</button>
-        ))}
-      </div>
 
       {!isLoading && items.length === 0 && (
         <p className="py-8 text-center text-muted-foreground">Nothing here yet. Add a card above, or ask Claude to wishlist cards while you upgrade a deck.</p>
@@ -174,12 +203,14 @@ export default function WishlistPage() {
           {(storeData?.stores.length ?? 0) === 0 && <li className="text-muted-foreground">No shops yet.</li>}
         </ul>
       </details>
-
-      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/95 p-3 text-center text-sm">
-        {data && data.total.pricedCount > 0
-          ? <>Total at least <strong>{formatNzd(data.total.cents)}</strong>{data.total.unpricedCount > 0 && ` (${data.total.unpricedCount} card${data.total.unpricedCount === 1 ? '' : 's'} without a price)`}</>
-          : <span className="text-muted-foreground">No prices yet</span>}
       </div>
-    </div>
+      <PageFooter data-testid="wishlist-footer">
+        <span>Showing {items.length.toLocaleString()} of {count.toLocaleString()} cards{filter !== 'all' ? ` · ${filterLabel}` : ''}</span>
+        <span aria-hidden="true">·</span>
+        {data && data.total.pricedCount > 0
+          ? <span>Total at least <strong className="text-foreground">{formatNzd(data.total.cents)}</strong>{data.total.unpricedCount > 0 && ` (${data.total.unpricedCount} card${data.total.unpricedCount === 1 ? '' : 's'} without a price)`}</span>
+          : <span>No prices yet</span>}
+      </PageFooter>
+    </PageShell>
   )
 }

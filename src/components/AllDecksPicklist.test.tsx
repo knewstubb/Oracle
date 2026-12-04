@@ -5,7 +5,7 @@ import { AllDecksPicklist } from './AllDecksPicklist'
 import { toast } from 'sonner'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock('@/contexts/PageHeaderContext', () => ({ usePageHeader: () => undefined }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 const row = (o: { itemId?: number | null; [k: string]: unknown }) => {
@@ -49,7 +49,8 @@ function mount(data: unknown, o: { ok?: boolean; tick?: { status: number; json: 
 describe('AllDecksPicklist', () => {
   it('shows the title, N of M cards placed and the help line', async () => {
     mount(full)
-    await waitFor(() => expect(screen.getByText('Picklist · all decks')).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId('all-decks-summary')).toBeTruthy())
+    expect(screen.getByRole('heading', { name: 'Picklist' })).toBeTruthy()
     expect(screen.getByTestId('all-decks-summary').textContent).toContain('1 of 3 cards placed')
     expect(screen.getByTestId('deck-progress').textContent).toContain('Korvold: 1 of 3 cards placed')
     expect(screen.getByText(/Ticks save straight away/)).toBeTruthy()

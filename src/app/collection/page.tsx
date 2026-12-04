@@ -23,6 +23,7 @@ import {
 } from '@/components/collection/CollectionToolbar'
 import { CopyRowActions, allCopyIds } from '@/components/collection/CopyRowActions'
 import { PrintingTileGrid } from '@/components/collection/PrintingTileGrid'
+import { RailHeader, PageFooter } from '@/components/layout/PageRail'
 import { BindersRail } from '@/components/storage/BindersRail'
 import { BinderBulkBar, type BinderKind } from '@/components/storage/BinderBulkBar'
 import { buildRailItems, locationParamForKey, type RailItem, type SystemCounts } from '@/components/storage/binder-rail-items'
@@ -402,26 +403,18 @@ function CollectionPageInner() {
   const addButton = <CollectionAddButton binderId={addBinderId} binderName={addBinderId === null ? null : contextLabel} />
 
   const railHeader = (
-    <div className="px-2 pb-3 pt-[var(--rail-top)]">
-      <div className="flex h-8 items-center">
-        <h1 className="text-[length:var(--fs-lg)] font-semibold">Collection</h1>
-      </div>
-      <p className="mt-0.5 text-[length:var(--fs-xs)] text-muted-foreground" data-testid="collection-totals">
-        {fullCount === null ? 'Loading…' : `${fullCount.toLocaleString()} owned`}
-        {collectionValue !== null && ` · ${formatPrice(collectionValue)} value`}
-      </p>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {addButton}
-      </div>
-    </div>
+    <RailHeader
+      title="Collection"
+      subtitleTestId="collection-totals"
+      subtitle={
+        fullCount === null ? 'Loading…' : `${fullCount.toLocaleString()} owned${collectionValue !== null ? ` · ${formatPrice(collectionValue)} value` : ''}`
+      }
+      actions={addButton}
+    />
   )
 
   const summaryFooter = hasActiveData ? (
-    <div
-      className="flex shrink-0 items-center gap-2 border-t px-4 py-1.5 text-[length:var(--fs-xs)] text-muted-foreground tabular-nums"
-      style={{ borderColor: 'var(--border-default)' }}
-      data-testid="collection-footer"
-    >
+    <PageFooter data-testid="collection-footer">
       <span data-testid="showing-count">
         Showing {shownCount.toLocaleString()} of {shownTotal.toLocaleString()} cards
       </span>
@@ -431,7 +424,7 @@ function CollectionPageInner() {
           ? `${summary.data.cardCount.toLocaleString()} copies · Value ${formatPrice(summary.data.totalValue)}`
           : 'Totals loading…'}
       </span>
-    </div>
+    </PageFooter>
   ) : null
 
   const listArea = (

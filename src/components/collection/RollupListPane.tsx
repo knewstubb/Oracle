@@ -1,7 +1,9 @@
 'use client'
 
-import { Search, ChevronUp, ChevronDown } from 'lucide-react'
+import { ChevronUp, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { BAR_CONTROL_CLASS } from './CollectionToolbar'
+import { BarSearch, PageBar, PageFooter } from '@/components/layout/PageRail'
 import type { RollupV2Row } from '@/app/api/collection/rollup-v2/route'
 import { RollupRow } from './RollupRow'
 
@@ -22,8 +24,6 @@ export interface RollupListPaneProps {
   onSortDirectionChange: (dir: SortDirection) => void
   basicLandFilter: boolean
   onBasicLandFilterChange: (v: boolean) => void
-  allocatedFilter: boolean
-  onAllocatedFilterChange: (v: boolean) => void
   selectedOracleId: string | null
   onRowClick: (oracleId: string) => void
   onCheckboxToggle: (oracleId: string) => void
@@ -77,8 +77,6 @@ export function RollupListPane({
   onSortDirectionChange,
   basicLandFilter,
   onBasicLandFilterChange,
-  allocatedFilter,
-  onAllocatedFilterChange,
   selectedOracleId,
   onRowClick,
   onCheckboxToggle,
@@ -122,72 +120,18 @@ export function RollupListPane({
 
   return (
     <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
-      {/* ─── Toolbar: Search + Basic Land Toggle ─────────────────── */}
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-[var(--border-subtle)]">
-        {/* Search input */}
-        <div className="relative max-w-[260px] flex-1">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 size-[13px] -translate-y-1/2"
-            style={{ color: 'rgba(255,255,255,0.25)' }}
-          />
-          <input
-            type="text"
-            placeholder="Search cards..."
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full rounded-md px-2.5 py-1.5 pl-[30px] text-[length:var(--fs-sm)] text-white placeholder:text-[rgba(255,255,255,0.2)]"
-            style={{
-              background: 'rgba(255,255,255,0.05)',
-              border: '0.5px solid rgba(255,255,255,0.1)',
-            }}
-            aria-label="Search cards by name"
-          />
-        </div>
-
-        {/* Basic land filter toggle */}
+      <PageBar>
+        <BarSearch value={searchQuery} onChange={onSearchChange} placeholder="Search cards…" label="Search cards by name" />
         <button
           type="button"
           onClick={() => onBasicLandFilterChange(!basicLandFilter)}
-          className={cn(
-            'rounded-full px-2.5 py-[4px] text-[11px] transition-colors',
-            basicLandFilter
-              ? 'text-[var(--accent-primary-text)]'
-              : 'text-[rgba(255,255,255,0.35)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[rgba(255,255,255,0.5)]'
-          )}
-          style={{
-            border: basicLandFilter
-              ? '0.5px solid rgba(113,56,204,0.4)'
-              : '0.5px solid rgba(255,255,255,0.1)',
-            background: basicLandFilter ? 'rgba(113,56,204,0.1)' : undefined,
-          }}
+          className={cn(BAR_CONTROL_CLASS, basicLandFilter && 'border-[rgba(113,56,204,0.4)] bg-[rgba(113,56,204,0.1)] text-[var(--accent-primary-text)]')}
           aria-pressed={basicLandFilter}
           title={basicLandFilter ? 'Show basic lands' : 'Hide basic lands'}
         >
           Hide Basics
         </button>
-
-        {/* Allocated filter toggle */}
-        <button
-          type="button"
-          onClick={() => onAllocatedFilterChange(!allocatedFilter)}
-          className={cn(
-            'rounded-full px-2.5 py-[4px] text-[11px] transition-colors',
-            allocatedFilter
-              ? 'text-[var(--accent-primary-text)]'
-              : 'text-[rgba(255,255,255,0.35)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[rgba(255,255,255,0.5)]'
-          )}
-          style={{
-            border: allocatedFilter
-              ? '0.5px solid rgba(113,56,204,0.4)'
-              : '0.5px solid rgba(255,255,255,0.1)',
-            background: allocatedFilter ? 'rgba(113,56,204,0.1)' : undefined,
-          }}
-          aria-pressed={allocatedFilter}
-          title={allocatedFilter ? 'Show all cards' : 'Show only allocated cards'}
-        >
-          Allocated
-        </button>
-      </div>
+      </PageBar>
 
       {/* ─── Column Headers ──────────────────────────────────────── */}
       <div
@@ -249,12 +193,9 @@ export function RollupListPane({
         )}
       </div>
 
-      {/* ─── Footer: Row Count ───────────────────────────────────── */}
-      <div className="flex items-center px-[var(--row-h-pad)] py-[var(--row-v-pad)] border-t border-[var(--border-subtle)]">
-        <span className="text-[length:var(--fs-xs)] tabular-nums text-[var(--text-tertiary)]">
-          {rows.length.toLocaleString()} cards
-        </span>
-      </div>
+      <PageFooter>
+        {rows.length.toLocaleString()} cards
+      </PageFooter>
     </div>
   )
 }

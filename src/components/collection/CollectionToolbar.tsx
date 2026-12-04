@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { PageBar } from '@/components/layout/PageRail'
 import { Switch } from '@/components/ui/switch'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { StatusFilter as StatusFilterType, ColorIdentityMode } from '@/lib/collection-filters'
@@ -234,10 +235,7 @@ export function CollectionToolbar({
   }
 
   return (
-    <div
-      className="flex min-h-10 flex-wrap items-center gap-2 px-4 py-1.5"
-      style={{ borderBottom: '0.5px solid rgba(255,255,255,0.06)' }}
-    >
+    <PageBar>
       {context && <div className="flex min-w-0 shrink-0 items-center gap-2">{context}</div>}
 
       {/* Search — full width on phones */}
@@ -413,7 +411,7 @@ export function CollectionToolbar({
           </button>
         </div>
       )}
-    </div>
+    </PageBar>
   )
 }
 

@@ -223,17 +223,17 @@ describe('DashboardPage', () => {
   it('watches for Claude changes so the deck list refreshes by itself', async () => {
     mockDecks(makeDecks(1))
     render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(screen.getByTestId('page-header-title')).toHaveTextContent('Decks'))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Decks', level: 1 })).toBeInTheDocument())
     const keys = vi.mocked(liveRefresh.useLiveUserRefresh).mock.calls.at(-1)![0]
     expect(keys).toEqual(expect.arrayContaining([['decks']]))
   })
-  it('sets the page header title to "Decks"', async () => {
+  it('shows the rail title "Decks"', async () => {
     mockDecks(makeDecks(1))
 
     render(<DashboardPage />, { wrapper: createWrapper() })
 
     await waitFor(() => {
-      expect(screen.getByTestId('page-header-title')).toHaveTextContent('Decks')
+      expect(screen.getByRole('heading', { name: 'Decks', level: 1 })).toBeInTheDocument()
     })
   })
 

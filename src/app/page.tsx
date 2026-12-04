@@ -16,7 +16,8 @@ import {
   DECK_GROUP_STORAGE_KEY, DECK_PRESETS, deckInGroup, folderCounts as countFolders, folderIdOf,
   parseSavedGroup, presetCounts as countPresets, type DeckGroup,
 } from '@/lib/deck-library-groups'
-import { usePageHeader } from '@/contexts/PageHeaderContext'
+import { BAR_CONTROL_CLASS } from '@/components/collection/CollectionToolbar'
+import { PageBar, PageFooter } from '@/components/layout/PageRail'
 import { moveInOrder } from '@/lib/deck-order'
 import { useSaveDeckOrder } from '@/hooks/useSaveDeckOrder'
 
@@ -144,18 +145,6 @@ export default function DashboardPage() {
   // This prevents flashing empty state on refetch
   const hasNothingAtAll = !isLoading && data !== undefined && total === 0
 
-  // Set page header at layout level
-  usePageHeader({
-    title: 'Decks',
-    actions: (
-      <>
-        <DeckImportButton />
-        <NewDeckModal />
-        <CollectionImportDialogHost />
-      </>
-    ),
-  })
-
   // Show loading state first
   if (isLoading) {
     return (
@@ -244,7 +233,17 @@ export default function DashboardPage() {
         </div>
       )}
       <div className="min-h-0 flex-1">
-        <DecksSection decks={decks ?? []} folders={folders} />
+        <DecksSection
+          decks={decks ?? []}
+          folders={folders}
+          actions={(
+            <>
+              <DeckImportButton />
+              <NewDeckModal />
+              <CollectionImportDialogHost />
+            </>
+          )}
+        />
       </div>
     </div>
   )
@@ -254,7 +253,7 @@ export default function DashboardPage() {
 // Decks Section (grouped grid)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[] }) {
+function DecksSection({ decks, folders, actions }: { decks: Deck[]; folders: DeckFolder[]; actions?: React.ReactNode }) {
   const [savedGroup, setSavedGroup] = useState<DeckGroup>(() => {
     try {
       return parseSavedGroup(localStorage.getItem(DECK_GROUP_STORAGE_KEY), folders.map(f => f.id))
@@ -464,59 +463,53 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
         presetCounts={presetCountMap}
         folders={folders}
         folderCounts={folderCountMap}
+        subtitle={`${decks.length} deck${decks.length === 1 ? '' : 's'}`}
+        actions={actions}
         carrying={drag !== null}
         onDropTarget={(name) => {
           setChipOver(name)
           if (name) setRefusal(null)
         }}
       />
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-5">
-      <div className="mx-auto w-full max-w-[var(--content-max-width)]">
-      {/* Decks header */}
-      <div className="mb-4">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-[length:var(--fs-xs)] font-medium uppercase tracking-wider text-muted-foreground">
-            {groupTitle}
-          </h2>
-          {saving && (
-            <span role="status" className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-[var(--text-secondary)]">
-              <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-              Saving order…
-            </span>
-          )}
-          <span className="flex-1" />
-          {filterOn && (
-            <span
-              className="hidden text-[length:var(--fs-xs)] sm:inline"
-              style={{ color: refusal?.kind === 'filter' ? 'var(--text-primary)' : 'var(--text-secondary)' }}
-            >
-              Reordering is off while {selectedFolderId !== null ? 'a folder' : 'a group'} is open. Dropping on a folder in the rail still files a deck.
-            </span>
-          )}
-          <select
-            value={groupBy}
-            onChange={(e) => changeGroupBy(e.target.value as DeckGroupBy)}
-            className="h-8 rounded-lg border px-2 text-[length:var(--fs-sm)] font-medium text-muted-foreground"
-            style={{
-              backgroundColor: 'var(--bg-card)',
-              borderColor: 'var(--border-emphasis)',
-            }}
-            aria-label="Group by"
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <PageBar>
+        <span className="truncate text-[length:var(--fs-sm)] font-medium" data-testid="decks-group-title">{groupTitle}</span>
+        {saving && (
+          <span role="status" className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-[var(--text-secondary)]">
+            <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+            Saving order…
+          </span>
+        )}
+        <span className="flex-1" />
+        {filterOn && (
+          <span
+            className="hidden text-[length:var(--fs-xs)] sm:inline"
+            style={{ color: refusal?.kind === 'filter' ? 'var(--text-primary)' : 'var(--text-secondary)' }}
           >
-            <option value="none">Group: None</option>
-            <option value="status">Group: Status</option>
-          </select>
-        </div>
+            Reordering is off while {selectedFolderId !== null ? 'a folder' : 'a group'} is open. Dropping on a folder in the rail still files a deck.
+          </span>
+        )}
         {filterOn && (
           <button
             type="button"
             onClick={() => selectGroup('all')}
-            className="mb-2 text-[length:var(--fs-xs)] text-[var(--accent-primary-text)] hover:underline"
+            className="text-[length:var(--fs-xs)] text-[var(--accent-primary-text)] hover:underline"
           >
             ← Show all decks
           </button>
         )}
-      </div>
+        <select
+          value={groupBy}
+          onChange={(e) => changeGroupBy(e.target.value as DeckGroupBy)}
+          className={BAR_CONTROL_CLASS}
+          aria-label="Group by"
+        >
+          <option value="none">Group: None</option>
+          <option value="status">Group: Status</option>
+        </select>
+      </PageBar>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+      <div className="mx-auto w-full max-w-[var(--content-max-width)]">
 
       {/* One grid in the saved deck order, or one section per status (Playable, Assembling, Brewing) */}
       {total > 0 && groupBy === 'none' && renderDeckGrid(filteredDecks, 'all')}
@@ -587,6 +580,10 @@ function DecksSection({ decks, folders }: { decks: Deck[]; folders: DeckFolder[]
         </div>
       )}
       </div>
+      </div>
+      <PageFooter data-testid="decks-footer">
+        Showing {total.toLocaleString()} of {decks.length.toLocaleString()} deck{decks.length === 1 ? '' : 's'}
+      </PageFooter>
       </div>
     </div>
   )

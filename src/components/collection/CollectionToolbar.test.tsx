@@ -38,7 +38,10 @@ function renderToolbar(overrides: Partial<CollectionToolbarProps> = {}) {
     onStatusChange: vi.fn(),
     ...overrides,
   }
-  return { ...render(<CollectionToolbar {...defaults} />), props: defaults }
+  const result = render(<CollectionToolbar {...defaults} />)
+  // Colour, status, Basic and Roll up live behind the Filters button.
+  fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+  return { ...result, props: defaults }
 }
 
 /* ─── Tests ─────────────────────────────────────────────────────────── */
@@ -350,6 +353,41 @@ describe('getPersistedViewMode', () => {
     localStorageMock.getItem.mockReturnValue('cards')
     expect(getPersistedViewMode()).toBe('grid')
   })
+  describe('Filters bar', () => {
+    it('counts active filters on the Filters button and shows a removable chip for each', () => {
+      const onStatusChange = vi.fn()
+      const onColorsChange = vi.fn()
+      renderToolbar({ activeStatuses: ['unplaced'], onStatusChange, selectedColors: ['R'], onColorsChange })
+      expect(screen.getByRole('button', { name: 'Filters (2 on)' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Remove filter: None in deck' }))
+      expect(onStatusChange).toHaveBeenCalledWith([])
+      fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Red' }))
+      expect(onColorsChange).toHaveBeenCalledWith([])
+    })
+
+    it('clears every filter at once', () => {
+      const onStatusChange = vi.fn()
+      const onBasicOnlyChange = vi.fn()
+      renderToolbar({ activeStatuses: ['overAllocated'], onStatusChange, basicOnly: true, onBasicOnlyChange })
+      fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }))
+      expect(onStatusChange).toHaveBeenCalledWith([])
+      expect(onBasicOnlyChange).toHaveBeenCalledWith(false)
+    })
+
+    it('remembers the Compact rows switch', () => {
+      const onCompactChange = vi.fn()
+      renderToolbar({ compact: false, onCompactChange })
+      fireEvent.click(screen.getByRole('switch', { name: 'Compact' }))
+      expect(onCompactChange).toHaveBeenCalledWith(true)
+      expect(localStorageMock.setItem).toHaveBeenCalledWith('oracle:collection:compactRows', 'true')
+    })
+
+    it('can hide the List/Grid toggle', () => {
+      renderToolbar({ hideViewToggle: true })
+      expect(screen.queryByLabelText('Grid view')).not.toBeInTheDocument()
+    })
+  })
+
   describe('Basic filter', () => {
     it('is not shown unless the page supplies a handler', () => {
       renderToolbar()

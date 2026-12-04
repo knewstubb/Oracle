@@ -1,28 +1,36 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Suspense, useState, useCallback, useEffect, useMemo } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { Layers, Loader2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { formatPrice } from '@/lib/collection-printing-utils'
+import { formatPrice, type PrintingRowResponse } from '@/lib/collection-printing-utils'
 import { cn } from '@/lib/utils'
 import { useCollectionRollup } from '@/hooks/useCollectionRollup'
 import { useCollectionPrintings } from '@/hooks/useCollectionPrintings'
-import { CollectionImportButton } from '@/components/collection/CollectionImportButton'
+import { CollectionImportButton, CollectionImportDialogHost } from '@/components/collection/CollectionImportButton'
 import { CollectionExportButton } from '@/components/collection/CollectionExportButton'
 import {
   CollectionToolbar,
+  getPersistedCompactRows,
   getPersistedViewMode,
   ROLLUP_KEY,
   VIEW_MODE_KEY,
   type ViewMode,
 } from '@/components/collection/CollectionToolbar'
+import { CopyRowActions, allCopyIds } from '@/components/collection/CopyRowActions'
+import { PrintingTileGrid } from '@/components/collection/PrintingTileGrid'
+import { BindersRail } from '@/components/storage/BindersRail'
+import { BinderBulkBar, type BinderKind } from '@/components/storage/BinderBulkBar'
+import { buildRailItems, locationParamForKey, type RailItem, type SystemCounts } from '@/components/storage/binder-rail-items'
+import { useStorageOverview } from '@/components/storage/useStorageOverview'
+import { AddAllBar, AddToPicklistProvider } from '@/components/AddToPicklist'
 import { CollectionTagFilter, TagEmptyState, TagSummaryLine } from '@/components/collection/CollectionTagFilter'
 import type { TagMatch } from '@/lib/card-tags-read'
 import { CollectionGridView } from '@/components/collection/CollectionGridView'
 import { LoadMoreSentinel } from '@/components/LoadMoreSentinel'
-import { PrintingListView } from '@/components/collection/PrintingListView'
+import { PrintingListView, printingRowKey } from '@/components/collection/PrintingListView'
 import { PriceStaleIndicator } from '@/components/collection/PriceStaleIndicator'
-import { usePageHeader } from '@/contexts/PageHeaderContext'
 import type {
   SortField,
   PrintingSortField,
@@ -33,7 +41,56 @@ import type {
 
 /* ─── Page Component ────────────────────────────────────────────────── */
 
+/** Which actions a row gets, from where its cards are. Full collection acts like a binder. */
+function kindForKey(key: string | null): BinderKind {
+  if (key === 'missing') return 'missing'
+  if (key === 'in-hand') return 'hand'
+  if (key === 'unsorted') return 'none'
+  return 'location'
+}
+
+/**
+ * Collection and Binders on one page: the side rail picks Full collection or one binder (address: ?binder=…),
+ * and the same list (filters, search, sort, Roll up, Grid, Compact rows) shows just those cards.
+ */
 export default function CollectionPage() {
+  return (
+    <Suspense fallback={null}>
+      <CollectionPageInner />
+    </Suspense>
+  )
+}
+
+function CollectionPageInner() {
+  // ─── Which binder (null = Full collection) ─────────────────────
+  const searchParams = useSearchParams()
+  const rawBinder = searchParams?.get('binder') ?? null
+  const location = locationParamForKey(rawBinder)
+  const binderKey = location ? rawBinder : null
+  const inBinder = binderKey !== null
+  const kind = kindForKey(binderKey)
+
+  // ─── Side rail data ─────────────────────────────────────────────
+  const overview = useStorageOverview()
+  const systemCounts = useQuery<SystemCounts>({
+    queryKey: ['locations', 'system'],
+    queryFn: async () => {
+      const res = await fetch('/api/locations/system')
+      if (!res.ok) throw new Error('Failed to load system places')
+      return res.json()
+    },
+    staleTime: 30 * 1000,
+  })
+  const railItems = buildRailItems(overview.data, systemCounts.data)
+  const activeRailItem: RailItem | null = binderKey === null
+    ? null
+    : [...railItems.system, ...railItems.custom].find((i) => i.key === binderKey) ?? null
+  const binders = useMemo(() => overview.data?.locations ?? [], [overview.data])
+
+  // Compact rows (remembered)
+  const [compact, setCompact] = useState(false)
+  // Ticked rows (keys); cleared whenever the list itself changes
+  const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(() => new Set())
 
   // ─── Proxy toggle ──────────────────────────────────────────────
   const [includeProxies, setIncludeProxies] = useState(false)
@@ -87,14 +144,20 @@ export default function CollectionPage() {
       resolvedView = resolveIsMobile() ? 'list' : 'grid'
     }
 
+    const resolvedCompact = getPersistedCompactRows()
     queueMicrotask(() => {
       setViewMode(resolvedView)
       setRollup(resolvedRollup)
+      setCompact(resolvedCompact)
       setViewResolved(true)
     })
   }, [])
 
-  const isPrintingView = viewMode === 'list'
+  // Inside a binder both List and Grid use the binder's rows (the Full collection grid has no binder filter).
+  const isPrintingView = inBinder || viewMode === 'list'
+  const showTileGrid = inBinder && viewMode === 'grid'
+  // Proxies always show inside a binder, so the list matches the binder's count in the rail.
+  const effectiveIncludeProxies = inBinder || includeProxies
 
   // ─── F2: committed search + parameter changes ──
   // `onSearchChange` already fires only after the toolbar's own single
@@ -136,8 +199,12 @@ export default function CollectionPage() {
     setBasicOnly(false)
     setSelectedTags([])
   }, [])
-  const handleIncludeProxiesChange = useCallback(() => {
-    setIncludeProxies((prev) => !prev)
+  const handleIncludeProxiesChange = useCallback((value: boolean) => {
+    setIncludeProxies(value)
+  }, [])
+
+  const handleCompactChange = useCallback((value: boolean) => {
+    setCompact(value)
   }, [])
 
   const handleRollupChange = useCallback((value: boolean) => {
@@ -180,12 +247,13 @@ export default function CollectionPage() {
     sortDir: printingSortDirection,
     colors: selectedColors,
     colorMode,
-    includeProxies,
+    includeProxies: effectiveIncludeProxies,
     rollup,
     basic: basicOnly,
     tags: selectedTags,
     tagsMatch,
     statuses: activeStatuses,
+    location,
     enabled: viewResolved && isPrintingView,
   })
 
@@ -199,17 +267,14 @@ export default function CollectionPage() {
   )
 
   // ─── Printing sort toggle handler ──────────────────────────────
-  const handlePrintingSort = useCallback(
-    (field: PrintingSortField) => {
-      if (field === printingSortField) {
-        setPrintingSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-      } else {
-        setPrintingSortField(field)
-        setPrintingSortDirection('asc')
-      }
-    },
-    [printingSortField]
-  )
+  const handlePrintingSort = (field: PrintingSortField) => {
+    if (field === printingSortField) {
+      setPrintingSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setPrintingSortField(field)
+      setPrintingSortDirection('asc')
+    }
+  }
 
   // ─── Derived state ─────────────────────────────────────────────
   const activeIsLoading = isPrintingView ? printingLoading : isLoading
@@ -233,7 +298,7 @@ export default function CollectionPage() {
     : lastPriceRefresh
 
   // Server-paginated rows (no client-side filtering needed)
-  const printingRows = printingData?.rows ?? []
+  const printingRows = useMemo(() => printingData?.rows ?? [], [printingData])
   const printingTotalCount = printingData?.totalCount ?? 0
 
   // Whether the *active* view has ever produced a real response. `data` stays
@@ -243,20 +308,6 @@ export default function CollectionPage() {
   // fetch, and a first-fetch failure — never a confirmed empty result.
   const hasActiveData = viewResolved && (isPrintingView ? printingData !== undefined : rollupData !== undefined)
   const keepRowsOnError = !!activeError && hasActiveData && !activeIsPlaceholder
-
-  // Counts for UI display
-  // Use the appropriate total count based on which view is active
-  // Grid view uses rollup totalCount; list view uses printingTotalCount
-  // Before real data has arrived for the active view, no count is known yet
-  // — never present a disabled/pending query's default as zero-owned.
-  const ownedCount = !hasActiveData
-    ? null
-    : isPrintingView
-      ? (includeProxies
-          ? printingRows.filter((r) => !r.isProxy).length  // page approximation when showing mixed
-          : printingTotalCount)  // total when only showing owned
-      : totalCount  // grid view uses rollup count (which doesn't include proxies)
-  const proxyCount = hasActiveData ? printingRows.filter((r) => r.isProxy).length : 0
 
   // Card count for the Tag filter: null while the answer for the current Tags is still being worked out.
   const tagResultCount = !hasActiveData || (isPrintingView ? printingIsFetching : isFetching)
@@ -268,223 +319,241 @@ export default function CollectionPage() {
   // the same list after an action (move, pull, lost) keeps its scroll position.
   const listKey = JSON.stringify([
     searchQuery, selectedColors, colorMode, basicOnly, selectedTags, tagsMatch, activeStatuses,
-    printingSortField, printingSortDirection, includeProxies, rollup, sortField, sortDirection,
+    printingSortField, printingSortDirection, effectiveIncludeProxies, rollup, sortField, sortDirection, binderKey, viewMode,
   ])
 
+  // A different list (binder, filter, sort, view) starts with nothing ticked.
+  useEffect(() => {
+    queueMicrotask(() => setSelectedKeys((prev) => (prev.size === 0 ? prev : new Set())))
+  }, [listKey])
+  const toggleRow = (row: PrintingRowResponse) => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev)
+      const key = printingRowKey(row)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+  const toggleAll = () => {
+    setSelectedKeys((prev) => (printingRows.length > 0 && printingRows.every((r) => prev.has(printingRowKey(r)))
+      ? new Set()
+      : new Set(printingRows.map(printingRowKey))))
+  }
+  const clearSelection = () => setSelectedKeys(new Set())
+  // Bulk actions act on every copy behind each ticked row.
+  const selectedCopies = printingRows
+    .filter((r) => selectedKeys.has(printingRowKey(r)))
+    .flatMap((r) => allCopyIds(r).map((id) => ({ physicalCopyId: id, cardName: r.cardName })))
+  const renderRowActions = useCallback(
+    (row: PrintingRowResponse) => <CopyRowActions row={row} kind={kind} binders={binders} />,
+    [kind, binders],
+  )
+
   // Collection value shown in the page subtitle (replaces the old value banner)
-  const { data: valueData } = useQuery<{ totalMarketValue?: number }>({
+  const { data: valueData } = useQuery<{ totalMarketValue?: number; cardCount?: number }>({
     queryKey: ['collection-value'],
     queryFn: () => fetch('/api/collection/value').then((r) => r.json()),
     staleTime: 5 * 60 * 1000,
   })
   const collectionValue =
     typeof valueData?.totalMarketValue === 'number' ? valueData.totalMarketValue : null
-  // Set page header at layout level
-  usePageHeader({
-    title: 'Collection',
-    subtitle: (
-      <>
-        {ownedCount === null ? 'Loading...' : `${ownedCount.toLocaleString()} owned`}
-        {includeProxies && proxyCount > 0 && ` · ${proxyCount} proxies`}
+  const fullCount = typeof valueData?.cardCount === 'number' ? valueData.cardCount : null
+  const shownTotal = isPrintingView ? printingTotalCount : (totalCount ?? 0)
+  const shownCount = isPrintingView ? printingRows.length : rows.length
+  const contextLabel = activeRailItem?.label ?? (inBinder ? 'Binder' : 'Full collection')
+  const contextColor = activeRailItem?.color ?? null
+
+  const railHeader = (
+    <div className="px-2 pb-3">
+      <h1 className="text-[length:var(--fs-lg)] font-semibold">Collection</h1>
+      <p className="mt-0.5 text-[length:var(--fs-xs)] text-muted-foreground" data-testid="collection-totals">
+        {fullCount === null ? 'Loading…' : `${fullCount.toLocaleString()} owned`}
         {collectionValue !== null && ` · ${formatPrice(collectionValue)} value`}
-      </>
-    ),
-    subtitleKey: `${ownedCount}-${proxyCount}-${includeProxies}-${collectionValue}`,
-    actions: (
-      <>
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <CollectionImportButton withDialog={false} label="Import" variant="outline" />
         <CollectionExportButton />
-        <CollectionImportButton />
-      </>
-    ),
-  })
+      </div>
+    </div>
+  )
+
+  const listArea = (
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* Spinner over the table while a filter/search/sort answer is loading */}
+      {hasActiveData && (isPrintingView ? printingIsFetching : isFetching) && (
+        <div
+          className="absolute inset-0 z-10 flex items-center justify-center bg-black/60"
+          role="status"
+          aria-label="Updating results"
+        >
+          <Loader2 className="size-8 animate-spin text-[var(--ring)]" aria-hidden="true" />
+        </div>
+      )}
+      {keepRowsOnError && <RefreshFailedNotice onRetry={retryActive} />}
+      {activeError && !keepRowsOnError ? (
+        <ErrorState onRetry={() => window.location.reload()} />
+      ) : !viewResolved || (isPrintingView ? (printingLoading && printingRows.length === 0) : (isLoading && rows.length === 0)) ? (
+        <LoadingSkeleton viewMode={showTileGrid ? 'grid' : isPrintingView ? 'list' : viewMode} />
+      ) : isPrintingView ? (
+        printingRows.length === 0 ? (
+          selectedTags.length > 0 ? (
+            <TagEmptyState selectedTags={selectedTags} tagsMatch={tagsMatch} onClearTags={() => handleTagsChange([])} onClearAll={handleClearAllFilters} />
+          ) : inBinder && !(searchQuery !== '' || selectedColors.length > 0 || activeStatuses.length > 0 || basicOnly) ? (
+            <div className="flex flex-1 items-center justify-center p-8 text-[length:var(--fs-sm)] text-muted-foreground">
+              No cards here.
+            </div>
+          ) : (
+            <EmptyState hasFilters={searchQuery !== '' || selectedColors.length > 0 || activeStatuses.length > 0 || basicOnly} />
+          )
+        ) : (
+          <div key={listKey} className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', printingIsFetching && 'opacity-70 transition-opacity')}>
+            {kind === 'none' && inBinder && (
+              <AddAllBar cards={printingRows.flatMap((r) => allCopyIds(r).map((id) => ({ copyId: id, cardName: r.cardName })))} />
+            )}
+            {showTileGrid ? (
+              <PrintingTileGrid
+                rows={printingRows}
+                hasMore={!!printingHasNextPage && !printingError}
+                loadingMore={printingIsFetchingNextPage || printingIsFetching}
+                onLoadMore={loadMorePrintings}
+                renderRowActions={renderRowActions}
+              />
+            ) : (
+              <PrintingListView
+                rows={printingRows}
+                sortField={printingSortField}
+                sortDirection={printingSortDirection}
+                onSort={handlePrintingSort}
+                rolledUp={rollup}
+                hasMore={!!printingHasNextPage && !printingError}
+                loadingMore={printingIsFetchingNextPage || printingIsFetching}
+                onLoadMore={loadMorePrintings}
+                compact={compact}
+                selectedKeys={selectedKeys}
+                onToggleRow={toggleRow}
+                onToggleAll={toggleAll}
+                renderRowActions={renderRowActions}
+              />
+            )}
+          </div>
+        )
+      ) : (
+        rows.length === 0 ? (
+          selectedTags.length > 0 ? (
+            <TagEmptyState selectedTags={selectedTags} tagsMatch={tagsMatch} onClearTags={() => handleTagsChange([])} onClearAll={handleClearAllFilters} />
+          ) : (
+            <EmptyState hasFilters={searchQuery !== '' || selectedColors.length > 0 || basicOnly} />
+          )
+        ) : (
+          <div key={listKey} className={cn('flex-1 overflow-y-auto p-4', isFetching && 'opacity-70 transition-opacity')}>
+            <CollectionGridView rows={rows} onExpand={expandSubgroups} />
+            <LoadMoreSentinel hasMore={!!hasNextPage && !error} loading={isFetchingNextPage || isFetching} onLoadMore={() => void loadMoreGrid()} />
+          </div>
+        )
+      )}
+      {/* Bulk actions appear only while rows are ticked */}
+      {selectedCopies.length > 0 && (
+        <div className="absolute inset-x-3 bottom-3 z-20">
+          <BinderBulkBar kind={kind} selectedCopies={selectedCopies} binders={binders} onClear={clearSelection} />
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg-canvas)]">
-      {/* Max-width container: 1520px centered, fluid below */}
-      <div className="mx-auto flex h-full w-full max-w-[var(--content-max-width)] flex-col">
-
-      {/* ─── Tab Navigation ──────────────────────────────────────── */}
-      {/* ─── Browsing View ───────────────────────────────────────── */}
-      <div className="flex min-h-0 flex-1 flex-col">
-          {/* ─── Price Stale Indicator ───────────────────────────── */}
+      <CollectionImportDialogHost />
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[var(--content-max-width)] flex-col md:flex-row">
+        <BindersRail
+          system={railItems.system}
+          custom={railItems.custom}
+          isLoading={overview.isLoading}
+          activeKey={binderKey}
+          fullCount={fullCount}
+          header={railHeader}
+          mobileActions={
+            <>
+              <CollectionImportButton withDialog={false} label="Import" variant="outline" />
+              <CollectionExportButton />
+            </>
+          }
+        />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {activeIsPriceStale && !isPrintingView && (
             <div className="px-5 pt-2">
-              <PriceStaleIndicator
-                isPriceStale={activeIsPriceStale}
-                lastPriceRefresh={activeLastPriceRefresh}
-              />
+              <PriceStaleIndicator isPriceStale={activeIsPriceStale} lastPriceRefresh={activeLastPriceRefresh} />
             </div>
           )}
-
-          {/* ─── Toolbar + Proxy Toggle ──────────────────────────── */}
-          <div className="flex items-center">
-            <div className="flex-1">
-              <CollectionToolbar
-                searchQuery={searchQuery}
-                onSearchChange={handleSearchChange}
-                sortField={isPrintingView ? printingSortField : sortField}
-                onSortFieldChange={(field) => {
-                  if (isPrintingView) {
-                    setPrintingSortField(field as PrintingSortField)
-                  } else {
-                    setSortField(field as SortField)
-                  }
-                }}
-                sortDirection={isPrintingView ? printingSortDirection : sortDirection}
-                onSortDirectionChange={(dir) => {
-                  if (isPrintingView) {
-                    setPrintingSortDirection(dir)
-                  } else {
-                    setSortDirection(dir)
-                  }
-                }}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-                selectedColors={selectedColors}
-                onColorsChange={handleColorsChange}
-                colorMode={colorMode}
-                onColorModeChange={handleColorModeChange}
-                activeStatuses={activeStatuses}
-                onStatusChange={handleStatusChange}
-                sortContext={isPrintingView ? 'printing' : 'rollup'}
-                basicOnly={basicOnly}
-                onBasicOnlyChange={handleBasicOnlyChange}
-                rollup={rollup}
-                onRollupChange={isPrintingView ? handleRollupChange : undefined}
-                tagControl={
-                  <CollectionTagFilter
-                    selectedTags={selectedTags}
-                    onTagsChange={handleTagsChange}
-                    tagsMatch={tagsMatch}
-                    onTagsMatchChange={handleTagsMatchChange}
-                    resultCount={tagResultCount}
+          <CollectionToolbar
+            context={
+              <div className="flex min-w-0 items-center gap-2" data-testid="collection-context">
+                {inBinder ? (
+                  <span
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: contextColor ?? 'var(--border-strong, rgba(255,255,255,0.3))' }}
+                    aria-hidden="true"
                   />
-                }
-              />
-            </div>
-            {/* Proxy toggle chip */}
-            {isPrintingView && proxyCount > 0 && (
-              <button
-                type="button"
-                onClick={handleIncludeProxiesChange}
-                className={cn(
-                  'mr-4 shrink-0 rounded-full px-2.5 py-[4px] text-[11px] transition-colors',
-                  includeProxies
-                    ? 'border-[rgba(107,138,255,0.4)] bg-[rgba(107,138,255,0.1)] text-[#6B8AFF]'
-                    : 'text-[rgba(255,255,255,0.35)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[rgba(255,255,255,0.5)]'
+                ) : (
+                  <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 )}
-                style={{
-                  border: includeProxies
-                    ? '0.5px solid rgba(107,138,255,0.4)'
-                    : '0.5px solid rgba(255,255,255,0.1)',
-                }}
-                aria-pressed={includeProxies}
-              >
-                Proxies ({proxyCount})
-              </button>
-            )}
-          </div>
-
+                <span className="truncate text-[length:var(--fs-sm)] font-medium">{contextLabel}</span>
+                <span className="shrink-0 text-[length:var(--fs-xs)] text-muted-foreground tabular-nums" data-testid="showing-count">
+                  {!hasActiveData
+                    ? 'Loading…'
+                    : `Showing ${shownCount.toLocaleString()} of ${shownTotal.toLocaleString()} cards`}
+                </span>
+              </div>
+            }
+            searchPlaceholder={inBinder ? `Search ${contextLabel}…` : 'Search cards…'}
+            searchQuery={searchQuery}
+            onSearchChange={handleSearchChange}
+            sortField={isPrintingView ? printingSortField : sortField}
+            onSortFieldChange={(field) => {
+              if (isPrintingView) setPrintingSortField(field as PrintingSortField)
+              else setSortField(field as SortField)
+            }}
+            sortDirection={isPrintingView ? printingSortDirection : sortDirection}
+            onSortDirectionChange={(dir) => {
+              if (isPrintingView) setPrintingSortDirection(dir)
+              else setSortDirection(dir)
+            }}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            selectedColors={selectedColors}
+            onColorsChange={handleColorsChange}
+            colorMode={colorMode}
+            onColorModeChange={handleColorModeChange}
+            activeStatuses={activeStatuses}
+            onStatusChange={handleStatusChange}
+            sortContext={isPrintingView ? 'printing' : 'rollup'}
+            basicOnly={basicOnly}
+            onBasicOnlyChange={handleBasicOnlyChange}
+            rollup={rollup}
+            onRollupChange={isPrintingView ? handleRollupChange : undefined}
+            includeProxies={includeProxies}
+            onIncludeProxiesChange={inBinder || !isPrintingView ? undefined : handleIncludeProxiesChange}
+            compact={compact}
+            onCompactChange={showTileGrid || !isPrintingView ? undefined : handleCompactChange}
+            tagControl={
+              <CollectionTagFilter
+                selectedTags={selectedTags}
+                onTagsChange={handleTagsChange}
+                tagsMatch={tagsMatch}
+                onTagsMatchChange={handleTagsMatchChange}
+                resultCount={tagResultCount}
+              />
+            }
+          />
           <TagSummaryLine
             selectedTags={selectedTags}
             tagsMatch={tagsMatch}
             resultCount={tagResultCount}
             onClear={() => handleTagsChange([])}
           />
-          {/* ─── Main Content: Loading / Error / Empty / Data ──── */}
-          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-            {/* Spinner over the table while a filter/search/sort answer is loading */}
-            {hasActiveData && (isPrintingView ? printingIsFetching : isFetching) && (
-              <div
-                className="absolute inset-0 z-10 flex items-center justify-center bg-black/60"
-                role="status"
-                aria-label="Updating results"
-              >
-                <Loader2 className="size-8 animate-spin text-[var(--ring)]" aria-hidden="true" />
-              </div>
-            )}
-            {keepRowsOnError && <RefreshFailedNotice onRetry={retryActive} />}
-            {activeError && !keepRowsOnError ? (
-              <ErrorState onRetry={() => window.location.reload()} />
-            ) : !viewResolved || (isPrintingView ? (printingLoading && printingRows.length === 0) : (isLoading && rows.length === 0)) ? (
-              // Before view resolution, or on first load of the active view
-              // with no usable data yet, retain the existing shell/skeleton.
-              // A disabled query's isLoading=false must not bypass this.
-              <LoadingSkeleton viewMode={viewMode} />
-            ) : isPrintingView ? (
-              printingRows.length === 0 ? (
-                selectedTags.length > 0 ? (
-                  <TagEmptyState selectedTags={selectedTags} tagsMatch={tagsMatch} onClearTags={() => handleTagsChange([])} onClearAll={handleClearAllFilters} />
-                ) : (
-                  <EmptyState hasFilters={searchQuery !== '' || selectedColors.length > 0 || activeStatuses.length > 0 || basicOnly} />
-                )
-              ) : (
-                <div key={listKey} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", printingIsFetching && "opacity-70 transition-opacity")}>
-                  <PrintingListView
-                    rows={printingRows}
-                    sortField={printingSortField}
-                    sortDirection={printingSortDirection}
-                    onSort={handlePrintingSort}
-                    rolledUp={rollup}
-                    hasMore={!!printingHasNextPage && !printingError}
-                    loadingMore={printingIsFetchingNextPage || printingIsFetching}
-                    onLoadMore={loadMorePrintings}
-                  />
-                </div>
-              )
-            ) : (
-              rows.length === 0 ? (
-                selectedTags.length > 0 ? (
-                  <TagEmptyState selectedTags={selectedTags} tagsMatch={tagsMatch} onClearTags={() => handleTagsChange([])} onClearAll={handleClearAllFilters} />
-                ) : (
-                  <EmptyState hasFilters={searchQuery !== '' || selectedColors.length > 0 || basicOnly} />
-                )
-              ) : (
-                <div key={listKey} className={cn("flex-1 overflow-y-auto p-4", isFetching && "opacity-70 transition-opacity")}>
-                  <CollectionGridView rows={rows} onExpand={expandSubgroups} />
-                  <LoadMoreSentinel hasMore={!!hasNextPage && !error} loading={isFetchingNextPage || isFetching} onLoadMore={() => void loadMoreGrid()} />
-                </div>
-              )
-            )}
-          </div>
-
-          {/* ─── Footer with count (sticky bottom) ────────── */}
-          <div
-            className="sticky bottom-0 z-10 flex items-center gap-2.5 px-4 py-2.5"
-            style={{ borderTop: '0.5px solid rgba(255,255,255,0.06)', backgroundColor: 'var(--bg-canvas)' }}
-          >
-            <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-              {!hasActiveData ? (
-                'Loading...'
-              ) : isPrintingView ? (
-                <>
-                  Showing{' '}
-                  <span style={{ color: 'rgba(255,255,255,0.5)' }}>
-                    {printingRows.length.toLocaleString()}
-                  </span>{' '}
-                  of{' '}
-                  <span style={{ color: 'rgba(255,255,255,0.5)' }}>
-                    {(printingTotalCount ?? 0).toLocaleString()}
-                  </span>{' '}
-                  cards
-                </>
-              ) : (
-                <>
-                  Showing{' '}
-                  <span style={{ color: 'rgba(255,255,255,0.5)' }}>
-                    {rows.length.toLocaleString()}
-                  </span>{' '}
-                  of{' '}
-                  <span style={{ color: 'rgba(255,255,255,0.5)' }}>
-                    {(totalCount ?? 0).toLocaleString()}
-                  </span>{' '}
-                  cards
-                </>
-              )}
-            </span>
-          </div>
-      </div>{/* end browsing view */}
-      </div>{/* end max-width container */}
+          {kind === 'none' && inBinder ? <AddToPicklistProvider>{listArea}</AddToPicklistProvider> : listArea}
+        </div>
+      </div>
     </div>
   )
 }

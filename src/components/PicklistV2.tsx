@@ -684,7 +684,7 @@ function ItemSection({
               note={item.from ? `Oracle had it in ${item.from.name}` : undefined}
               action={
                 <a
-                  href="/storage/missing"
+                  href="/collection?binder=missing"
                   className="text-[length:var(--fs-xs)] text-muted-foreground underline underline-offset-2 hover:text-foreground"
                 >
                   Where to look next

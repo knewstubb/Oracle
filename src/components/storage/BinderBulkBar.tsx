@@ -9,11 +9,18 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { DeckPickerPopover, type ValidDeck } from '@/components/DeckPickerPopover'
-import type { StorageCopy } from '@/lib/storage/copies'
 import { ACTION_BUTTON_CLASS, BinderPickerPopover } from './BinderPickerPopover'
 import type { OverviewLocation } from './binder-rail-items'
-import type { BinderKind } from './BinderCardTable'
 import { useCopyActions } from './useCopyActions'
+
+/** Where the shown cards are: a binder, no location, in your hand, or Missing. Decides which actions apply. */
+export type BinderKind = 'location' | 'none' | 'hand' | 'missing'
+
+/** One ticked physical copy. */
+export interface SelectedCopy {
+  physicalCopyId: number
+  cardName: string
+}
 
 export function BinderBulkBar({
   kind,
@@ -22,7 +29,7 @@ export function BinderBulkBar({
   onClear,
 }: {
   kind: BinderKind
-  selectedCopies: readonly StorageCopy[]
+  selectedCopies: readonly SelectedCopy[]
   binders: readonly OverviewLocation[]
   onClear: () => void
 }) {
@@ -38,7 +45,7 @@ export function BinderBulkBar({
     <div
       role="toolbar"
       aria-label="Bulk actions"
-      className="sticky bottom-4 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/[0.12] px-3 py-2 shadow-lg"
+      className="z-10 flex flex-wrap items-center gap-2 rounded-lg border border-white/[0.12] px-3 py-2 shadow-lg"
       style={{ backgroundColor: 'rgba(26,26,30,0.97)' }}
     >
       <span className="mr-auto text-[length:var(--fs-sm)] font-medium">{n} selected</span>
@@ -105,7 +112,7 @@ function BulkAssignPicker({ onPick, disabled }: { onPick: (deck: ValidDeck) => v
 }
 
 /** One assign call per card (existing endpoint); cards the deck cannot take are counted, not fatal. */
-function useBulkAssign(copies: readonly StorageCopy[], onClear: () => void) {
+function useBulkAssign(copies: readonly SelectedCopy[], onClear: () => void) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (deck: ValidDeck) => {

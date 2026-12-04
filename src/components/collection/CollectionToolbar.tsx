@@ -8,9 +8,12 @@ import {
   LayoutGrid,
   LayoutList,
   Search,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Switch } from '@/components/ui/switch'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type {
   SortField,
   SortDirection,
@@ -25,6 +28,18 @@ import { DEFAULT_SORT_DIRECTIONS, DEFAULT_PRINTING_SORT_DIRECTIONS } from '@/lib
 export const VIEW_MODE_KEY = 'oracle:collection:viewMode'
 /** Remembers the list view's Roll up toggle ('true' = one row per card). */
 export const ROLLUP_KEY = 'oracle:collection:listRollup'
+/** Remembers the Compact rows switch ('true' = shorter list rows). */
+export const COMPACT_ROWS_KEY = 'oracle:collection:compactRows'
+
+/** Reads the remembered Compact rows choice (off when nothing is stored). */
+export function getPersistedCompactRows(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return localStorage.getItem(COMPACT_ROWS_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
 
 const SORT_FIELD_LABELS: Record<SortField, string> = {
   dateUpdated: 'Date Updated',
@@ -127,6 +142,18 @@ export interface CollectionToolbarProps {
   /** List view Roll up: one row per card. The chip appears only when onRollupChange is given; the choice is remembered. */
   rollup?: boolean
   onRollupChange?: (rollup: boolean) => void
+  /** What is being shown (name, count, value), at the left end of the bar. */
+  context?: ReactNode
+  /** Search box placeholder, e.g. "Search this binder…". */
+  searchPlaceholder?: string
+  /** Include proxies switch in the Filters popover (off by default); shown only when onIncludeProxiesChange is given. */
+  includeProxies?: boolean
+  onIncludeProxiesChange?: (include: boolean) => void
+  /** Compact rows switch (list view). Shown only when onCompactChange is given; the choice is remembered. */
+  compact?: boolean
+  onCompactChange?: (compact: boolean) => void
+  /** Hide the List/Grid toggle (for example inside a binder, where only the list applies). */
+  hideViewToggle?: boolean
 }
 
 /* ─── Main Component ────────────────────────────────────────────────── */
@@ -152,6 +179,13 @@ export function CollectionToolbar({
   tagControl,
   rollup = false,
   onRollupChange,
+  context,
+  searchPlaceholder = 'Search cards…',
+  includeProxies = false,
+  onIncludeProxiesChange,
+  compact = false,
+  onCompactChange,
+  hideViewToggle = false,
 }: CollectionToolbarProps) {
   // ─── Internal debounced search ─────────────────────────────────
   const [localSearch, setLocalSearch] = useState(searchQuery)
@@ -236,114 +270,239 @@ export function CollectionToolbar({
     onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')
   }, [sortDirection, onSortDirectionChange])
 
+  const handleCompactToggle = useCallback(() => {
+    if (!onCompactChange) return
+    const next = !compact
+    onCompactChange(next)
+    try {
+      localStorage.setItem(COMPACT_ROWS_KEY, String(next))
+    } catch {
+      // localStorage unavailable — silently skip
+    }
+  }, [compact, onCompactChange])
+
+  const colorLabel = (v: string) => COLOR_OPTIONS.find((c) => c.value === v)?.label ?? v
+  const chips: { key: string; label: string; onRemove: () => void }[] = []
+  if (selectedColors.length > 0) {
+    chips.push({
+      key: 'colors',
+      label: `${selectedColors.map(colorLabel).join(', ')}${colorMode === 'includes' ? ' (includes)' : ''}`,
+      onRemove: () => onColorsChange([]),
+    })
+  }
+  for (const s of activeStatuses) {
+    const label = STATUS_OPTIONS.find((o) => o.value === s)?.label ?? s
+    chips.push({ key: `status-${s}`, label, onRemove: () => onStatusChange(activeStatuses.filter((x) => x !== s)) })
+  }
+  if (basicOnly && onBasicOnlyChange) chips.push({ key: 'basic', label: 'Basic', onRemove: () => onBasicOnlyChange(false) })
+  if (onIncludeProxiesChange && includeProxies) chips.push({ key: 'proxies', label: 'Proxies shown', onRemove: () => onIncludeProxiesChange(false) })
+  const filterCount = chips.length
+
+  const clearAll = () => {
+    if (selectedColors.length > 0) onColorsChange([])
+    if (activeStatuses.length > 0) onStatusChange([])
+    if (basicOnly && onBasicOnlyChange) onBasicOnlyChange(false)
+    if (onIncludeProxiesChange && includeProxies) onIncludeProxiesChange(false)
+  }
+
   return (
     <div
-      className="flex flex-col gap-2 px-4 py-2.5"
+      className="flex min-h-10 flex-wrap items-center gap-2 px-4 py-1.5"
       style={{ borderBottom: '0.5px solid rgba(255,255,255,0.06)' }}
     >
-      {/* ─── Top Row: Search + Sort + View Toggle ─────────────── */}
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Search input — full width on mobile */}
-        <div className="relative w-full flex-1 sm:max-w-[260px] sm:w-auto">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 size-[13px] -translate-y-1/2"
-            style={{ color: 'rgba(255,255,255,0.25)' }}
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            placeholder="Search cards..."
-            value={localSearch}
-            onChange={(e) => handleSearchInput(e.target.value)}
-            className="w-full rounded-md px-2.5 py-1.5 pl-[30px] text-[length:var(--fs-sm)] text-white placeholder:text-[rgba(255,255,255,0.2)]"
-            style={{
-              background: 'rgba(255,255,255,0.05)',
-              border: '0.5px solid rgba(255,255,255,0.1)',
-            }}
-            aria-label="Search cards by name"
-          />
-        </div>
+      {context && <div className="flex min-w-0 shrink-0 items-center gap-2">{context}</div>}
 
-        {/* Sort controls — wrap below search on mobile */}
-        <div className="flex items-center gap-2">
-          {/* Sort field selector */}
-          <div className="relative">
-            <select
-              value={sortField}
-              onChange={(e) => handleSortFieldChange(e.target.value as SortField | PrintingSortField)}
-              className="appearance-none rounded-md py-1.5 pl-2.5 pr-7 text-[length:var(--fs-sm)] text-white"
-              style={{
-                background: 'rgba(255,255,255,0.05)',
-                border: '0.5px solid rgba(255,255,255,0.1)',
-              }}
-              aria-label="Sort by field"
-            >
-              {sortContext === 'printing'
-                ? PRINTING_SORT_FIELDS.map((field) => (
-                    <option key={field} value={field} className="bg-[#1a1a1a] text-white">
-                      {PRINTING_SORT_FIELD_LABELS[field]}
-                    </option>
-                  ))
-                : SORT_FIELDS.map((field) => (
-                    <option key={field} value={field} className="bg-[#1a1a1a] text-white">
-                      {SORT_FIELD_LABELS[field]}
-                    </option>
-                  ))
-              }
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute right-2 top-1/2 size-3 -translate-y-1/2"
-              style={{ color: 'rgba(255,255,255,0.3)' }}
-              aria-hidden="true"
+      {/* Search — full width on phones */}
+      <div className="relative w-full flex-1 sm:w-auto sm:max-w-[240px]">
+        <Search
+          className="pointer-events-none absolute left-2.5 top-1/2 size-[13px] -translate-y-1/2"
+          style={{ color: 'rgba(255,255,255,0.25)' }}
+          aria-hidden="true"
+        />
+        <input
+          type="text"
+          placeholder={searchPlaceholder}
+          value={localSearch}
+          onChange={(e) => handleSearchInput(e.target.value)}
+          className="h-7 w-full rounded-md px-2.5 pl-[30px] text-[length:var(--fs-sm)] text-white placeholder:text-[rgba(255,255,255,0.2)]"
+          style={{
+            background: 'rgba(255,255,255,0.05)',
+            border: '0.5px solid rgba(255,255,255,0.1)',
+          }}
+          aria-label="Search cards by name"
+        />
+      </div>
+
+      {/* Filters popover */}
+      <Popover>
+        <PopoverTrigger
+          className={cn(
+            'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[length:var(--fs-sm)] transition-colors hover:bg-[rgba(255,255,255,0.06)]',
+            filterCount > 0 ? 'text-[var(--accent-primary-text)]' : 'text-[rgba(255,255,255,0.6)]'
+          )}
+          style={{ background: 'rgba(255,255,255,0.04)', border: '0.5px solid rgba(255,255,255,0.1)' }}
+          aria-label={filterCount > 0 ? `Filters (${filterCount} on)` : 'Filters'}
+        >
+          <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+          Filters
+          {filterCount > 0 && (
+            <span className="rounded-full bg-[rgba(113,56,204,0.3)] px-1.5 text-[10px] tabular-nums" aria-hidden="true">{filterCount}</span>
+          )}
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-[22rem] gap-3 p-3">
+          <FilterSection label="Colour">
+            <ColorIdentityFilter
+              selectedColors={selectedColors}
+              onColorsChange={onColorsChange}
+              mode={colorMode}
+              onModeChange={onColorModeChange}
             />
-          </div>
+          </FilterSection>
+          <FilterSection label="Status">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusFilterControl activeStatuses={activeStatuses} onStatusChange={onStatusChange} />
+              {onBasicOnlyChange && (
+                <button
+                  type="button"
+                  onClick={() => onBasicOnlyChange(!basicOnly)}
+                  className={cn(
+                    'shrink-0 rounded-full px-2.5 py-[4px] text-[11px] transition-colors',
+                    basicOnly
+                      ? 'text-[var(--accent-primary-text)]'
+                      : 'text-[rgba(255,255,255,0.35)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[rgba(255,255,255,0.5)]'
+                  )}
+                  style={{
+                    border: basicOnly ? '0.5px solid rgba(113,56,204,0.4)' : '0.5px solid rgba(255,255,255,0.1)',
+                    background: basicOnly ? 'rgba(113,56,204,0.1)' : undefined,
+                  }}
+                  aria-label={`Basic${basicOnly ? ' (active)' : ''}`}
+                  aria-pressed={basicOnly}
+                  title={basicOnly ? 'Show all cards' : 'Show only Basic cards (Forest, Wastes, Snow-Covered Swamp)'}
+                >
+                  Basic
+                </button>
+              )}
+            </div>
+          </FilterSection>
+          {(onRollupChange || onIncludeProxiesChange) && (
+            <FilterSection label="Show">
+              <div className="flex flex-wrap items-center gap-4">
+                {onRollupChange && (
+                  <label
+                    className="flex cursor-pointer items-center gap-2 text-[length:var(--fs-xs)] text-[rgba(255,255,255,0.7)]"
+                    title={rollup ? 'Show one row per printing' : 'Combine every printing of a card into one row'}
+                  >
+                    <Switch size="sm" checked={rollup} onCheckedChange={handleRollupToggle} />
+                    Roll up
+                  </label>
+                )}
+                {onIncludeProxiesChange && (
+                  <label className="flex cursor-pointer items-center gap-2 text-[length:var(--fs-xs)] text-[rgba(255,255,255,0.7)]">
+                    <Switch size="sm" checked={includeProxies} onCheckedChange={() => onIncludeProxiesChange(!includeProxies)} />
+                    Include proxies
+                  </label>
+                )}
+              </div>
+            </FilterSection>
+          )}
+          {filterCount > 0 && (
+            <button
+              type="button"
+              onClick={clearAll}
+              className="self-start text-[length:var(--fs-xs)] text-[rgba(255,255,255,0.5)] underline hover:text-white"
+            >
+              Clear all filters
+            </button>
+          )}
+        </PopoverContent>
+      </Popover>
 
-          {/* Sort direction toggle */}
+      {tagControl}
+
+      {/* Active filter chips */}
+      {chips.map((chip) => (
+        <span
+          key={chip.key}
+          className="flex h-6 shrink-0 items-center gap-1 rounded-full pl-2.5 pr-1 text-[11px] text-[var(--accent-primary-text)]"
+          style={{ border: '0.5px solid rgba(113,56,204,0.4)', background: 'rgba(113,56,204,0.1)' }}
+        >
+          {chip.label}
           <button
             type="button"
-            onClick={toggleDirection}
-            className="rounded-md p-1.5 transition-colors hover:bg-[rgba(255,255,255,0.06)]"
-            style={{
-              background: 'rgba(255,255,255,0.04)',
-              border: '0.5px solid rgba(255,255,255,0.1)',
-            }}
-            aria-label={`Sort direction: ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
-            title={sortDirection === 'asc' ? 'Ascending' : 'Descending'}
+            onClick={chip.onRemove}
+            className="flex size-4 items-center justify-center rounded-full hover:bg-[rgba(255,255,255,0.1)]"
+            aria-label={`Remove filter: ${chip.label}`}
           >
-            {sortDirection === 'asc' ? (
-              <ArrowUpAZ className="size-3.5" style={{ color: 'rgba(255,255,255,0.5)' }} />
-            ) : (
-              <ArrowDownAZ className="size-3.5" style={{ color: 'rgba(255,255,255,0.5)' }} />
-            )}
+            <X className="size-3" aria-hidden="true" />
           </button>
-        </div>
+        </span>
+      ))}
 
-        <div className="hidden flex-1 sm:block" />
+      <div className="hidden flex-1 sm:block" />
 
-        {onRollupChange && (
-          <label
-            className={cn(
-              'flex shrink-0 cursor-pointer items-center gap-2 text-[11px] transition-colors',
-              rollup ? 'text-[var(--accent-primary-text)]' : 'text-[rgba(255,255,255,0.35)]'
-            )}
-            title={rollup ? 'Show one row per printing' : 'Combine every printing of a card into one row'}
+      {/* Sort */}
+      <div className="flex items-center gap-1.5">
+        <div className="relative">
+          <select
+            value={sortField}
+            onChange={(e) => handleSortFieldChange(e.target.value as SortField | PrintingSortField)}
+            className="h-7 appearance-none rounded-md pl-2.5 pr-7 text-[length:var(--fs-sm)] text-white"
+            style={{ background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.1)' }}
+            aria-label="Sort by field"
           >
-            <Switch
-              size="sm"
-              checked={rollup}
-              onCheckedChange={handleRollupToggle}
-            />
-            Roll up
-          </label>
-        )}
+            {sortContext === 'printing'
+              ? PRINTING_SORT_FIELDS.map((field) => (
+                  <option key={field} value={field} className="bg-[#1a1a1a] text-white">
+                    {PRINTING_SORT_FIELD_LABELS[field]}
+                  </option>
+                ))
+              : SORT_FIELDS.map((field) => (
+                  <option key={field} value={field} className="bg-[#1a1a1a] text-white">
+                    {SORT_FIELD_LABELS[field]}
+                  </option>
+                ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-2 top-1/2 size-3 -translate-y-1/2"
+            style={{ color: 'rgba(255,255,255,0.3)' }}
+            aria-hidden="true"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={toggleDirection}
+          className="rounded-md p-1.5 transition-colors hover:bg-[rgba(255,255,255,0.06)]"
+          style={{ background: 'rgba(255,255,255,0.04)', border: '0.5px solid rgba(255,255,255,0.1)' }}
+          aria-label={`Sort direction: ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
+          title={sortDirection === 'asc' ? 'Ascending' : 'Descending'}
+        >
+          {sortDirection === 'asc' ? (
+            <ArrowUpAZ className="size-3.5" style={{ color: 'rgba(255,255,255,0.5)' }} />
+          ) : (
+            <ArrowDownAZ className="size-3.5" style={{ color: 'rgba(255,255,255,0.5)' }} />
+          )}
+        </button>
+      </div>
 
-        {/* View toggle (List/Grid) */}
+      {/* Compact rows (list only) */}
+      {onCompactChange && (
+        <label
+          className={cn(
+            'flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] transition-colors',
+            compact ? 'text-[var(--accent-primary-text)]' : 'text-[rgba(255,255,255,0.35)]'
+          )}
+          title={compact ? 'Show taller rows' : 'Fit more rows on screen'}
+        >
+          <Switch size="sm" checked={compact} onCheckedChange={handleCompactToggle} />
+          Compact
+        </label>
+      )}
+
+      {/* View toggle (List/Grid) */}
+      {!hideViewToggle && (
         <div
           className="flex overflow-hidden rounded-md"
-          style={{
-            background: 'rgba(255,255,255,0.04)',
-            border: '0.5px solid rgba(255,255,255,0.08)',
-          }}
+          style={{ background: 'rgba(255,255,255,0.04)', border: '0.5px solid rgba(255,255,255,0.08)' }}
         >
           <button
             type="button"
@@ -372,55 +531,16 @@ export function CollectionToolbar({
             <LayoutGrid className="size-4" />
           </button>
         </div>
-      </div>
+      )}
+    </div>
+  )
+}
 
-      {/* ─── Bottom Row: Color Identity Filter + Status Filter ── */}
-      {/* Horizontally scrollable on mobile */}
-      <div className="-mx-4 -my-1 overflow-x-auto px-4 py-1 sm:-mx-1 sm:px-1">
-        <div className="flex w-max items-center gap-3 sm:w-auto">
-        <ColorIdentityFilter
-          selectedColors={selectedColors}
-          onColorsChange={onColorsChange}
-          mode={colorMode}
-          onModeChange={onColorModeChange}
-        />
-
-        <div
-          className="h-4 w-px shrink-0"
-          style={{ background: 'rgba(255,255,255,0.08)' }}
-          aria-hidden="true"
-        />
-
-        <StatusFilterControl
-          activeStatuses={activeStatuses}
-          onStatusChange={onStatusChange}
-        />
-        {onBasicOnlyChange && (
-          <button
-            type="button"
-            onClick={() => onBasicOnlyChange(!basicOnly)}
-            className={cn(
-              'shrink-0 rounded-full px-2.5 py-[4px] text-[11px] transition-colors',
-              basicOnly
-                ? 'text-[var(--accent-primary-text)]'
-                : 'text-[rgba(255,255,255,0.35)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[rgba(255,255,255,0.5)]'
-            )}
-            style={{
-              border: basicOnly
-                ? '0.5px solid rgba(113,56,204,0.4)'
-                : '0.5px solid rgba(255,255,255,0.1)',
-              background: basicOnly ? 'rgba(113,56,204,0.1)' : undefined,
-            }}
-            aria-label={`Basic${basicOnly ? ' (active)' : ''}`}
-            aria-pressed={basicOnly}
-            title={basicOnly ? 'Show all cards' : 'Show only Basic cards (Forest, Wastes, Snow-Covered Swamp)'}
-          >
-            Basic
-          </button>
-        )}
-        {tagControl}
-        </div>
-      </div>
+function FilterSection({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[10px] font-medium uppercase tracking-wide text-[rgba(255,255,255,0.4)]">{label}</span>
+      {children}
     </div>
   )
 }

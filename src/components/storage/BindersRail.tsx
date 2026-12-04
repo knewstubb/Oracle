@@ -1,24 +1,22 @@
 'use client'
 
 /**
- * Left rail on the Binders page. System binders are pinned at the top and never scroll away;
- * custom binders scroll underneath. On small screens the rail becomes a single dropdown.
+ * Left rail on the Collection page (Binders were merged in). A header with the collection totals and
+ * Import / Export sits on top, then Full collection, then the system binders (pinned), then the user's
+ * binders (scroll). On small screens the rail becomes a single dropdown.
  */
 import { useState } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus, Settings2 } from 'lucide-react'
+import { Layers, Plus, Settings2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StorageLocationsSettings } from '@/components/settings/storage-locations-settings'
 import { cn } from '@/lib/utils'
-import type { RailItem } from './binder-rail-items'
+import { binderHref, type RailItem } from './binder-rail-items'
 
-export function activeRailKey(pathname: string | null): string | null {
-  const m = /^\/storage\/([^/]+)/.exec(pathname ?? '')
-  return m ? m[1] : null
-}
+const FULL_KEY = '__full__'
 
 function RailIconMark({ item }: { item: RailItem }) {
   switch (item.kind) {
@@ -46,6 +44,7 @@ function RailLink({ item, active }: { item: RailItem; active: boolean }) {
   return (
     <Link
       href={item.href}
+      scroll={false}
       aria-current={active ? 'page' : undefined}
       className={railItemClass(active)}
     >
@@ -65,10 +64,29 @@ export function SectionLabel({ children, action }: { children: React.ReactNode; 
   )
 }
 
-export function BindersRail({ system, custom, isLoading }: { system: RailItem[]; custom: RailItem[]; isLoading: boolean }) {
-  const pathname = usePathname()
+export function BindersRail({
+  system,
+  custom,
+  isLoading,
+  activeKey,
+  fullCount,
+  header,
+  mobileActions,
+}: {
+  system: RailItem[]
+  custom: RailItem[]
+  isLoading: boolean
+  /** The open binder's key; null = Full collection. */
+  activeKey: string | null
+  /** Card count shown next to Full collection (null while unknown). */
+  fullCount: number | null
+  /** Rail header: title, totals and the Import / Export menu (desktop only). */
+  header?: React.ReactNode
+  /** Extra buttons beside the phone dropdown (Import / Export). */
+  mobileActions?: React.ReactNode
+}) {
   const router = useRouter()
-  const active = activeRailKey(pathname)
+  const active = activeKey
   const [manageOpen, setManageOpen] = useState(false)
   const queryClient = useQueryClient()
   const all = [...system, ...custom]
@@ -86,13 +104,14 @@ export function BindersRail({ system, custom, isLoading }: { system: RailItem[];
         <select
           aria-label="Choose a binder"
           className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--border-default)] bg-card px-2 text-[length:var(--fs-sm)]"
-          value={active ?? ''}
+          value={active ?? FULL_KEY}
           onChange={(e) => {
+            if (e.target.value === FULL_KEY) { router.push(binderHref(null), { scroll: false }); return }
             const item = all.find((i) => i.key === e.target.value)
-            if (item) router.push(item.href)
+            if (item) router.push(item.href, { scroll: false })
           }}
         >
-          {active === null && <option value="">Choose a binder…</option>}
+          <option value={FULL_KEY}>Full collection{fullCount !== null ? ` (${fullCount.toLocaleString()})` : ''}</option>
           <optgroup label="System">
             {system.map((i) => <option key={i.key} value={i.key}>{i.label}{i.count !== null ? ` (${i.count})` : ''}</option>)}
           </optgroup>
@@ -110,14 +129,28 @@ export function BindersRail({ system, custom, isLoading }: { system: RailItem[];
         >
           <Settings2 className="size-4" aria-hidden="true" />
         </button>
+        {mobileActions}
       </div>
 
       {/* Desktop rail */}
       <nav
-        aria-label="Binders"
+        aria-label="Collection and binders"
         className="hidden w-60 shrink-0 flex-col border-r md:flex"
         style={{ borderColor: 'var(--border-default)' }}
       >
+        {header}
+        <div className="shrink-0 px-2 pt-2">
+          <Link
+            href={binderHref(null)}
+            scroll={false}
+            aria-current={active === null ? 'page' : undefined}
+            className={cn(railItemClass(active === null), 'min-h-9')}
+          >
+            <Layers className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">Full collection</span>
+            {fullCount !== null && <span className="shrink-0 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground">{fullCount.toLocaleString()}</span>}
+          </Link>
+        </div>
         <div className="shrink-0 px-2 pb-2" data-testid="rail-system">
           <SectionLabel>System</SectionLabel>
           {isLoading

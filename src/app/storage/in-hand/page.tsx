@@ -1,3 +1,6 @@
-'use client'
-import { BinderDetail } from '@/components/storage/BinderDetail'
-export default function Page() { return <BinderDetail kind="hand" /> }
+import { redirect } from 'next/navigation'
+import { binderHref } from '@/components/storage/binder-rail-items'
+
+export default function Page() {
+  redirect(binderHref('in-hand'))
+}

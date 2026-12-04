@@ -43,6 +43,8 @@ export interface CollectionPrintingsParams {
   tagsMatch?: 'all' | 'any'
   /** Card statuses to show (any of); empty = all cards. */
   statuses?: StatusFilter[]
+  /** Only copies in one place: a binder id, 'none' (no location), 'in_hand' or 'missing'. */
+  location?: string | null
   enabled?: boolean
 }
 
@@ -71,6 +73,7 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}) {
     tags: tagsParam = [],
     tagsMatch = 'all',
     statuses: statusesParam = [],
+    location = null,
     enabled = true,
   } = params
 
@@ -90,10 +93,11 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}) {
     ...(colors.length > 0 ? { colors: colors.join(','), colorMode } : {}),
     ...(tags.length > 0 ? { tags: tags.join(','), tagsMatch } : {}),
     ...(statuses.length > 0 ? { status: statuses.join(',') } : {}),
+    ...(location ? { location } : {}),
   })
 
   const query = useInfiniteQuery({
-    queryKey: ['collection', 'printings', pageSize, search, sort, sortDir, colors.join(','), colorMode, includeProxies, rollup, basic, tags.join(','), tagsMatch, statuses.join(',')],
+    queryKey: ['collection', 'printings', pageSize, search, sort, sortDir, colors.join(','), colorMode, includeProxies, rollup, basic, tags.join(','), tagsMatch, statuses.join(','), location ?? ''],
     initialPageParam: { page: 1 } as PageParam,
     queryFn: async ({ signal, pageParam }): Promise<CollectionPrintingsResponse> => {
       const qs = new URLSearchParams(baseParams)

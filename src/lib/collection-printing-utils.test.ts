@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pageCopiesByRow, rollUpPrintingRows, sortPrintingRows, type RawPhysicalCopy } from './collection-printing-utils'
+import { groupPhysicalCopiesToPrintingRows, pageCopiesByRow, rollUpPrintingRows, sortPrintingRows, type RawPhysicalCopy } from './collection-printing-utils'
 
 type Copy = RawPhysicalCopy & { oracleId: string }
 
@@ -132,5 +132,13 @@ describe('pageCopiesByRow', () => {
     expect(p1.copies).toHaveLength(17 + 15 + 13 + 11 + 10)
     const keys1 = new Set(p1.copies.map(keyOf))
     expect(p2.copies.every((c) => !keys1.has(c.printing))).toBe(true)
+  })
+})
+
+describe('copy ids on rows', () => {
+  it('lists every physical copy a printing row or rolled-up row combines, so binder actions can act on them', () => {
+    const copies = [copy({ id: 7 }), copy({ id: 9 }), copy({ id: 11, isFoil: true })]
+    expect(groupPhysicalCopiesToPrintingRows(copies).map((r) => r.copyIds)).toEqual([[7, 9], [11]])
+    expect(rollUpPrintingRows(copies, byOracle)[0].row.copyIds).toEqual([7, 9, 11])
   })
 })

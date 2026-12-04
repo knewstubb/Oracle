@@ -1,3 +1,4 @@
+import { InvalidLocationFilter, loadLocationCopyIds, parseLocationFilter, type LocationFilter } from '@/lib/storage/location-filter'
 import { createAdminClient } from '@/lib/supabase'
 import { getLastRefreshTimestamp, isPriceDataStale } from '@/lib/price-store'
 import { requireAuth } from '@/lib/auth'
@@ -39,6 +40,7 @@ import { NextRequest } from 'next/server'
  *   - colorMode: 'exact' | 'includes' (default: 'includes')
  *   - includeProxies: 'true' | 'false' (default: 'false')
  *   - basic: 'true' = only Basic cards
+ *   - location: binder id | 'none' | 'in_hand' | 'missing' = only copies in that place (Collection side rail)
  *   - tags: comma-separated Tag keys; tagsMatch: 'all' (default) | 'any'
  *   - status: comma-separated card statuses (any of); a copy is listed when its card's status, worked out from the
  *     card's originals, is one of them (see collection-status-filter.ts)
@@ -168,6 +170,13 @@ export async function GET(request: NextRequest) {
     if (e instanceof InvalidTagFilter) return Response.json({ error: e.message }, { status: 400 })
     throw e
   }
+  let locationFilter: LocationFilter | null
+  try {
+    locationFilter = parseLocationFilter(searchParams.get('location'))
+  } catch (e) {
+    if (e instanceof InvalidLocationFilter) return Response.json({ error: e.message }, { status: 400 })
+    throw e
+  }
   let statusFilter: ReturnType<typeof parseStatusFilter>
   try {
     statusFilter = parseStatusFilter(searchParams.get('status'))
@@ -209,16 +218,18 @@ export async function GET(request: NextRequest) {
       // apply to this view) are applied while listing.
       // Later batches reuse batch 1's listing (see listing-snapshots.ts) instead of reading the whole list again.
       const listing = fastListings.get(userId, listingKey, snapshotParam, async () => {
-        const [tagged, statusIds, all] = await Promise.all([
+        const [tagged, statusIds, placed, all] = await Promise.all([
           tagFilter ? loadTagFilterOracleIds(tagFilter) : null,
           statusFilter ? loadCardIdsWithStatus(supabase, userId, statusFilter, false) : null,
+          locationFilter ? loadLocationCopyIds(supabase, userId, locationFilter) : null,
           readAllRanges<ListedCopy>(async (from, to, withCount) => {
             const r = await filteredView('copy_id, card_id, oracle_id, printing_id, finish, is_proxy, card_name', withCount).range(from, to)
             return { data: r.data as ListedCopy[] | null, error: r.error, count: r.count }
           }),
         ])
         return all.filter((g) =>
-          (!tagged || (!!g.oracle_id && tagged.has(g.oracle_id))) && (!statusIds || statusIds.has(g.card_id)))
+          (!tagged || (!!g.oracle_id && tagged.has(g.oracle_id))) && (!statusIds || statusIds.has(g.card_id)) &&
+          (!placed || placed.has(g.copy_id)))
       })
       const listed = await listing.value
       const nameDir = sortDir === 'asc' ? 1 : -1
@@ -320,7 +331,7 @@ export async function GET(request: NextRequest) {
     // These need printing data (set, rarity, price) for every matching copy before sorting, so the whole
     // matching collection is read and enriched here. Later batches reuse batch 1's listing (see listing-snapshots.ts).
     const listing = fullListings.get(userId, listingKey, snapshotParam, () =>
-      loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, tagFilter, statusFilter })
+      loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, tagFilter, statusFilter, locationFilter })
     )
     const lastPriceRefresh = await getLastRefreshTimestamp()
     const priceStale = await isPriceDataStale(lastPriceRefresh)
@@ -620,9 +631,10 @@ async function loadEnrichedCopies(
     basicOnly: boolean
     tagFilter: ReturnType<typeof parseTagFilter>
     statusFilter: ReturnType<typeof parseStatusFilter>
+    locationFilter: LocationFilter | null
   }
 ): Promise<EnrichedCopy[]> {
-  const [copiesRaw, tagged, statusIds] = await Promise.all([
+  const [copiesRaw, tagged, statusIds, placed] = await Promise.all([
     readAllRanges<UserCopyWithCardName>(async (from, to, withCount) => {
       // `!inner`: a copy is only listed when its card matches the search.
       let q = supabase
@@ -647,6 +659,7 @@ async function loadEnrichedCopies(
     }),
     f.tagFilter ? loadTagFilterOracleIds(f.tagFilter) : null,
     f.statusFilter ? loadCardIdsWithStatus(supabase, userId, f.statusFilter, false) : null,
+    f.locationFilter ? loadLocationCopyIds(supabase, userId, f.locationFilter) : null,
   ])
 
   const printingIds = [...new Set(copiesRaw.map((c) => c.printing_id).filter(Boolean) as string[])]
@@ -686,6 +699,7 @@ async function loadEnrichedCopies(
     if (f.basicOnly && !hasSupertype(parseTypeLine(c.typeLine), 'Basic', 'any')) continue
     if (tagged && !(c.oracle_id && tagged.has(c.oracle_id))) continue
     if (statusIds && !statusIds.has(c.card_id)) continue
+    if (placed && !placed.has(c.id)) continue
     out.push(c)
   }
   return out

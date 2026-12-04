@@ -130,7 +130,7 @@ describe('TagEmptyState', () => {
 })
 
 describe('in the collection toolbar', () => {
-  it('the Tags button sits at the end of the filter row, after the colour, status and Basic controls', () => {
+  it('the Tags button sits in the bar right after the Filters button (colour, status and Basic are inside Filters)', () => {
     render(
       <CollectionToolbar
         searchQuery="" onSearchChange={() => {}} sortField="cardName" onSortFieldChange={() => {}} sortDirection="asc" onSortDirectionChange={() => {}}
@@ -139,9 +139,9 @@ describe('in the collection toolbar', () => {
         tagControl={<Harness />}
       />
     )
-    const basic = screen.getByRole('button', { name: /^Basic/ })
+    const filters = screen.getByRole('button', { name: /^Filters/ })
     const tags = screen.getByRole('button', { name: 'Tags' })
-    expect(basic.compareDocumentPosition(tags) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(filters.compareDocumentPosition(tags) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

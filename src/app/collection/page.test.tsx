@@ -15,9 +15,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { PageHeaderConfig } from '@/contexts/PageHeaderContext'
 import CollectionPage from './page'
 
 vi.mock('sonner', () => ({
@@ -29,19 +27,34 @@ vi.mock('sonner', () => ({
 // background session fetches).
 vi.mock('@/contexts/OracleContext', () => ({ useOracleContext: vi.fn() }))
 
-// The page header is also an external layout boundary. Capture each call so
-// assertions can inspect the subtitle content without mounting the real
-// provider/consumer tree.
-const { headerCalls } = vi.hoisted(() => ({ headerCalls: [] as PageHeaderConfig[] }))
-vi.mock('@/contexts/PageHeaderContext', () => ({
-  usePageHeader: vi.fn((config: PageHeaderConfig) => { headerCalls.push(config) }),
+// The address (?binder=…) picks Full collection or one binder.
+const { nav } = vi.hoisted(() => ({ nav: { search: '' } }))
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(nav.search),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/collection',
 }))
 
+/** The collection totals in the side rail header (whole collection, not the filtered list). */
 function lastHeaderSubtitleText(): string {
-  const last = headerCalls[headerCalls.length - 1]
-  if (!last?.subtitle) return ''
-  return renderToStaticMarkup(last.subtitle as React.ReactElement)
+  return screen.queryAllByTestId('collection-totals')[0]?.textContent ?? ''
 }
+
+/** Colour, status and Basic now sit inside the Filters popover. */
+function openFilters() {
+  if (screen.queryByRole('radio', { name: 'Includes' })) return
+  fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+}
+
+// jsdom has no layout, so the list's row windowing would show no rows; show every row instead.
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => ({
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, i) => ({ index: i, key: i, start: i * estimateSize(), end: (i + 1) * estimateSize(), size: estimateSize() })),
+    getTotalSize: () => count * estimateSize(),
+    measure: () => {},
+  }),
+}))
 
 /* ─── localStorage mock (jsdom in this runner has no localStorage) ──── */
 
@@ -180,6 +193,7 @@ interface FetchCall {
 }
 
 let fetchCalls: FetchCall[]
+let valueCardCount = 0
 let rollupHandler: (call: FetchCall) => Promise<Response>
 let printingsHandler: (call: FetchCall) => Promise<Response>
 
@@ -207,7 +221,8 @@ beforeEach(() => {
   localStorageMock.clear()
   intersectCallbacks = []
   vi.clearAllMocks()
-  headerCalls.length = 0
+  nav.search = ''
+  valueCardCount = 0
   fetchCalls = []
   rollupHandler = () => Promise.resolve(defaultRollupHandler())
   printingsHandler = () => Promise.resolve(defaultPrintingsHandler())
@@ -229,7 +244,17 @@ beforeEach(() => {
     // independent request — explicitly modeled rather than caught by a
     // generic fallback.
     if (path.includes('/api/collection/value')) {
-      return Promise.resolve(jsonResponse({ totalMarketValue: 0, totalPurchaseValue: 0, gainLoss: 0, cardCount: 0, topCards: [] }))
+      return Promise.resolve(jsonResponse({ totalMarketValue: 0, totalPurchaseValue: 0, gainLoss: 0, cardCount: valueCardCount, topCards: [] }))
+    }
+    // The binders side rail.
+    if (path.includes('/api/storage/overview')) {
+      return Promise.resolve(jsonResponse({
+        locations: [{ id: 12, name: 'Bulk Box', color: '#22C55E', isDefault: false, cardCount: 9 }],
+        unsortedCount: 3,
+      }))
+    }
+    if (path.includes('/api/locations/system')) {
+      return Promise.resolve(jsonResponse({ inHand: { count: 2 }, missing: { count: 1 } }))
     }
     // Any other request is unexpected for these tests and must fail loudly
     // rather than silently resolving with a fabricated success body.
@@ -420,7 +445,6 @@ describe('F1: active Collection data only', () => {
     await waitFor(() => {
       expect(document.body.textContent).toMatch(/Showing\s*1\s*of\s*7\s*cards/)
     })
-    expect(lastHeaderSubtitleText()).toContain('7 owned')
     // No extra fetch beyond the single revalidation.
     expect(printingCalls()).toHaveLength(2)
   })
@@ -480,7 +504,6 @@ describe('F1: active Collection data only', () => {
 
     expect(document.body.textContent).toMatch(/Showing\s*1\s*of\s*1\s*cards/)
     expect(screen.queryByText('Hidden Card 0')).not.toBeInTheDocument()
-    expect(lastHeaderSubtitleText()).not.toContain('999')
   })
 })
 
@@ -603,6 +626,7 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     localStorageMock.setItem('oracle:collection:viewMode', view)
     renderPage()
     await waitFor(() => expect(calls().length).toBeGreaterThan(0))
+    openFilters()
     fireEvent.click(screen.getByRole('button', { name: 'Green' }))
     await waitFor(() => expect(document.body.textContent).toMatch(/of 477 /))
     const exactCall = calls().find((c) => c.searchParams.get('colors') === 'G')
@@ -636,6 +660,7 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     localStorageMock.setItem('oracle:collection:viewMode', view)
     renderPage()
     await waitFor(() => expect(document.body.textContent).toMatch(/of 300 /))
+    openFilters()
     fireEvent.click(screen.getByRole('button', { name: 'None in deck' }))
     await waitFor(() => {
       const call = calls().find((c) => c.searchParams.get('status') === 'unplaced')
@@ -663,8 +688,8 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     const input = screen.getByLabelText('Search cards by name')
     fireEvent.change(input, { target: { value: 'Sol' } })
 
-    // Open the colour filter and pick a colour before the pause elapses.
-    fireEvent.click(screen.getByLabelText('Color identity filter'))
+    // Open Filters and pick a colour before the pause elapses.
+    openFilters()
     fireEvent.click(screen.getByRole('button', { name: 'White' }))
 
     await waitFor(() => {
@@ -749,7 +774,6 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     expect(screen.queryByText('Result A (stale)')).not.toBeInTheDocument()
     expect(screen.getByText('Result B')).toBeInTheDocument()
     expect(document.body.textContent).toMatch(/Showing\s*1\s*of\s*22\s*cards/)
-    expect(lastHeaderSubtitleText()).toContain('22 owned')
   })
 
   it('F2 reversed order: toggling sort direction reflects the server-provided row order and total, not a client re-sort', async () => {
@@ -893,8 +917,6 @@ describe('F2: single search pause and atomic query/page transitions', () => {
 
     // An explicit failure is shown, not a fabricated empty success.
     await screen.findByText('Failed to load collection data.')
-    expect(lastHeaderSubtitleText()).not.toContain('0 owned')
-    expect(lastHeaderSubtitleText()).toContain('Loading...')
     expect(document.body.textContent).not.toMatch(/Showing\s*0\s*of\s*0\s*cards/)
   })
 
@@ -922,10 +944,7 @@ describe('R2: header/footer counts never claim zero while the active first reque
     renderPage()
 
     await waitFor(() => expect(printingCalls().length).toBeGreaterThan(0))
-    // Header subtitle must not present a resolved zero.
-    expect(lastHeaderSubtitleText()).not.toContain('0 owned')
-    expect(lastHeaderSubtitleText()).toContain('Loading...')
-    // Footer must not present a resolved empty total either.
+    // The count must not present a resolved empty total either.
     expect(document.body.textContent).not.toMatch(/Showing\s*0\s*of\s*0\s*cards/)
   })
 
@@ -935,7 +954,6 @@ describe('R2: header/footer counts never claim zero while the active first reque
     renderPage()
 
     await waitFor(() => expect(rollupCalls().length).toBeGreaterThan(0))
-    expect(lastHeaderSubtitleText()).not.toContain('0 owned')
     expect(document.body.textContent).not.toMatch(/Showing\s*0\s*of\s*0\s*cards/)
   })
 
@@ -947,7 +965,6 @@ describe('R2: header/footer counts never claim zero while the active first reque
     await waitFor(() => {
       expect(document.body.textContent).toMatch(/Showing\s*0\s*of\s*0\s*cards/)
     })
-    expect(lastHeaderSubtitleText()).toContain('0 owned')
   })
 
   it('a first-request failure keeps counts unknown rather than showing zero', async () => {
@@ -956,7 +973,61 @@ describe('R2: header/footer counts never claim zero while the active first reque
     renderPage()
 
     await screen.findByText('Failed to load collection data.')
-    expect(lastHeaderSubtitleText()).not.toContain('0 owned')
     expect(document.body.textContent).not.toMatch(/Showing\s*0\s*of\s*0\s*cards/)
+  })
+})
+
+/* ─── Collection + Binders on one page ─────────────────────────────── */
+
+describe('Binders inside Collection', () => {
+  it('the side rail header shows the whole collection total, not the filtered list', async () => {
+    valueCardCount = 1234
+    localStorageMock.setItem('oracle:collection:viewMode', 'list')
+    renderPage()
+    await waitFor(() => expect(lastHeaderSubtitleText()).toContain('1,234 owned'))
+    expect(screen.getAllByRole('link', { name: /Full collection/ })[0].getAttribute('aria-current')).toBe('page')
+  })
+
+  it('opening a binder lists only its cards (proxies included), in the list even when Grid was saved', async () => {
+    nav.search = 'binder=12'
+    localStorageMock.setItem('oracle:collection:viewMode', 'grid')
+    renderPage()
+    await waitFor(() => expect(printingCalls().length).toBeGreaterThan(0))
+    const call = printingCalls()[0]
+    expect(call.searchParams.get('location')).toBe('12')
+    expect(call.searchParams.get('includeProxies')).toBe('true')
+    // The whole-collection grid has no binder filter, so it is never asked for here.
+    expect(rollupCalls()).toHaveLength(0)
+    await waitFor(() => expect(screen.getByTestId('collection-context').textContent).toContain('Bulk Box'))
+    // Grid inside a binder shows that binder's card images.
+    expect(await screen.findByTestId('binder-grid')).toBeInTheDocument()
+  })
+
+  it('an unknown binder address falls back to Full collection', async () => {
+    nav.search = 'binder=nonsense'
+    localStorageMock.setItem('oracle:collection:viewMode', 'list')
+    renderPage()
+    await waitFor(() => expect(printingCalls().length).toBeGreaterThan(0))
+    expect(printingCalls()[0].searchParams.get('location')).toBeNull()
+    expect(screen.getByTestId('collection-context').textContent).toContain('Full collection')
+  })
+
+  it('ticking a row shows the bulk actions bar', async () => {
+    nav.search = 'binder=12'
+    localStorageMock.setItem('oracle:collection:viewMode', 'list')
+    renderPage()
+    const box = await screen.findByRole('checkbox', { name: 'Select Sol Ring' })
+    expect(screen.queryByLabelText('Bulk actions')).toBeNull()
+    fireEvent.click(box)
+    expect(screen.getByLabelText('Bulk actions')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Move selected cards to a binder' })).toBeInTheDocument()
+  })
+
+  it('No location offers Add all to a picklist', async () => {
+    nav.search = 'binder=unsorted'
+    localStorageMock.setItem('oracle:collection:viewMode', 'list')
+    renderPage()
+    await waitFor(() => expect(printingCalls()[0]?.searchParams.get('location')).toBe('none'))
+    expect(await screen.findByTestId('add-all-bar')).toBeInTheDocument()
   })
 })

@@ -53,6 +53,8 @@ export interface PrintingRowResponse {
    * combined into this row. On these rows `price` is the total value of every copy, not one copy's price.
    */
   printingCount?: number
+  /** Ids of every physical copy combined into this row (Move, Pull, Lost act on these). */
+  copyIds?: number[]
 }
 
 /** Raw input type for the grouping function. */
@@ -138,6 +140,7 @@ export function groupPhysicalCopiesToPrintingRows(
     const existing = groupMap.get(key)
     if (existing) {
       existing.quantity += copy.quantity
+      existing.copyIds?.push(copy.id)
       // Keep the earliest addedAt timestamp for grouped rows
       if (copy.addedAt && (!existing.addedAt || copy.addedAt < existing.addedAt)) {
         existing.addedAt = copy.addedAt
@@ -167,6 +170,7 @@ export function groupPhysicalCopiesToPrintingRows(
         totalSupply: 0,
         activeDemand: 0,
         allocationState: 'unallocated',
+        copyIds: [copy.id],
       })
     }
   }
@@ -278,6 +282,7 @@ export function rollUpPrintingRows<T extends RawPhysicalCopy>(
       typeLine: representative.typeLine,
       addedAt,
       printingCount: printings.size,
+      copyIds: group.map((c) => c.id),
     }
     return { key, row }
   })

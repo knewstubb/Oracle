@@ -1,9 +1,8 @@
-'use client'
+import { redirect } from 'next/navigation'
+import { collectionHrefForStoragePath } from '@/components/storage/binder-rail-items'
 
-import { useParams } from 'next/navigation'
-import { BinderDetail } from '@/components/storage/BinderDetail'
-
-export default function StorageDetailPage() {
-  const raw = useParams().locationId as string
-  return raw === 'unsorted' ? <BinderDetail kind="none" /> : <BinderDetail kind="location" locationId={Number(raw)} />
+/** Old binder address: open that binder on the Collection page. */
+export default async function StorageDetailPage({ params }: { params: Promise<{ locationId: string }> }) {
+  const { locationId } = await params
+  redirect(collectionHrefForStoragePath(locationId))
 }

@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ChevronUp, ChevronDown, MoreVertical } from 'lucide-react'
+import { ChevronUp, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { truncateName, formatPrice } from '@/lib/collection-printing-utils'
 import { frontFace, parseTypeLine } from '@/lib/type-line'
@@ -31,6 +31,20 @@ export interface PrintingListViewProps {
   hasMore?: boolean
   loadingMore?: boolean
   onLoadMore?: () => unknown
+  /** Compact rows: shorter rows so more fit on screen. */
+  compact?: boolean
+  /** Ticked rows (keys from printingRowKey). Checkboxes work only when onToggleRow is given. */
+  selectedKeys?: ReadonlySet<string>
+  onToggleRow?: (row: PrintingRowResponse) => void
+  /** Header checkbox: tick or untick every loaded row. */
+  onToggleAll?: () => void
+  /** The row's actions menu (shown at the right end of each row). */
+  renderRowActions?: (row: PrintingRowResponse) => React.ReactNode
+}
+
+/** Stable key for a list row (also the selection key). */
+export function printingRowKey(row: PrintingRowResponse): string {
+  return `${row.id}-${row.isFoil}-${row.isProxy}`
 }
 
 /* ─── Column Widths ─────────────────────────────────────────────────── */
@@ -158,7 +172,16 @@ export function PrintingListView({
   hasMore = false,
   loadingMore = false,
   onLoadMore,
+  compact = false,
+  selectedKeys,
+  onToggleRow,
+  onToggleAll,
+  renderRowActions,
 }: PrintingListViewProps) {
+  const selectable = Boolean(onToggleRow)
+  const selectedCount = selectedKeys?.size ?? 0
+  const allSelected = selectable && rows.length > 0 && rows.every((r) => selectedKeys?.has(printingRowKey(r)))
+  const nameText = compact ? 'text-[length:var(--fs-sm)]' : 'text-[length:var(--fs-base)]'
   const priceLabel = rolledUp ? 'Value' : 'Price'
   const isMobile = useIsMobile()
   
@@ -199,9 +222,12 @@ export function PrintingListView({
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => isMobile ? 48 : 44,
+    estimateSize: () => (isMobile ? (compact ? 40 : 48) : compact ? 32 : 44),
     overscan: 20,
   })
+  useEffect(() => {
+    rowVirtualizer.measure()
+  }, [compact, isMobile, rowVirtualizer])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -227,7 +253,16 @@ export function PrintingListView({
             {/* Group 1: Checkbox + Qty + Name (FLEX) */}
             <div className={cn('flex flex-[3] items-center gap-4', NAME_GROUP)}>
               <div className={cn(COL.checkbox, 'shrink-0 flex items-center justify-center')}>
-                <input type="checkbox" className="size-3.5 rounded border-[rgba(255,255,255,0.1)] bg-transparent opacity-30 checked:opacity-100 hover:opacity-60 transition-opacity accent-[var(--accent-primary)]" aria-label="Select all" />
+                {selectable && (
+                  <input
+                    type="checkbox"
+                    className="size-3.5 rounded border-[rgba(255,255,255,0.1)] bg-transparent opacity-30 checked:opacity-100 hover:opacity-60 transition-opacity accent-[var(--accent-primary)]"
+                    aria-label="Select all"
+                    checked={allSelected}
+                    ref={(el) => { if (el) el.indeterminate = !allSelected && selectedCount > 0 }}
+                    onChange={() => onToggleAll?.()}
+                  />
+                )}
               </div>
               <SortableHeader label="Qty" field="quantity" align="center" className={COL.qty} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
               <SortableHeader label="Name" field="cardName" align="left" className="flex-1 min-w-0" shrink={false} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
@@ -271,7 +306,7 @@ export function PrintingListView({
                 // Mobile row: QTY | NAME (tappable) | PRICE
                 return (
                   <div
-                    key={`${row.id}-${row.isFoil}-${row.isProxy}`}
+                    key={printingRowKey(row)}
                     className={cn(
                       'absolute left-0 flex w-full items-center gap-3 px-4 active:bg-[rgba(255,255,255,0.04)]',
                       row.isProxy && 'opacity-60'
@@ -288,12 +323,12 @@ export function PrintingListView({
                     onKeyDown={(e) => e.key === 'Enter' && handleTap(row)}
                   >
                     {/* Quantity */}
-                    <span className="w-8 shrink-0 text-center text-[length:var(--fs-base)] tabular-nums" style={{ color: 'rgba(255,255,255,0.5)' }}>
+                    <span className={cn('w-8 shrink-0 text-center tabular-nums', nameText)} style={{ color: 'rgba(255,255,255,0.5)' }}>
                       {row.quantity}
                     </span>
 
                     {/* Name (full width, truncated) */}
-                    <span className="flex-1 min-w-0 truncate text-[length:var(--fs-base)]">
+                    <span className={cn('flex-1 min-w-0 truncate', nameText)}>
                       <span style={{ color: 'var(--color-primary-text)', fontWeight: 500 }}>
                         {row.cardName}
                       </span>
@@ -309,6 +344,11 @@ export function PrintingListView({
                     >
                       {formatPrice(row.price)}
                     </span>
+                    {renderRowActions && (
+                      <span className="shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        {renderRowActions(row)}
+                      </span>
+                    )}
                   </div>
                 )
               }
@@ -316,9 +356,10 @@ export function PrintingListView({
               // Desktop row: full layout
               return (
                 <div
-                  key={`${row.id}-${row.isFoil}-${row.isProxy}`}
+                  key={printingRowKey(row)}
+                  data-selected={selectedKeys?.has(printingRowKey(row)) || undefined}
                   className={cn(
-                    'group absolute left-0 flex w-full items-center gap-6 px-4 transition-colors hover:bg-[rgba(255,255,255,0.02)]',
+                    'group absolute left-0 flex w-full items-center gap-6 px-4 transition-colors hover:bg-[rgba(255,255,255,0.02)] data-[selected]:bg-[rgba(113,56,204,0.08)]',
                     row.isProxy && 'opacity-60'
                   )}
                   style={{
@@ -331,15 +372,23 @@ export function PrintingListView({
                   {/* Group 1: Checkbox + Qty + Name (FLEX) */}
                   <div className={cn('flex flex-[3] items-center gap-4', NAME_GROUP)}>
                     <span className={cn(COL.checkbox, 'shrink-0 flex items-center justify-center')}>
-                      <input type="checkbox" className="size-3.5 rounded border-[rgba(255,255,255,0.1)] bg-transparent opacity-30 checked:opacity-100 hover:opacity-60 transition-opacity accent-[var(--accent-primary)]" aria-label={`Select ${row.cardName}`} />
+                      {selectable && (
+                        <input
+                          type="checkbox"
+                          className="size-3.5 rounded border-[rgba(255,255,255,0.1)] bg-transparent opacity-30 checked:opacity-100 hover:opacity-60 transition-opacity accent-[var(--accent-primary)]"
+                          aria-label={`Select ${row.cardName}`}
+                          checked={selectedKeys?.has(printingRowKey(row)) ?? false}
+                          onChange={() => onToggleRow?.(row)}
+                        />
+                      )}
                     </span>
 
-                    <span className={cn(COL.qty, 'shrink-0 text-center text-[length:var(--fs-base)] tabular-nums')} style={{ color: 'rgba(255,255,255,0.5)' }}>
+                    <span className={cn(COL.qty, 'shrink-0 text-center tabular-nums', nameText)} style={{ color: 'rgba(255,255,255,0.5)' }}>
                       {row.quantity}
                     </span>
 
                     <span
-                      className="flex-1 min-w-0 truncate text-[length:var(--fs-base)] cursor-default"
+                      className={cn('flex-1 min-w-0 truncate cursor-default', nameText)}
                       title={row.cardName.length > 40 ? row.cardName : undefined}
                       onMouseEnter={(e) => handleMouseEnter(e, row)}
                       onMouseMove={handleMouseMove}
@@ -372,14 +421,14 @@ export function PrintingListView({
                       )}
                     </span>
 
-                    <span className="flex-1 min-w-0 truncate text-[length:var(--fs-base)]" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                    <span className={cn('flex-1 min-w-0 truncate', nameText)} style={{ color: 'rgba(255,255,255,0.4)' }}>
                       {row.setName}
                     </span>
                   </div>
 
                   {/* Type (hidden below xl) */}
                   <span
-                    className={cn(COL.type, 'hidden shrink-0 truncate text-[length:var(--fs-base)] xl:block')}
+                    className={cn(COL.type, 'hidden shrink-0 truncate xl:block', nameText)}
                     style={{ color: 'rgba(255,255,255,0.4)' }}
                     title={row.typeLine || undefined}
                   >
@@ -388,7 +437,7 @@ export function PrintingListView({
                   {/* Group 3: Price + Added (Added hidden below lg) */}
                   <div className="flex shrink-0 items-center gap-6">
                     <span
-                      className={cn(COL.price, 'shrink-0 text-right text-[length:var(--fs-base)] tabular-nums')}
+                      className={cn(COL.price, 'shrink-0 text-right tabular-nums', nameText)}
                       style={{ color: row.price === null ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.5)' }}
                     >
                       {formatPrice(row.price)}
@@ -401,15 +450,8 @@ export function PrintingListView({
                     </span>
                   </div>
                   {/* Actions (standalone 40px) */}
-                  <span className={cn(COL.actions, 'shrink-0 flex items-center justify-end')}>
-                    <button
-                      type="button"
-                      className="rounded p-1 opacity-0 transition-all group-hover:opacity-100 hover:bg-[rgba(255,255,255,0.05)]"
-                      style={{ color: 'rgba(255,255,255,0.4)' }}
-                      aria-label="More actions"
-                    >
-                      <MoreVertical className="size-4" />
-                    </button>
+                  <span className={cn(COL.actions, 'shrink-0 flex items-center justify-end opacity-40 transition-opacity group-hover:opacity-100 focus-within:opacity-100')}>
+                    {renderRowActions?.(row)}
                   </span>
                 </div>
               )

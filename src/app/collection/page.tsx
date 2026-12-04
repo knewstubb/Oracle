@@ -402,8 +402,10 @@ function CollectionPageInner() {
   const addButton = <CollectionAddButton binderId={addBinderId} binderName={addBinderId === null ? null : contextLabel} />
 
   const railHeader = (
-    <div className="px-2 pb-3 pt-5">
-      <h1 className="text-[length:var(--fs-lg)] font-semibold">Collection</h1>
+    <div className="px-2 pb-3 pt-[var(--rail-top)]">
+      <div className="flex h-8 items-center">
+        <h1 className="text-[length:var(--fs-lg)] font-semibold">Collection</h1>
+      </div>
       <p className="mt-0.5 text-[length:var(--fs-xs)] text-muted-foreground" data-testid="collection-totals">
         {fullCount === null ? 'Loading…' : `${fullCount.toLocaleString()} owned`}
         {collectionValue !== null && ` · ${formatPrice(collectionValue)} value`}

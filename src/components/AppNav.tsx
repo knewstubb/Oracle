@@ -107,7 +107,7 @@ export function AppNav() {
     <>
       <nav
         aria-label="Main navigation"
-        className="hidden w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-sidebar py-2.5 md:flex"
+        className="hidden w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-sidebar pb-2.5 pt-[var(--rail-top)] md:flex"
       >
         <Link
           href="/"

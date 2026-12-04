@@ -29,6 +29,10 @@
   --fs-2xl: 24px;
   --fs-3xl: 28px;
 
+  /* ─── Side rails – top line ──────────────────────────────────────── */
+  /* Shared by the icon nav logo and the page rail header so their 32px rows share a centre line. */
+  --rail-top: 20px;
+
   /* ─── Typography – Weights ───────────────────────────────────────── */
   --font-normal: 400;
   --font-medium: 500;

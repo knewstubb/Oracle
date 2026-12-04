@@ -178,7 +178,7 @@ export function DeckTile({
         draggable={!renaming && !dragLocked}
         onDragStart={handleDragStart}
         className={cn(
-          'group relative block w-full aspect-[236/260] min-w-[200px] max-md:min-w-0 overflow-hidden rounded-2xl',
+          'group relative block w-full aspect-[236/260] max-md:aspect-[626/457] min-w-[200px] max-md:min-w-0 overflow-hidden rounded-2xl',
           '[box-shadow:0px_1px_3px_rgba(0,0,0,0.4),0px_4px_8px_3px_rgba(0,0,0,0.2)]',
           'transition-all duration-200 ease-out',
           'hover:-translate-y-1 hover:[box-shadow:0px_4px_8px_3px_rgba(0,0,0,0.4),0px_1px_3px_rgba(0,0,0,0.5)]',
@@ -209,7 +209,7 @@ export function DeckTile({
         )}
       />
       {/* Commander art — 60% of card height */}
-      <div className="relative h-[60%] overflow-hidden">
+      <div className="relative h-[60%] overflow-hidden max-md:absolute max-md:inset-0 max-md:h-full">
         <CardImage
           scryfallId={commanderScryfallId}
           alt={`${commanderName} card art`}
@@ -250,7 +250,7 @@ export function DeckTile({
       </div>
 
       {/* Dark footer section — 40% of card height */}
-      <div className="flex h-[40%] flex-col justify-between bg-[#1A1A1A] px-3 pt-3 pb-2 max-md:px-2 max-md:pt-2 max-md:pb-1.5">
+      <div data-testid="deck-tile-overlay" className="flex h-[40%] flex-col justify-between bg-[#1A1A1A] px-3 pt-3 pb-2 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-auto max-md:bg-transparent max-md:bg-gradient-to-b max-md:from-black/50 max-md:to-black max-md:px-2 max-md:pt-4 max-md:pb-1.5">
         {/* Text content */}
         <div>
           {/* Deck name */}
@@ -265,13 +265,13 @@ export function DeckTile({
           </h3>
           
           {/* Commander name — muted gray */}
-          <p className="mt-0.5 truncate text-[12px] text-[#808080] leading-[15px] max-md:text-[11px]">
+          <p className="mt-0.5 truncate text-[12px] max-md:hidden text-[#808080] leading-[15px] max-md:text-[11px]">
             {commanderName}
           </p>
 
           {/* Card count: neutral grey, green when the deck is Playable */}
           <p
-            className="mt-2 max-md:mt-1 truncate whitespace-nowrap text-[12px] leading-[15px] max-md:text-[11px]"
+            className="mt-2 max-md:mt-0.5 max-md:mb-1 truncate whitespace-nowrap text-[12px] leading-[15px] max-md:text-[11px]"
             style={{ color: isPlayable ? 'var(--signal-success)' : '#808080' }}
           >
             {countText}{sleevedText}

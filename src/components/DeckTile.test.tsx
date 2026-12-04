@@ -41,6 +41,19 @@ const defaultProps = {
 }
 
 describe('DeckTile', () => {
+  it('on mobile uses the art proportions with the name overlaid on a gradient; desktop keeps its layout', () => {
+    renderWithProviders(<DeckTile {...defaultProps} />)
+    const tile = screen.getByTestId('deck-tile')
+    expect(tile.className).toContain('aspect-[236/260]')
+    expect(tile.className).toContain('max-md:aspect-[626/457]')
+    const overlay = screen.getByTestId('deck-tile-overlay')
+    expect(overlay.className).toContain('max-md:absolute')
+    expect(overlay.className).toContain('max-md:bottom-0')
+    expect(overlay.className).toContain('max-md:from-black/50')
+    expect(overlay.className).toContain('max-md:to-black')
+    expect(overlay).toContainElement(screen.getByRole('img', { name: /Blue|Black|Green|colou?r/i }))
+  })
+
   it('renders commander image from Scryfall CDN', () => {
     renderWithProviders(<DeckTile {...defaultProps} />)
     const img = screen.getByRole('img', { name: 'Muldrotha, the Gravetide card art' })

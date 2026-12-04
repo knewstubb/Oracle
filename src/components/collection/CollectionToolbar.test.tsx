@@ -227,16 +227,16 @@ describe('CollectionToolbar', () => {
   describe('Roll up toggle', () => {
     it('is hidden when the page does not offer it (grid view)', () => {
       renderToolbar()
-      expect(screen.queryByRole('button', { name: 'Roll up' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: 'Roll up' })).not.toBeInTheDocument()
     })
 
     it('turns roll up on and remembers the choice', () => {
       const onRollupChange = vi.fn()
       renderToolbar({ rollup: false, onRollupChange })
-      const chip = screen.getByRole('button', { name: 'Roll up' })
-      expect(chip).toHaveAttribute('aria-pressed', 'false')
+      const toggle = screen.getByRole('switch', { name: 'Roll up' })
+      expect(toggle).toHaveAttribute('aria-checked', 'false')
 
-      fireEvent.click(chip)
+      fireEvent.click(toggle)
 
       expect(onRollupChange).toHaveBeenCalledWith(true)
       expect(localStorageMock.setItem).toHaveBeenCalledWith('oracle:collection:listRollup', 'true')
@@ -245,7 +245,8 @@ describe('CollectionToolbar', () => {
     it('turns roll up off again', () => {
       const onRollupChange = vi.fn()
       renderToolbar({ rollup: true, onRollupChange })
-      fireEvent.click(screen.getByRole('button', { name: 'Roll up' }))
+      expect(screen.getByRole('switch', { name: 'Roll up' })).toHaveAttribute('aria-checked', 'true')
+      fireEvent.click(screen.getByRole('switch', { name: 'Roll up' }))
       expect(onRollupChange).toHaveBeenCalledWith(false)
       expect(localStorageMock.setItem).toHaveBeenCalledWith('oracle:collection:listRollup', 'false')
     })

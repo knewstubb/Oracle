@@ -10,6 +10,7 @@ import {
   Search,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Switch } from '@/components/ui/switch'
 import type {
   SortField,
   SortDirection,
@@ -320,26 +321,20 @@ export function CollectionToolbar({
         <div className="hidden flex-1 sm:block" />
 
         {onRollupChange && (
-          <button
-            type="button"
-            onClick={handleRollupToggle}
+          <label
             className={cn(
-              'shrink-0 rounded-full px-2.5 py-[4px] text-[11px] transition-colors',
-              rollup
-                ? 'text-[var(--accent-primary-text)]'
-                : 'text-[rgba(255,255,255,0.35)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[rgba(255,255,255,0.5)]'
+              'flex shrink-0 cursor-pointer items-center gap-2 text-[11px] transition-colors',
+              rollup ? 'text-[var(--accent-primary-text)]' : 'text-[rgba(255,255,255,0.35)]'
             )}
-            style={{
-              border: rollup
-                ? '0.5px solid rgba(113,56,204,0.4)'
-                : '0.5px solid rgba(255,255,255,0.1)',
-              background: rollup ? 'rgba(113,56,204,0.1)' : undefined,
-            }}
-            aria-pressed={rollup}
             title={rollup ? 'Show one row per printing' : 'Combine every printing of a card into one row'}
           >
+            <Switch
+              size="sm"
+              checked={rollup}
+              onCheckedChange={handleRollupToggle}
+            />
             Roll up
-          </button>
+          </label>
         )}
 
         {/* View toggle (List/Grid) */}

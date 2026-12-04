@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { AddToPicklistProvider, AddAllBar } from '@/components/AddToPicklist'
+import { LoadMoreSentinel } from '@/components/LoadMoreSentinel'
 import { BinderCardTable, type BinderKind } from './BinderCardTable'
 import { NO_LOCATION_LABEL } from './binder-rail-items'
 import { qtyByCardName, sortCopies, type SortDir, type SortKey } from '@/lib/storage/copy-actions'
@@ -82,18 +83,20 @@ function StorageDetail({ kind, locationId }: { kind: BinderKind; locationId: num
     () => sortedCopies.slice(0, visibleCount),
     [sortedCopies, visibleCount]
   )
-  const remaining = filteredCopies.length - visibleCopies.length
-  const showMore = remaining > 0 && (
-    <div className="flex justify-center p-4">
-      <button
-        type="button"
-        onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-        className="rounded-lg px-4 py-2 text-[length:var(--fs-sm)] text-foreground hover:bg-[rgba(255,255,255,0.05)]"
-        style={{ border: '1px solid var(--border-emphasis)' }}
-      >
-        Show more ({Math.min(PAGE_SIZE, remaining)} of {remaining} remaining)
-      </button>
-    </div>
+  const hasMore = visibleCopies.length < sortedCopies.length
+  // Loads the next batch when the list end nears the screen; resets to the first batch on search/sort change.
+  const showMore = (
+    <>
+      <p className="pt-3 text-center text-[length:var(--fs-xs)] text-muted-foreground">
+        Showing {visibleCopies.length.toLocaleString()} of {sortedCopies.length.toLocaleString()} cards
+      </p>
+      <LoadMoreSentinel
+        hasMore={hasMore}
+        loading={false}
+        onLoadMore={() => setVisibleCount((n) => n + PAGE_SIZE)}
+        endLabel="End of list"
+      />
+    </>
   )
 
   usePageHeader({

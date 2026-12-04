@@ -96,6 +96,7 @@ export function BinderCardTable({
         >
           <Checkbox
             aria-label="Select all cards"
+            title="Selects the cards loaded so far"
             checked={allSelected}
             indeterminate={!allSelected && selected.size > 0}
             onCheckedChange={(on) => setSelected(on ? new Set(rows.map((r) => r.physicalCopyId)) : new Set())}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useEffect } from 'react'
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { formatPrice } from '@/lib/collection-printing-utils'
 import { cn } from '@/lib/utils'
@@ -19,6 +19,7 @@ import {
 import { CollectionTagFilter, TagEmptyState, TagSummaryLine } from '@/components/collection/CollectionTagFilter'
 import type { TagMatch } from '@/lib/card-tags-read'
 import { CollectionGridView } from '@/components/collection/CollectionGridView'
+import { LoadMoreSentinel } from '@/components/LoadMoreSentinel'
 import { PrintingListView } from '@/components/collection/PrintingListView'
 import { PriceStaleIndicator } from '@/components/collection/PriceStaleIndicator'
 import { usePageHeader } from '@/contexts/PageHeaderContext'
@@ -93,59 +94,40 @@ export default function CollectionPage() {
     })
   }, [])
 
-  // ─── Pagination state ──────────────────────────────────────────
-  const [currentPage, setCurrentPage] = useState(1)
-  const [printingPage, setPrintingPage] = useState(1)
-
   const isPrintingView = viewMode === 'list'
 
-  // ─── F2: committed search + atomic parameter/page transitions ──
+  // ─── F2: committed search + parameter changes ──
   // `onSearchChange` already fires only after the toolbar's own single
   // 300ms pause, so `searchQuery` here is the committed value — no
-  // second page-level debounce is applied. Each handler below commits its
-  // parameter and the associated page reset(s) together, in the same
-  // event, so no render observes a new filter with a stale page.
+  // second page-level debounce is applied. Changing any parameter changes the
+  // list's query key, so loading restarts from the first batch (the top).
   const handleSearchChange = useCallback(
     (value: string) => {
       if (value === searchQuery) return
       setSearchQuery(value)
-      setCurrentPage(1)
-      setPrintingPage(1)
     },
     [searchQuery]
   )
 
   const handleColorsChange = useCallback((colors: string[]) => {
     setSelectedColors(colors)
-    setCurrentPage(1)
-    setPrintingPage(1)
   }, [])
 
   const handleColorModeChange = useCallback((mode: ColorIdentityMode) => {
     setColorMode(mode)
-    setCurrentPage(1)
-    setPrintingPage(1)
   }, [])
 
   const handleBasicOnlyChange = useCallback((value: boolean) => {
     setBasicOnly(value)
-    setCurrentPage(1)
-    setPrintingPage(1)
   }, [])
   const handleStatusChange = useCallback((statuses: StatusFilter[]) => {
     setActiveStatuses(statuses)
-    setCurrentPage(1)
-    setPrintingPage(1)
   }, [])
   const handleTagsChange = useCallback((keys: string[]) => {
     setSelectedTags(keys)
-    setCurrentPage(1)
-    setPrintingPage(1)
   }, [])
   const handleTagsMatchChange = useCallback((match: TagMatch) => {
     setTagsMatch(match)
-    setCurrentPage(1)
-    setPrintingPage(1)
   }, [])
   const handleClearAllFilters = useCallback(() => {
     setSearchQuery('')
@@ -153,24 +135,19 @@ export default function CollectionPage() {
     setActiveStatuses([])
     setBasicOnly(false)
     setSelectedTags([])
-    setCurrentPage(1)
-    setPrintingPage(1)
   }, [])
   const handleIncludeProxiesChange = useCallback(() => {
     setIncludeProxies((prev) => !prev)
-    setPrintingPage(1)
   }, [])
 
   const handleRollupChange = useCallback((value: boolean) => {
     setRollup(value)
-    setPrintingPage(1)
   }, [])
 
   // ─── Fetch rollup data via hook (server-side paginated) ────────
-  const { data: rollupData, rows, totalCount, page, pageSize, lastPriceRefresh, isPriceStale, isLoading, isFetching, error, expand } =
+  const { data: rollupData, rows, totalCount, lastPriceRefresh, isPriceStale, isLoading, isFetching, error, expand, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useCollectionRollup({
       tab: 'collection',
-      page: currentPage,
       pageSize: 50,
       search: searchQuery,
       sort: sortField,
@@ -190,8 +167,10 @@ export default function CollectionPage() {
     isLoading: printingLoading,
     isFetching: printingIsFetching,
     error: printingError,
+    hasNextPage: printingHasNextPage,
+    isFetchingNextPage: printingIsFetchingNextPage,
+    fetchNextPage: fetchNextPrintingPage,
   } = useCollectionPrintings({
-    page: printingPage,
     pageSize: 100,
     search: searchQuery,
     sort: printingSortField,
@@ -225,7 +204,6 @@ export default function CollectionPage() {
         setPrintingSortField(field)
         setPrintingSortDirection('asc')
       }
-      setPrintingPage(1)
     },
     [printingSortField]
   )
@@ -271,11 +249,12 @@ export default function CollectionPage() {
     : isPrintingView
       ? printingTotalCount
       : totalCount
-  // Pagination derived state
-  const totalPages = Math.ceil(totalCount / pageSize)
-  const printingTotalPages = Math.ceil(printingTotalCount / (printingData?.pageSize ?? 100))
-  const showPagination = !isPrintingView && totalPages > 1
-  const showPrintingPagination = isPrintingView && printingTotalPages > 1
+  // A new sort/filter/search/roll-up starts the list again from the top (scroll included);
+  // the same list after an action (move, pull, lost) keeps its scroll position.
+  const listKey = JSON.stringify([
+    searchQuery, selectedColors, colorMode, basicOnly, selectedTags, tagsMatch, activeStatuses,
+    printingSortField, printingSortDirection, includeProxies, rollup, sortField, sortDirection,
+  ])
 
   // Collection value shown in the page subtitle (replaces the old value banner)
   const { data: valueData } = useQuery<{ totalMarketValue?: number }>({
@@ -332,20 +311,16 @@ export default function CollectionPage() {
                 onSortFieldChange={(field) => {
                   if (isPrintingView) {
                     setPrintingSortField(field as PrintingSortField)
-                    setPrintingPage(1)
                   } else {
                     setSortField(field as SortField)
-                    setCurrentPage(1)
                   }
                 }}
                 sortDirection={isPrintingView ? printingSortDirection : sortDirection}
                 onSortDirectionChange={(dir) => {
                   if (isPrintingView) {
                     setPrintingSortDirection(dir)
-                    setPrintingPage(1)
                   } else {
                     setSortDirection(dir)
-                    setCurrentPage(1)
                   }
                 }}
                 viewMode={viewMode}
@@ -428,13 +403,16 @@ export default function CollectionPage() {
                   <EmptyState hasFilters={searchQuery !== '' || selectedColors.length > 0 || activeStatuses.length > 0 || basicOnly} />
                 )
               ) : (
-                <div className={cn("flex-1 overflow-y-auto", printingIsFetching && "opacity-70 transition-opacity")}>
+                <div key={listKey} className={cn("flex-1 overflow-y-auto", printingIsFetching && "opacity-70 transition-opacity")}>
                   <PrintingListView
                     rows={printingRows}
                     sortField={printingSortField}
                     sortDirection={printingSortDirection}
                     onSort={handlePrintingSort}
                     rolledUp={rollup}
+                    hasMore={!!printingHasNextPage}
+                    loadingMore={printingIsFetchingNextPage}
+                    onLoadMore={fetchNextPrintingPage}
                   />
                 </div>
               )
@@ -446,14 +424,15 @@ export default function CollectionPage() {
                   <EmptyState hasFilters={searchQuery !== '' || selectedColors.length > 0 || basicOnly} />
                 )
               ) : (
-                <div className={cn("flex-1 overflow-y-auto p-4", isFetching && "opacity-70 transition-opacity")}>
+                <div key={listKey} className={cn("flex-1 overflow-y-auto p-4", isFetching && "opacity-70 transition-opacity")}>
                   <CollectionGridView rows={rows} onExpand={expandSubgroups} />
+                  <LoadMoreSentinel hasMore={!!hasNextPage} loading={isFetchingNextPage} onLoadMore={() => void fetchNextPage()} />
                 </div>
               )
             )}
           </div>
 
-          {/* ─── Footer with pagination (sticky bottom) ────────── */}
+          {/* ─── Footer with count (sticky bottom) ────────── */}
           <div
             className="sticky bottom-0 z-10 flex items-center gap-2.5 px-4 py-2.5"
             style={{ borderTop: '0.5px solid rgba(255,255,255,0.06)', backgroundColor: 'var(--bg-canvas)' }}
@@ -472,9 +451,6 @@ export default function CollectionPage() {
                     {(printingTotalCount ?? 0).toLocaleString()}
                   </span>{' '}
                   cards
-                  {printingTotalPages > 1 && (
-                    <> · Page {printingPage} of {printingTotalPages}</>
-                  )}
                 </>
               ) : (
                 <>
@@ -487,60 +463,9 @@ export default function CollectionPage() {
                     {(totalCount ?? 0).toLocaleString()}
                   </span>{' '}
                   cards
-                  {totalPages > 1 && (
-                    <> · Page {currentPage} of {totalPages}</>
-                  )}
                 </>
               )}
             </span>
-
-            {/* Pagination controls for list view */}
-            {showPrintingPagination && (
-              <div className="ml-auto flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setPrintingPage(p => Math.max(1, p - 1))}
-                  disabled={printingPage <= 1}
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-[rgba(255,255,255,0.05)] hover:text-foreground disabled:opacity-30 disabled:pointer-events-none"
-                  aria-label="Previous page"
-                >
-                  <ChevronLeft className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPrintingPage(p => Math.min(printingTotalPages, p + 1))}
-                  disabled={printingPage >= printingTotalPages}
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-[rgba(255,255,255,0.05)] hover:text-foreground disabled:opacity-30 disabled:pointer-events-none"
-                  aria-label="Next page"
-                >
-                  <ChevronRight className="size-4" />
-                </button>
-              </div>
-            )}
-
-            {/* Pagination controls for grid view */}
-            {showPagination && (
-              <div className="ml-auto flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage <= 1}
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-[rgba(255,255,255,0.05)] hover:text-foreground disabled:opacity-30 disabled:pointer-events-none"
-                  aria-label="Previous page"
-                >
-                  <ChevronLeft className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage >= totalPages}
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-[rgba(255,255,255,0.05)] hover:text-foreground disabled:opacity-30 disabled:pointer-events-none"
-                  aria-label="Next page"
-                >
-                  <ChevronRight className="size-4" />
-                </button>
-              </div>
-            )}
           </div>
       </div>{/* end browsing view */}
       </div>{/* end max-width container */}

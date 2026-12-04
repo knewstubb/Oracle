@@ -1,6 +1,7 @@
 'use client'
 
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { mergePages, withBackgroundOnly } from '@/lib/infinite-pages'
 import { useCallback } from 'react'
 import type { StatusFilter } from '@/lib/collection-filters'
 
@@ -58,7 +59,6 @@ export interface CollectionRollupResponse {
 
 export interface CollectionRollupParams {
   tab?: 'collection' | 'proxies'
-  page?: number
   pageSize?: number
   search?: string
   sort?: string
@@ -81,8 +81,8 @@ export interface CollectionRollupParams {
 // ---------------------------------------------------------------------------
 
 /**
- * Fetches paginated card-level rollup data for the collection screen.
- * Passes search/sort/filter params to the server — only fetches the current page.
+ * Fetches card-level rollup data for the collection screen one batch (server page) at a time.
+ * Passes search/sort/filter params to the server; `rows` holds every loaded batch, `fetchNextPage` loads the next.
  *
  * Validates: Requirements 1.4, 9.2, 9.3
  */
@@ -91,7 +91,6 @@ export function useCollectionRollup(params: CollectionRollupParams = {}) {
 
   const {
     tab = 'collection',
-    page = 1,
     pageSize = 50,
     search = '',
     sort = 'cardName',
@@ -110,9 +109,8 @@ export function useCollectionRollup(params: CollectionRollupParams = {}) {
   const tags = [...tagsParam].sort()
   const statuses = [...statusesParam].sort()
   // Build query string
-  const queryString = new URLSearchParams({
+  const baseParams = new URLSearchParams({
     tab,
-    page: String(page),
     pageSize: String(pageSize),
     sort,
     sortDir,
@@ -121,25 +119,33 @@ export function useCollectionRollup(params: CollectionRollupParams = {}) {
     ...(basic ? { basic: 'true' } : {}),
     ...(tags.length > 0 ? { tags: tags.join(','), tagsMatch } : {}),
     ...(statuses.length > 0 ? { status: statuses.join(',') } : {}),
-  }).toString()
+  })
 
-  // Main rollup query — keyed by all filter/pagination params
-  const rollupQuery = useQuery<CollectionRollupResponse>({
-    queryKey: ['collection', 'rollup', tab, page, pageSize, search, sort, sortDir, colors.join(','), colorMode, basic, tags.join(','), tagsMatch, statuses.join(',')],
-    queryFn: async ({ signal }) => {
+  // Main rollup query — loads one batch (server page) at a time, keyed by all filter params
+  const rollupQuery = withBackgroundOnly(useInfiniteQuery({
+    queryKey: ['collection', 'rollup', tab, pageSize, search, sort, sortDir, colors.join(','), colorMode, basic, tags.join(','), tagsMatch, statuses.join(',')],
+    initialPageParam: 1,
+    queryFn: async ({ signal, pageParam }): Promise<CollectionRollupResponse> => {
+      const qs = new URLSearchParams(baseParams)
+      qs.set('page', String(pageParam))
       // signal: a request that is no longer wanted (the filter changed again) is cancelled
-      const res = await fetch(`/api/collection/rollup?${queryString}`, { signal })
+      const res = await fetch(`/api/collection/rollup?${qs.toString()}`, { signal })
       if (!res.ok) {
         throw new Error('Failed to load collection data')
       }
       return res.json()
     },
+    getNextPageParam: (last, all) => {
+      const loaded = all.reduce((n, p) => n + p.rows.length, 0)
+      return last.rows.length > 0 && loaded < last.totalCount ? last.page + 1 : undefined
+    },
+    select: (d) => mergePages<CollectionRollupRowWithPrice, CollectionRollupResponse>(d.pages, (r) => String(r.cardDefinitionId)),
     staleTime: 5 * 60 * 1000, // 5 min — collection data is relatively stable
     gcTime: 60 * 60 * 1000, // 1 hour — keep in memory for fast navigation
     placeholderData: (prev) => prev, // Keep previous data visible while loading next page
     refetchOnWindowFocus: false, // Don't refetch on tab switch
     enabled,
-  })
+  }))
 
   /**
    * Lazily fetches printing subgroup details for a single card_definition.
@@ -166,12 +172,14 @@ export function useCollectionRollup(params: CollectionRollupParams = {}) {
     data: rollupQuery.data,
     rows: rollupQuery.data?.rows ?? [],
     totalCount: rollupQuery.data?.totalCount ?? 0,
-    page: rollupQuery.data?.page ?? page,
     pageSize: rollupQuery.data?.pageSize ?? pageSize,
     lastPriceRefresh: rollupQuery.data?.lastPriceRefresh ?? null,
     isPriceStale: rollupQuery.data?.isPriceStale ?? false,
     isLoading: rollupQuery.isLoading,
     isFetching: rollupQuery.isFetching,
+    hasNextPage: rollupQuery.hasNextPage,
+    isFetchingNextPage: rollupQuery.isFetchingNextPage,
+    fetchNextPage: rollupQuery.fetchNextPage,
     error: rollupQuery.error,
     expand,
   }

@@ -58,6 +58,20 @@ const localStorageMock = (() => {
 })()
 Object.defineProperty(window, 'localStorage', { value: localStorageMock, writable: true })
 
+/* IntersectionObserver is absent in jsdom: capture callbacks so a test can scroll the end of the list into view. */
+let intersectCallbacks: Array<(entries: Array<{ isIntersecting: boolean }>) => void> = []
+function triggerIntersect() {
+  intersectCallbacks.forEach((cb) => cb([{ isIntersecting: true }]))
+}
+class FakeIntersectionObserver {
+  private cb: (entries: Array<{ isIntersecting: boolean }>) => void
+  constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) { this.cb = cb }
+  observe() { intersectCallbacks.push(this.cb) }
+  disconnect() { intersectCallbacks = intersectCallbacks.filter((c) => c !== this.cb) }
+  unobserve() {}
+}
+vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
+
 function mockViewport(isMobile: boolean) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
@@ -191,6 +205,7 @@ beforeEach(() => {
   // (and react-query's retry backoff) with explicit `vi.advanceTimersByTime`.
   vi.useFakeTimers({ shouldAdvanceTime: true })
   localStorageMock.clear()
+  intersectCallbacks = []
   vi.clearAllMocks()
   headerCalls.length = 0
   fetchCalls = []
@@ -550,7 +565,7 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     // change any cache rule, only proves the behaviour deterministically.
     await act(async () => {
       await queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey[1] === 'rollup' && query.queryKey[5] === '',
+        predicate: (query) => query.queryKey[1] === 'rollup' && query.queryKey[4] === '',
       })
     })
     // The active query (search: 'Sol') must not have been touched by that
@@ -573,125 +588,6 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     expect(finalCall.searchParams.get('search') ?? '').toBe('')
     // No stray request was ever made for the abandoned "Sol Ring" value.
     expect(rollupCalls().some((c) => c.searchParams.get('search') === 'Sol Ring')).toBe(false)
-  })
-
-  it('C27-F2-02: settling a search from a later page resets to page 1 in the same request, no old-page request', async () => {
-    rollupHandler = paginatedRollupHandler(3)
-    localStorageMock.setItem('oracle:collection:viewMode', 'grid')
-    renderPage()
-    await waitFor(() => expect(rollupCalls().length).toBeGreaterThan(0))
-
-    fireEvent.click(await screen.findByLabelText('Next page'))
-    fireEvent.click(screen.getByLabelText('Next page'))
-    await waitFor(() => {
-      expect(rollupCalls().some((c) => c.searchParams.get('page') === '3')).toBe(true)
-    })
-
-    const input = screen.getByLabelText('Search cards by name')
-    fireEvent.change(input, { target: { value: 'Sol Ring' } })
-    act(() => { vi.advanceTimersByTime(300) })
-
-    await waitFor(() => {
-      expect(rollupCalls().some((c) => c.searchParams.get('search') === 'Sol Ring')).toBe(true)
-    })
-
-    // No request combines the new search with the stale page-3 value.
-    const badRequest = rollupCalls().find(
-      (c) => c.searchParams.get('search') === 'Sol Ring' && c.searchParams.get('page') === '3'
-    )
-    expect(badRequest).toBeUndefined()
-
-    const searchRequest = rollupCalls().find((c) => c.searchParams.get('search') === 'Sol Ring')
-    expect(searchRequest?.searchParams.get('page')).toBe('1')
-  })
-
-  it('C27-F2-02/atomic-both-pages: a search change also resets the hidden (inactive) view page, not only the active one', async () => {
-    rollupHandler = paginatedRollupHandler(3)
-    printingsHandler = paginatedPrintingsHandler(3)
-    localStorageMock.setItem('oracle:collection:viewMode', 'grid')
-    renderPage()
-    await waitFor(() => expect(rollupCalls().length).toBeGreaterThan(0))
-
-    // Advance the hidden (list) view's page while it is inactive by
-    // switching to it, paging, then switching back.
-    fireEvent.click(screen.getByLabelText('List view'))
-    await waitFor(() => expect(printingCalls().length).toBeGreaterThan(0))
-    fireEvent.click(await screen.findByLabelText('Next page'))
-    await waitFor(() => expect(printingCalls().some((c) => c.searchParams.get('page') === '2')).toBe(true))
-
-    fireEvent.click(screen.getByLabelText('Grid view'))
-    await flushMicrotasks()
-
-    const input = screen.getByLabelText('Search cards by name')
-    fireEvent.change(input, { target: { value: 'Sol Ring' } })
-    act(() => { vi.advanceTimersByTime(300) })
-    await waitFor(() => expect(rollupCalls().some((c) => c.searchParams.get('search') === 'Sol Ring')).toBe(true))
-
-    // Switch to list view: its page must have been reset to 1 by the
-    // search commit, even though list was hidden at the time.
-    fireEvent.click(screen.getByLabelText('List view'))
-    await waitFor(() => {
-      const call = printingCalls().find((c) => c.searchParams.get('search') === 'Sol Ring')
-      expect(call).toBeDefined()
-      expect(call?.searchParams.get('page')).toBe('1')
-    })
-  })
-
-  it('a colour filter change resets both the active and inactive view pages, carrying the identical colour and committed search into both', async () => {
-    rollupHandler = paginatedRollupHandler(3)
-    printingsHandler = paginatedPrintingsHandler(3)
-    localStorageMock.setItem('oracle:collection:viewMode', 'grid')
-    renderPage()
-    await waitFor(() => expect(rollupCalls().length).toBeGreaterThan(0))
-
-    // Commit a search first, before navigating either view to a later
-    // page, so the later page-3/page-2 navigation itself is what advances
-    // the pages — the colour change below is then the only thing left
-    // that can plausibly cause the reset being asserted.
-    const input = screen.getByLabelText('Search cards by name')
-    fireEvent.change(input, { target: { value: 'Ring' } })
-    act(() => { vi.advanceTimersByTime(300) })
-    await waitFor(() => expect(rollupCalls().some((c) => c.searchParams.get('search') === 'Ring')).toBe(true))
-
-    // Advance grid to page 3 (still searching "Ring").
-    fireEvent.click(await screen.findByLabelText('Next page'))
-    fireEvent.click(screen.getByLabelText('Next page'))
-    await waitFor(() => expect(rollupCalls().some((c) => c.searchParams.get('page') === '3' && c.searchParams.get('search') === 'Ring')).toBe(true))
-    await waitFor(() => expect(document.body.textContent).toMatch(/Page\s*3\s*of\s*3/))
-
-    // Advance list to page 2 (also still searching "Ring"), then return to grid.
-    fireEvent.click(screen.getByLabelText('List view'))
-    await waitFor(() => expect(printingCalls().length).toBeGreaterThan(0))
-    fireEvent.click(await screen.findByLabelText('Next page'))
-    await waitFor(() => expect(printingCalls().some((c) => c.searchParams.get('page') === '2' && c.searchParams.get('search') === 'Ring')).toBe(true))
-    await waitFor(() => expect(document.body.textContent).toMatch(/Page\s*2\s*of\s*3/))
-    fireEvent.click(screen.getByLabelText('Grid view'))
-    await waitFor(() => expect(document.body.textContent).toMatch(/Page\s*3\s*of\s*3/))
-
-    // Change colour on the active grid view — this is now the only event
-    // that can have caused the page resets asserted below.
-    fireEvent.click(screen.getByLabelText('Color identity filter'))
-    fireEvent.click(screen.getByRole('button', { name: 'White' }))
-
-    await waitFor(() => {
-      const call = rollupCalls().find((c) => c.searchParams.get('colors') === 'W')
-      expect(call).toBeDefined()
-      expect(call?.searchParams.get('page')).toBe('1')
-      expect(call?.searchParams.get('search')).toBe('Ring')
-    })
-    expect(rollupCalls().some((c) => c.searchParams.get('colors') === 'W' && c.searchParams.get('page') === '3')).toBe(false)
-
-    // The inactive list view's page must also have been reset, with the
-    // identical committed colour and search carried over on activation —
-    // no intermediate request combining the new colour with its old page.
-    fireEvent.click(screen.getByLabelText('List view'))
-    await waitFor(() => {
-      const call = printingCalls().find((c) => c.searchParams.get('colors') === 'W')
-      expect(call).toBeDefined()
-      expect(call?.searchParams.get('page')).toBe('1')
-      expect(call?.searchParams.get('search')).toBe('Ring')
-    })
-    expect(printingCalls().some((c) => c.searchParams.get('colors') === 'W' && c.searchParams.get('page') === '2')).toBe(false)
   })
 
   it.each([
@@ -740,8 +636,6 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     localStorageMock.setItem('oracle:collection:viewMode', view)
     renderPage()
     await waitFor(() => expect(document.body.textContent).toMatch(/of 300 /))
-    fireEvent.click(screen.getByLabelText('Next page'))
-    await waitFor(() => expect(calls().some((c) => c.searchParams.get('page') === '2')).toBe(true))
     fireEvent.click(screen.getByRole('button', { name: 'None in deck' }))
     await waitFor(() => {
       const call = calls().find((c) => c.searchParams.get('status') === 'unplaced')
@@ -764,8 +658,6 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     renderPage()
     await waitFor(() => expect(rollupCalls().length).toBeGreaterThan(0))
 
-    fireEvent.click(await screen.findByLabelText('Next page'))
-    await waitFor(() => expect(rollupCalls().some((c) => c.searchParams.get('page') === '2')).toBe(true))
 
     // Begin typing but do not let the debounce settle yet.
     const input = screen.getByLabelText('Search cards by name')
@@ -887,88 +779,32 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     })
   })
 
-  it('F2 sort-field reset (grid-initiated): a sort-field change requests page 1 with the field\'s default direction; the inactive list view\'s page is preserved and visibly restored', async () => {
-    rollupHandler = paginatedRollupHandler(3)
-    printingsHandler = paginatedPrintingsHandler(3)
-    localStorageMock.setItem('oracle:collection:viewMode', 'grid')
-    renderPage()
-    await waitFor(() => expect(rollupCalls().length).toBeGreaterThan(0))
-
-    // Advance grid to page 3.
-    fireEvent.click(await screen.findByLabelText('Next page'))
-    fireEvent.click(screen.getByLabelText('Next page'))
-    await waitFor(() => expect(rollupCalls().some((c) => c.searchParams.get('page') === '3')).toBe(true))
-
-    // Advance the (currently hidden once we switch) list view to page 2.
-    fireEvent.click(screen.getByLabelText('List view'))
-    await waitFor(() => expect(printingCalls().length).toBeGreaterThan(0))
-    fireEvent.click(await screen.findByLabelText('Next page'))
-    await waitFor(() => expect(printingCalls().some((c) => c.searchParams.get('page') === '2')).toBe(true))
-    await waitFor(() => expect(document.body.textContent).toMatch(/Page\s*2\s*of\s*3/))
-
-    // Return to grid (still on page 3) and change the sort field.
-    fireEvent.click(screen.getByLabelText('Grid view'))
-    await flushMicrotasks()
-    fireEvent.change(screen.getByLabelText('Sort by field'), { target: { value: 'price' } })
-
-    await waitFor(() => {
-      const call = rollupCalls().find((c) => c.searchParams.get('sort') === 'price')
-      expect(call).toBeDefined()
-      expect(call?.searchParams.get('page')).toBe('1')
-      // Default direction for price is desc (highest value first).
-      expect(call?.searchParams.get('sortDir')).toBe('desc')
-    })
-    // No request combines the new sort field with the stale page-3 value.
-    expect(rollupCalls().some((c) => c.searchParams.get('sort') === 'price' && c.searchParams.get('page') === '3')).toBe(false)
-
-    // The inactive (list) view's page must not have been touched by the
-    // grid-only sort-field change: switching back visibly shows page 2,
-    // not a reset to page 1, and issues no new-field/old-page request.
-    fireEvent.click(screen.getByLabelText('List view'))
-    await waitFor(() => expect(document.body.textContent).toMatch(/Page\s*2\s*of\s*3/))
-    expect(printingCalls().some((c) => c.searchParams.get('sort') === 'price')).toBe(false)
-    expect(printingCalls().some((c) => c.searchParams.get('page') === '1' && c.searchParams.get('sort') === 'cardName' && fetchCalls.indexOf(c) > fetchCalls.findIndex((x) => x.searchParams.get('sort') === 'price'))).toBe(false)
-  })
-
-  it('F2 sort-field reset (list-initiated): a sort-field change on list requests page 1 with the field\'s default direction; the inactive grid view\'s page is preserved and visibly restored', async () => {
-    rollupHandler = paginatedRollupHandler(3)
+  it('lazy loading: the next batch loads when the end of the list nears, with no duplicate rows', async () => {
     printingsHandler = paginatedPrintingsHandler(3)
     localStorageMock.setItem('oracle:collection:viewMode', 'list')
     renderPage()
-    await waitFor(() => expect(printingCalls().length).toBeGreaterThan(0))
+    await waitFor(() => expect(printingCalls().length).toBe(1))
+    await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*100\s*of\s*300/))
+    expect(screen.queryByLabelText('Next page')).toBeNull()
 
-    // Advance list to page 2.
-    fireEvent.click(await screen.findByLabelText('Next page'))
+    act(() => { triggerIntersect() })
     await waitFor(() => expect(printingCalls().some((c) => c.searchParams.get('page') === '2')).toBe(true))
+    await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*200\s*of\s*300/))
+  })
 
-    // Advance the (currently hidden once we switch) grid view to page 3.
-    fireEvent.click(screen.getByLabelText('Grid view'))
-    await waitFor(() => expect(rollupCalls().length).toBeGreaterThan(0))
-    fireEvent.click(await screen.findByLabelText('Next page'))
-    fireEvent.click(screen.getByLabelText('Next page'))
-    await waitFor(() => expect(rollupCalls().some((c) => c.searchParams.get('page') === '3')).toBe(true))
-    await waitFor(() => expect(document.body.textContent).toMatch(/Page\s*3\s*of\s*3/))
+  it('lazy loading: grid view loads the next batch too, and a sort change starts again from batch 1', async () => {
+    rollupHandler = paginatedRollupHandler(3)
+    localStorageMock.setItem('oracle:collection:viewMode', 'grid')
+    renderPage()
+    await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*50\s*of\s*150/))
+    act(() => { triggerIntersect() })
+    await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*100\s*of\s*150/))
 
-    // Return to list (still on page 2) and change the sort field.
-    fireEvent.click(screen.getByLabelText('List view'))
-    await flushMicrotasks()
     fireEvent.change(screen.getByLabelText('Sort by field'), { target: { value: 'price' } })
-
-    await waitFor(() => {
-      const call = printingCalls().find((c) => c.searchParams.get('sort') === 'price')
-      expect(call).toBeDefined()
-      expect(call?.searchParams.get('page')).toBe('1')
-      // Default direction for price (printing sort context) is also desc.
-      expect(call?.searchParams.get('sortDir')).toBe('desc')
-    })
-    // No request combines the new sort field with the stale page-2 value.
-    expect(printingCalls().some((c) => c.searchParams.get('sort') === 'price' && c.searchParams.get('page') === '2')).toBe(false)
-
-    // The inactive grid view's page must not have been touched: switching
-    // back visibly shows page 3, not a reset to page 1.
-    fireEvent.click(screen.getByLabelText('Grid view'))
-    await waitFor(() => expect(document.body.textContent).toMatch(/Page\s*3\s*of\s*3/))
-    expect(rollupCalls().some((c) => c.searchParams.get('sort') === 'price')).toBe(false)
+    await waitFor(() => expect(rollupCalls().some((c) => c.searchParams.get('sort') === 'price')).toBe(true))
+    const sorted = rollupCalls().filter((c) => c.searchParams.get('sort') === 'price')
+    expect(sorted[0].searchParams.get('page')).toBe('1')
+    await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*50\s*of\s*150/))
   })
 
   it('C27-F2-06: a failed request shows the error state and Retry reloads the page', async () => {

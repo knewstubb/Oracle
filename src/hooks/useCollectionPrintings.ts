@@ -1,6 +1,7 @@
 'use client'
 
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { mergePages, withBackgroundOnly } from '@/lib/infinite-pages'
 import type { PrintingRowResponse } from '@/lib/collection-printing-utils'
 import type { PrintingSortField, SortDirection, ColorIdentityMode, StatusFilter } from '@/lib/collection-filters'
 
@@ -18,11 +19,10 @@ export interface CollectionPrintingsResponse {
 }
 
 // ---------------------------------------------------------------------------
-// Pagination params
+// Batch params (the server still pages; the hook loads the next page on demand)
 // ---------------------------------------------------------------------------
 
 export interface CollectionPrintingsParams {
-  page?: number
   pageSize?: number
   search?: string
   sort?: PrintingSortField
@@ -47,14 +47,14 @@ export interface CollectionPrintingsParams {
 // ---------------------------------------------------------------------------
 
 /**
- * Fetches paginated printing-level data for the collection screen.
- * Passes search/sort/filter params to the server — only fetches the current page.
+ * Fetches printing-level data for the collection screen one batch (server page) at a time.
+ * Passes search/sort/filter params to the server. `data` holds every loaded batch joined into one list
+ * (no duplicate rows); `fetchNextPage` loads the next batch. Any param change starts again from batch 1.
  *
  * Validates: Requirements 1.3, 4.3
  */
-export function useCollectionPrintings(params: CollectionPrintingsParams = {}): UseQueryResult<CollectionPrintingsResponse> {
+export function useCollectionPrintings(params: CollectionPrintingsParams = {}) {
   const {
-    page = 1,
     pageSize = 100,
     search = '',
     sort = 'cardName',
@@ -75,8 +75,7 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}): 
   const tags = [...tagsParam].sort()
   const statuses = [...statusesParam].sort()
   // Build query string
-  const queryString = new URLSearchParams({
-    page: String(page),
+  const baseParams = new URLSearchParams({
     pageSize: String(pageSize),
     sort,
     sortDir,
@@ -87,25 +86,35 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}): 
     ...(colors.length > 0 ? { colors: colors.join(','), colorMode } : {}),
     ...(tags.length > 0 ? { tags: tags.join(','), tagsMatch } : {}),
     ...(statuses.length > 0 ? { status: statuses.join(',') } : {}),
-  }).toString()
+  })
 
-  return useQuery<CollectionPrintingsResponse>({
-    queryKey: ['collection', 'printings', page, pageSize, search, sort, sortDir, colors.join(','), colorMode, includeProxies, rollup, basic, tags.join(','), tagsMatch, statuses.join(',')],
-    queryFn: async ({ signal }) => {
+  const query = useInfiniteQuery({
+    queryKey: ['collection', 'printings', pageSize, search, sort, sortDir, colors.join(','), colorMode, includeProxies, rollup, basic, tags.join(','), tagsMatch, statuses.join(',')],
+    initialPageParam: 1,
+    queryFn: async ({ signal, pageParam }): Promise<CollectionPrintingsResponse> => {
+      const qs = new URLSearchParams(baseParams)
+      qs.set('page', String(pageParam))
       // signal: a request that is no longer wanted (the filter changed again) is cancelled
-      const res = await fetch(`/api/collection/printings?${queryString}`, { signal })
+      const res = await fetch(`/api/collection/printings?${qs.toString()}`, { signal })
       if (!res.ok) {
         throw new Error('Failed to load collection data')
       }
       return res.json()
     },
+    getNextPageParam: (last, all) => {
+      const loaded = all.reduce((n, p) => n + p.rows.length, 0)
+      return last.rows.length > 0 && loaded < last.totalCount ? last.page + 1 : undefined
+    },
+    select: (d) => mergePages<PrintingRowResponse, CollectionPrintingsResponse>(d.pages, (r) => `${r.id}-${r.isFoil}-${r.isProxy}`),
     staleTime: 5 * 60 * 1000, // 5 min — collection data is relatively stable
     gcTime: 60 * 60 * 1000, // 1 hour — keep in memory for fast navigation
-    placeholderData: (prev) => prev, // Keep previous data visible while loading next page
+    placeholderData: (prev) => prev, // Keep previous data visible while a new sort/filter loads
     refetchOnWindowFocus: false, // Don't refetch on tab switch
     // A failed answer shows the error at once. With the default 3 retries a slow sort (Qty takes
     // about 13 s) kept the "Updating results" spinner up for about a minute before the error came (D-030).
     retry: false,
     enabled,
   })
+
+  return withBackgroundOnly(query)
 }

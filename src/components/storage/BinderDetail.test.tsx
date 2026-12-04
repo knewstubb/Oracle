@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BinderDetail } from './BinderDetail'
 import type { StorageCopy } from '@/lib/storage/copies'
@@ -41,5 +41,26 @@ describe('BinderDetail paging', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sort by qty' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sort by qty' }))
     expect(names().slice(0, 2)).toEqual(['Zebra', 'Zebra'])
+  })
+
+  it('loads the next batch when the end of the list nears, and a sort change goes back to the first batch', async () => {
+    const callbacks: Array<(e: Array<{ isIntersecting: boolean }>) => void> = []
+    vi.stubGlobal('IntersectionObserver', class {
+      cb: (e: Array<{ isIntersecting: boolean }>) => void
+      constructor(cb: (e: Array<{ isIntersecting: boolean }>) => void) { this.cb = cb }
+      observe() { callbacks.push(this.cb) }
+      disconnect() { const i = callbacks.indexOf(this.cb); if (i >= 0) callbacks.splice(i, 1) }
+    })
+    render(<QueryClientProvider client={new QueryClient()}><BinderDetail kind="location" locationId={1} /></QueryClientProvider>)
+    await waitFor(() => expect(names()).toHaveLength(100))
+    expect(screen.getByText('Showing 100 of 102 cards')).toBeTruthy()
+
+    act(() => { callbacks.forEach((cb) => cb([{ isIntersecting: true }])) })
+    await waitFor(() => expect(names()).toHaveLength(102))
+    expect(new Set(names()).size).toBe(101) // two Zebras share a name; no copy is listed twice
+    expect(screen.getByText('End of list')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by price' }))
+    await waitFor(() => expect(names()).toHaveLength(100))
   })
 })

@@ -9,6 +9,7 @@ import { frontFace, parseTypeLine } from '@/lib/type-line'
 import type { PrintingRowResponse } from '@/lib/collection-printing-utils'
 import type { PrintingSortField, SortDirection } from '@/lib/collection-filters'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { LoadMoreSentinel } from '@/components/LoadMoreSentinel'
 import { MobileCardPreview } from '@/components/MobileCardPreview'
 import {
   showCardPreview,
@@ -25,6 +26,10 @@ export interface PrintingListViewProps {
   onSort: (field: PrintingSortField) => void
   /** Roll up on: each row is one card (all printings combined) and the price column is the total value. */
   rolledUp?: boolean
+  /** Lazy loading: more rows exist on the server; the sentinel under the list asks for the next batch near the bottom. */
+  hasMore?: boolean
+  loadingMore?: boolean
+  onLoadMore?: () => unknown
 }
 
 /* ─── Column Widths ─────────────────────────────────────────────────── */
@@ -149,6 +154,9 @@ export function PrintingListView({
   sortDirection,
   onSort,
   rolledUp = false,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
 }: PrintingListViewProps) {
   const priceLabel = rolledUp ? 'Value' : 'Price'
   const isMobile = useIsMobile()
@@ -405,6 +413,9 @@ export function PrintingListView({
               )
             })}
           </div>
+        )}
+        {rows.length > 0 && onLoadMore && (
+          <LoadMoreSentinel hasMore={hasMore} loading={loadingMore} onLoadMore={() => void onLoadMore()} />
         )}
       </div>
       

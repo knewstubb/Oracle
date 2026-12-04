@@ -68,6 +68,11 @@ describe('sortCopies', () => {
     expect(sortCopies(list, 'price', 'asc').map((x) => x.cardName)).toEqual(['C', 'B', 'A'])
     expect(sortCopies(list, 'price', 'desc').map((x) => x.cardName)).toEqual(['B', 'C', 'A'])
   })
+  it('sorts by qty (copies of the same card), ties by name, either direction', () => {
+    const list = [c(1, 'B'), c(2, 'A'), c(3, 'C'), c(4, 'C'), c(5, 'C'), c(6, 'B')]
+    expect(sortCopies(list, 'qty', 'asc').map((x) => x.physicalCopyId)).toEqual([2, 1, 6, 3, 4, 5])
+    expect(sortCopies(list, 'qty', 'desc').map((x) => x.physicalCopyId)).toEqual([3, 4, 5, 1, 6, 2])
+  })
   it('sorts colourless, then mono, then more colours', () => {
     expect(colourSortValue([]) < colourSortValue(['W']) && colourSortValue(['W']) < colourSortValue(['U']) && colourSortValue(['G']) < colourSortValue(['W', 'U'])).toBe(true)
   })

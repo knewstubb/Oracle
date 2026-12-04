@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { AddToPicklistProvider, AddAllBar } from '@/components/AddToPicklist'
 import { BinderCardTable, type BinderKind } from './BinderCardTable'
 import { NO_LOCATION_LABEL } from './binder-rail-items'
+import { qtyByCardName, sortCopies, type SortDir, type SortKey } from '@/lib/storage/copy-actions'
 import type { StorageCopy } from '@/lib/storage/copies'
 
 // ---------------------------------------------------------------------------
@@ -43,6 +44,7 @@ function StorageDetail({ kind, locationId }: { kind: BinderKind; locationId: num
 
   const [searchQuery, setSearchQuery] = useState('')
   const [viewMode, setViewMode] = useState<ViewMode>('list')
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'name', dir: 'asc' })
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
   const { data, isLoading, isError, refetch } = useQuery<LocationDetail>({
@@ -70,9 +72,15 @@ function StorageDetail({ kind, locationId }: { kind: BinderKind; locationId: num
     )
   }, [data?.copies, searchQuery])
 
+  // Qty counts every copy in the binder; sort runs over the whole filtered list, then we page.
+  const qtyByName = useMemo(() => qtyByCardName(data?.copies ?? []), [data?.copies])
+  const sortedCopies = useMemo(
+    () => sortCopies(filteredCopies, sort.key, sort.dir, qtyByName),
+    [filteredCopies, sort, qtyByName]
+  )
   const visibleCopies = useMemo(
-    () => filteredCopies.slice(0, visibleCount),
-    [filteredCopies, visibleCount]
+    () => sortedCopies.slice(0, visibleCount),
+    [sortedCopies, visibleCount]
   )
   const remaining = filteredCopies.length - visibleCopies.length
   const showMore = remaining > 0 && (
@@ -250,7 +258,7 @@ function StorageDetail({ kind, locationId }: { kind: BinderKind; locationId: num
           ) : (
             /* ─── List View: the same table as the deck List view ─── */
             <div className="p-4">
-              <BinderCardTable copies={visibleCopies} kind={kind} currentLocationId={locationId} showAddToPicklist={isUnsorted} />
+              <BinderCardTable copies={visibleCopies} sort={sort} onSortChange={(s) => { setSort(s); setVisibleCount(PAGE_SIZE) }} qtyByName={qtyByName} kind={kind} currentLocationId={locationId} showAddToPicklist={isUnsorted} />
               {showMore}
             </div>
           )}

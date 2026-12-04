@@ -124,7 +124,7 @@ export function summariseResults(action: CopyActionRequest['action'], results: r
 
 // ---- Sorting ----------------------------------------------------------------------------------------------
 
-export type SortKey = 'name' | 'type' | 'printing' | 'price' | 'colour'
+export type SortKey = 'name' | 'type' | 'printing' | 'price' | 'colour' | 'qty'
 export type SortDir = 'asc' | 'desc'
 
 interface Sortable {
@@ -135,6 +135,13 @@ interface Sortable {
   priceUsd: number | null
   colorIdentity: string[]
   physicalCopyId: number
+}
+
+/** Copies of each card (by name) in the list. Qty is this count, so it must be taken over the whole binder, not one page. */
+export function qtyByCardName(copies: readonly { cardName: string }[]): Map<string, number> {
+  const m = new Map<string, number>()
+  for (const c of copies) m.set(c.cardName, (m.get(c.cardName) ?? 0) + 1)
+  return m
 }
 
 const COLOUR_ORDER = ['W', 'U', 'B', 'R', 'G']
@@ -154,7 +161,9 @@ export function typeSortValue(typeLine: string | null): string {
  * Sorts a copy of the list. Ties always fall back to name, then copy id, so the order is stable.
  * Cards with no price sort last whichever way the price is sorted.
  */
-export function sortCopies<T extends Sortable>(copies: readonly T[], key: SortKey, dir: SortDir): T[] {
+export function sortCopies<T extends Sortable>(
+  copies: readonly T[], key: SortKey, dir: SortDir, qty: ReadonlyMap<string, number> = qtyByCardName(copies),
+): T[] {
   const sign = dir === 'asc' ? 1 : -1
   const byName = (a: T, b: T) => a.cardName.localeCompare(b.cardName) || a.physicalCopyId - b.physicalCopyId
   return [...copies].sort((a, b) => {
@@ -170,6 +179,9 @@ export function sortCopies<T extends Sortable>(copies: readonly T[], key: SortKe
         break
       case 'colour':
         c = colourSortValue(a.colorIdentity).localeCompare(colourSortValue(b.colorIdentity))
+        break
+      case 'qty':
+        c = (qty.get(a.cardName) ?? 1) - (qty.get(b.cardName) ?? 1)
         break
       case 'price': {
         if (a.priceUsd === null && b.priceUsd === null) return byName(a, b)

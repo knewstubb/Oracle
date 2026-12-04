@@ -21,7 +21,7 @@ import { DeckPickerPopover, type ValidDeck } from '@/components/DeckPickerPopove
 import { AddOneButton } from '@/components/AddToPicklist'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { formatPrice } from '@/lib/collection-printing-utils'
-import { sortCopies, type SortDir, type SortKey } from '@/lib/storage/copy-actions'
+import { qtyByCardName, sortCopies, type SortDir, type SortKey } from '@/lib/storage/copy-actions'
 import type { StorageCopy } from '@/lib/storage/copies'
 import { ACTION_BUTTON_CLASS, BinderPickerPopover } from './BinderPickerPopover'
 import { BinderBulkBar } from './BinderBulkBar'
@@ -32,6 +32,7 @@ import { useStorageOverview } from './useStorageOverview'
 export type BinderKind = 'location' | 'none' | 'hand' | 'missing'
 
 const COL = {
+  qty: { width: 40 },
   type: { width: 130, cls: 'hidden lg:inline' },
   printing: { width: 160, cls: 'hidden md:inline-flex' },
   condition: { width: 72, cls: 'hidden xl:inline' },
@@ -47,26 +48,38 @@ export function BinderCardTable({
   kind = 'location',
   currentLocationId = null,
   showAddToPicklist = false,
+  sort,
+  onSortChange,
+  qtyByName,
 }: {
   copies: readonly StorageCopy[]
   kind?: BinderKind
   currentLocationId?: number | null
   showAddToPicklist?: boolean
+  /** Controlled sort: the parent sorts the whole binder before paging; leave unset to sort `copies` here. */
+  sort?: { key: SortKey; dir: SortDir }
+  onSortChange?: (sort: { key: SortKey; dir: SortDir }) => void
+  /** Copies per card across the whole binder (not just `copies`). */
+  qtyByName?: ReadonlyMap<string, number>
 }) {
-  const [sortKey, setSortKey] = useState<SortKey>('name')
-  const [sortDir, setSortDir] = useState<SortDir>('asc')
+  const [ownSort, setOwnSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'name', dir: 'asc' })
+  const { key: sortKey, dir: sortDir } = sort ?? ownSort
+  const setSortState = onSortChange ?? setOwnSort
+  const setSortKey = (key: SortKey) => setSortState({ key, dir: 'asc' })
+  const setSortDir = (f: (d: SortDir) => SortDir) => setSortState({ key: sortKey, dir: f(sortDir) })
+  const qty = useMemo(() => qtyByName ?? qtyByCardName(copies), [qtyByName, copies])
   const [picked, setSelected] = useState<ReadonlySet<number>>(new Set())
   const overview = useStorageOverview()
   const binders = useMemo(
     () => (overview.data?.locations ?? []).filter((l) => l.id !== currentLocationId),
     [overview.data, currentLocationId],
   )
-  const rows = useMemo(() => sortCopies(copies, sortKey, sortDir), [copies, sortKey, sortDir])
+  const rows = useMemo(() => sortCopies(copies, sortKey, sortDir, qty), [copies, sortKey, sortDir, qty])
   const actionsWidth = ACTIONS_WIDTH[kind] + (showAddToPicklist ? 90 : 0)
 
   const toggleSort = (key: SortKey) => {
     if (key === sortKey) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
-    else { setSortKey(key); setSortDir('asc') }
+    else setSortKey(key)
   }
   const toggleOne = (id: number, on: boolean) =>
     setSelected((prev) => { const n = new Set(prev); if (on) n.add(id); else n.delete(id); return n })
@@ -87,7 +100,7 @@ export function BinderCardTable({
             indeterminate={!allSelected && selected.size > 0}
             onCheckedChange={(on) => setSelected(on ? new Set(rows.map((r) => r.physicalCopyId)) : new Set())}
           />
-          <span className="w-4 shrink-0" aria-hidden="true" />
+          <SortHeading label="Qty" k="qty" width={COL.qty.width} right sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
           <SortHeading label="Name" k="name" className="min-w-0 flex-1" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
           <SortHeading label="Type" k="type" className={COL.type.cls} width={COL.type.width} sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
           <SortHeading label="Printing" k="printing" className={COL.printing.cls} width={COL.printing.width} sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
@@ -104,9 +117,10 @@ export function BinderCardTable({
             aria-label="Sort by"
             className="min-h-11 rounded-md border border-[var(--border-default)] bg-card px-2 text-[length:var(--fs-sm)] text-foreground"
             value={sortKey}
-            onChange={(e) => { setSortKey(e.target.value as SortKey); setSortDir('asc') }}
+            onChange={(e) => setSortKey(e.target.value as SortKey)}
           >
             <option value="name">Name</option>
+            <option value="qty">Qty</option>
             <option value="type">Type</option>
             <option value="printing">Printing</option>
             <option value="price">Price</option>
@@ -121,6 +135,7 @@ export function BinderCardTable({
             <BinderCardRow
               key={copy.physicalCopyId}
               copy={copy}
+              qty={qty.get(copy.cardName) ?? 1}
               kind={kind}
               binders={binders}
               actionsWidth={actionsWidth}
@@ -172,9 +187,10 @@ function SortHeading({
 }
 
 function BinderCardRow({
-  copy, kind, binders, actionsWidth, selected, onSelect, showAddToPicklist,
+  copy, qty, kind, binders, actionsWidth, selected, onSelect, showAddToPicklist,
 }: {
   copy: StorageCopy
+  qty: number
   kind: BinderKind
   binders: readonly import('./binder-rail-items').OverviewLocation[]
   actionsWidth: number
@@ -194,7 +210,7 @@ function BinderCardRow({
     <>
       <div role="listitem" className={`${CARD_LIST_ROW_CLASS} max-sm:flex-wrap max-sm:py-1`}>
         <Checkbox aria-label={`Select ${copy.cardName}`} checked={selected} onCheckedChange={(on) => onSelect(!!on)} />
-        <span className="w-4 shrink-0 text-right text-[length:var(--fs-xs)] text-muted-foreground">1</span>
+        <span className="shrink-0 text-right text-[length:var(--fs-xs)] tabular-nums text-muted-foreground" style={{ width: COL.qty.width }} aria-label={`${qty} in this binder`}>{qty}</span>
 
         <div className="min-w-0 flex-1">
           <button

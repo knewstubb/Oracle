@@ -181,6 +181,9 @@ export function useCollectionRollup(params: CollectionRollupParams = {}) {
     isFetchingNextPage: rollupQuery.isFetchingNextPage,
     fetchNextPage: rollupQuery.fetchNextPage,
     error: rollupQuery.error,
+    isPlaceholderData: rollupQuery.isPlaceholderData,
+    isFetchNextPageError: rollupQuery.isFetchNextPageError,
+    refetch: rollupQuery.refetch,
     expand,
   }
 }

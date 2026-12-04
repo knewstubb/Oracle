@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase'
+import { mapInChunks, readAllRanges } from '@/lib/batched-reads'
 import { getLastRefreshTimestamp, isPriceDataStale } from '@/lib/price-store'
 import { requireAuth } from '@/lib/auth'
 import { asViewClient, colourOrExpression, matchingFactlessCopyIds, parseColourFilter } from '@/lib/collection-colour-filter'
@@ -125,36 +126,37 @@ async function sortCardIds(
   sortDir: 'asc' | 'desc'
 ): Promise<number[]> {
   const wanted = new Set(ids)
-  const copies: Array<{ card_id: number; printing_id: string | null; finish: string | null; created_at: string | null }> = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from('user_copies')
-      .select('card_id, printing_id, finish, created_at')
-      .eq('user_id', userId)
-      .eq('is_proxy', isProxy)
-      .order('id', { ascending: true })
-      .range(from, from + 999)
-    if (error) throw error
-    for (const c of data ?? []) if (wanted.has(c.card_id)) copies.push(c)
-    if ((data ?? []).length < 1000) break
-  }
+  type SortCopy = { card_id: number; printing_id: string | null; finish: string | null; created_at: string | null }
+  const copies = (
+    await readAllRanges<SortCopy>(async (from, to, withCount) => {
+      const r = await supabase
+        .from('user_copies')
+        .select('card_id, printing_id, finish, created_at', withCount ? { count: 'exact' } : undefined)
+        .eq('user_id', userId)
+        .eq('is_proxy', isProxy)
+        .order('id', { ascending: true })
+        .range(from, to)
+      return { data: r.data, error: r.error, count: r.count }
+    })
+  ).filter((c) => wanted.has(c.card_id))
 
   const prices = new Map<string, { usd: number | null; foil: number | null; rarity: string }>()
   if (sort === 'price' || sort === 'rarity') {
     const printingIds = [...new Set(copies.map((c) => c.printing_id).filter(Boolean) as string[])]
-    for (let i = 0; i < printingIds.length; i += 200) {
+    const printings = await mapInChunks(printingIds, 200, async (chunk) => {
       const { data, error } = await supabase
         .from('ref_printings')
         .select('scryfall_id, rarity, price_usd, price_usd_foil')
-        .in('scryfall_id', printingIds.slice(i, i + 200))
+        .in('scryfall_id', chunk)
       if (error) throw error
-      for (const r of data ?? []) {
-        prices.set(r.scryfall_id, {
-          usd: r.price_usd != null ? Number(r.price_usd) : null,
-          foil: r.price_usd_foil != null ? Number(r.price_usd_foil) : null,
-          rarity: (r.rarity ?? '').toLowerCase(),
-        })
-      }
+      return data ?? []
+    })
+    for (const r of printings) {
+      prices.set(r.scryfall_id, {
+        usd: r.price_usd != null ? Number(r.price_usd) : null,
+        foil: r.price_usd_foil != null ? Number(r.price_usd_foil) : null,
+        rarity: (r.rarity ?? '').toLowerCase(),
+      })
     }
   }
 
@@ -315,19 +317,19 @@ export async function GET(request: NextRequest) {
     } else if (!colourFilter && !basicOnly && !tagFilter) {
       // Status filter and/or a non-name sort: list the user's cards in name order (ids only), keep those with a chosen status, then page.
       const statusIds = statusFilter ? await loadCardIdsWithStatus(supabase, userId, statusFilter, isProxyFilter) : null
-      const ordered: number[] = []
-      for (let from = 0; ; from += 1000) {
-        let q = supabase
-          .from('user_cards')
-          .select('id')
-          .eq('user_id', userId)
-        q = applyFilters(q)
-        const r = await q.order(sortColumn, { ascending }).order('id', { ascending: true }).range(from, from + 999)
-        if (r.error) throw r.error
-        const got = (r.data ?? []) as Array<{ id: number }>
-        for (const g of got) if (!statusIds || statusIds.has(g.id)) ordered.push(g.id)
-        if (got.length < 1000) break
-      }
+      const ordered = (
+        await readAllRanges<{ id: number }>(async (from, to, withCount) => {
+          let q = supabase
+            .from('user_cards')
+            .select('id', withCount ? { count: 'exact' } : undefined)
+            .eq('user_id', userId)
+          q = applyFilters(q)
+          const r = await q.order(sortColumn, { ascending }).order('id', { ascending: true }).range(from, to)
+          return { data: r.data as Array<{ id: number }> | null, error: r.error, count: r.count }
+        })
+      )
+        .filter((g) => !statusIds || statusIds.has(g.id))
+        .map((g) => g.id)
       totalCount = ordered.length
       cards = await loadPageCards((await orderCardIds(ordered)).slice(offset, offset + pageSize))
     } else {

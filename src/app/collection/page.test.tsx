@@ -792,6 +792,30 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*200\s*of\s*300/))
   })
 
+  it('a failed next batch keeps the loaded rows with a notice, does not retry on its own, and Try again loads it', async () => {
+    const ok = paginatedPrintingsHandler(3)
+    let failPage2 = true
+    printingsHandler = (call) =>
+      call.searchParams.get('page') === '2' && failPage2
+        ? Promise.resolve(jsonResponse({ error: 'Failed to load collection data' }, false))
+        : ok(call)
+    localStorageMock.setItem('oracle:collection:viewMode', 'list')
+    renderPage()
+    await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*100\s*of\s*300/))
+
+    act(() => { triggerIntersect() })
+    await screen.findByText(/Couldn.t load the latest collection data/)
+    expect(screen.queryByText('Failed to load collection data.')).not.toBeInTheDocument()
+    expect(document.body.textContent).toMatch(/Showing\s*100\s*of\s*300/)
+    act(() => { triggerIntersect() })
+    expect(printingCalls().filter((c) => c.searchParams.get('page') === '2')).toHaveLength(1)
+
+    failPage2 = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*200\s*of\s*300/))
+    expect(screen.queryByText(/Couldn.t load the latest collection data/)).not.toBeInTheDocument()
+  })
+
   it('lazy loading: grid view loads the next batch too, and a sort change starts again from batch 1', async () => {
     rollupHandler = paginatedRollupHandler(3)
     localStorageMock.setItem('oracle:collection:viewMode', 'grid')

@@ -16,7 +16,11 @@ export interface CollectionPrintingsResponse {
   pageSize: number
   lastPriceRefresh: string | null
   isPriceStale: boolean
+  /** Sent back with the next batch so the server cuts it from the same listing as batch 1. */
+  snapshot?: string
 }
+
+type PageParam = { page: number; snapshot?: string }
 
 // ---------------------------------------------------------------------------
 // Batch params (the server still pages; the hook loads the next page on demand)
@@ -90,10 +94,11 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}) {
 
   const query = useInfiniteQuery({
     queryKey: ['collection', 'printings', pageSize, search, sort, sortDir, colors.join(','), colorMode, includeProxies, rollup, basic, tags.join(','), tagsMatch, statuses.join(',')],
-    initialPageParam: 1,
+    initialPageParam: { page: 1 } as PageParam,
     queryFn: async ({ signal, pageParam }): Promise<CollectionPrintingsResponse> => {
       const qs = new URLSearchParams(baseParams)
-      qs.set('page', String(pageParam))
+      qs.set('page', String(pageParam.page))
+      if (pageParam.snapshot) qs.set('snapshot', pageParam.snapshot)
       // signal: a request that is no longer wanted (the filter changed again) is cancelled
       const res = await fetch(`/api/collection/printings?${qs.toString()}`, { signal })
       if (!res.ok) {
@@ -103,7 +108,7 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}) {
     },
     getNextPageParam: (last, all) => {
       const loaded = all.reduce((n, p) => n + p.rows.length, 0)
-      return last.rows.length > 0 && loaded < last.totalCount ? last.page + 1 : undefined
+      return last.rows.length > 0 && loaded < last.totalCount ? { page: last.page + 1, snapshot: last.snapshot } : undefined
     },
     select: (d) => mergePages<PrintingRowResponse, CollectionPrintingsResponse>(d.pages, (r) => `${r.id}-${r.isFoil}-${r.isProxy}`),
     staleTime: 5 * 60 * 1000, // 5 min — collection data is relatively stable

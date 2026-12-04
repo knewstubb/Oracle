@@ -342,6 +342,43 @@ describe('GET /api/collection/printings — roll up (one row per card)', () => {
   })
 })
 
+describe('GET /api/collection/printings — later batches reuse batch 1 (no full re-read per batch)', () => {
+  beforeEach(() => {
+    queues = {}
+    orCalls = []
+    clearFactlessCopyCache()
+    mockAuthResult = { id: 'user-123' }
+    mockGetLastRefreshTimestamp.mockResolvedValue(null)
+    mockIsPriceDataStale.mockResolvedValue(false)
+  })
+
+  const card = (id: number, name: string) => ({
+    id, card_id: id, printing_id: `p-${id}`, finish: 'nonfoil', is_proxy: false, created_at: null,
+    user_cards: { card_name: name, oracle_id: `o-${id}` },
+  })
+  const printing = (id: number) => ({
+    scryfall_id: `p-${id}`, set_code: 's', set_name: 'Set', rarity: 'common', collector_number: '1',
+    type_line: 'Artifact', color_identity: [], mana_cost: null, price_usd: id, price_usd_foil: null,
+  })
+
+  it('Roll up batch 2 with batch 1\'s snapshot reads no copies again; a missing snapshot reads fresh', async () => {
+    queue('user_copies', { data: [card(1, 'Arcane Signet'), card(2, 'Sol Ring')], error: null, count: 2 })
+    queue('ref_printings', { data: [printing(1), printing(2)], error: null })
+    const first = await (await callGET({ rollup: 'true', sort: 'price', pageSize: '1' })).json()
+    expect(first.rows.map((r: { cardName: string }) => r.cardName)).toEqual(['Arcane Signet'])
+    expect(first.snapshot).toEqual(expect.any(String))
+
+    // Nothing queued for user_copies: a re-read would find an empty collection.
+    const second = await (await callGET({ rollup: 'true', sort: 'price', pageSize: '1', page: '2', snapshot: first.snapshot })).json()
+    expect(second).toMatchObject({ totalCount: 2, snapshot: first.snapshot })
+    expect(second.rows.map((r: { cardName: string }) => r.cardName)).toEqual(['Sol Ring'])
+
+    // Another filter cannot borrow it: it reads fresh (here: nothing).
+    const other = await (await callGET({ rollup: 'true', sort: 'price', pageSize: '1', page: '2', snapshot: first.snapshot, includeProxies: 'true' })).json()
+    expect(other.totalCount).toBe(0)
+  })
+})
+
 describe('GET /api/collection/printings — sorting runs over every page', () => {
   beforeEach(() => {
     queues = {}

@@ -145,7 +145,7 @@ export default function CollectionPage() {
   }, [])
 
   // ─── Fetch rollup data via hook (server-side paginated) ────────
-  const { data: rollupData, rows, totalCount, lastPriceRefresh, isPriceStale, isLoading, isFetching, error, expand, hasNextPage, isFetchingNextPage, fetchNextPage } =
+  const { data: rollupData, rows, totalCount, lastPriceRefresh, isPriceStale, isLoading, isFetching, error, isPlaceholderData, isFetchNextPageError, refetch, expand, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useCollectionRollup({
       tab: 'collection',
       pageSize: 50,
@@ -170,6 +170,9 @@ export default function CollectionPage() {
     hasNextPage: printingHasNextPage,
     isFetchingNextPage: printingIsFetchingNextPage,
     fetchNextPage: fetchNextPrintingPage,
+    isPlaceholderData: printingIsPlaceholderData,
+    isFetchNextPageError: printingIsFetchNextPageError,
+    refetch: refetchPrintings,
   } = useCollectionPrintings({
     pageSize: 100,
     search: searchQuery,
@@ -211,6 +214,17 @@ export default function CollectionPage() {
   // ─── Derived state ─────────────────────────────────────────────
   const activeIsLoading = isPrintingView ? printingLoading : isLoading
   const activeError = isPrintingView ? printingError : error
+  // A failed refresh or next batch keeps the rows already shown (with a notice); only a failure with nothing
+  // valid to show (first load, or a new filter whose first batch failed) replaces the list with the error.
+  const activeIsPlaceholder = isPrintingView ? printingIsPlaceholderData : isPlaceholderData
+  // Loading the next batch must not cancel a refresh that is still running (the refresh is then started again
+  // from batch 1, and the server keeps working on the cancelled one), so it waits for it to finish.
+  const loadMorePrintings = useCallback(() => fetchNextPrintingPage({ cancelRefetch: false }), [fetchNextPrintingPage])
+  const loadMoreGrid = useCallback(() => fetchNextPage({ cancelRefetch: false }), [fetchNextPage])
+  const retryActive = useCallback(() => {
+    if (isPrintingView) void (printingIsFetchNextPageError ? loadMorePrintings() : refetchPrintings())
+    else void (isFetchNextPageError ? loadMoreGrid() : refetch())
+  }, [isPrintingView, printingIsFetchNextPageError, loadMorePrintings, refetchPrintings, isFetchNextPageError, loadMoreGrid, refetch])
   const activeIsPriceStale = isPrintingView
     ? (printingData?.isPriceStale ?? false)
     : isPriceStale
@@ -228,6 +242,7 @@ export default function CollectionPage() {
   // this is `false` only during preference resolution, the very first active
   // fetch, and a first-fetch failure — never a confirmed empty result.
   const hasActiveData = viewResolved && (isPrintingView ? printingData !== undefined : rollupData !== undefined)
+  const keepRowsOnError = !!activeError && hasActiveData && !activeIsPlaceholder
 
   // Counts for UI display
   // Use the appropriate total count based on which view is active
@@ -388,7 +403,8 @@ export default function CollectionPage() {
                 <Loader2 className="size-8 animate-spin text-[var(--ring)]" aria-hidden="true" />
               </div>
             )}
-            {activeError ? (
+            {keepRowsOnError && <RefreshFailedNotice onRetry={retryActive} />}
+            {activeError && !keepRowsOnError ? (
               <ErrorState onRetry={() => window.location.reload()} />
             ) : !viewResolved || (isPrintingView ? (printingLoading && printingRows.length === 0) : (isLoading && rows.length === 0)) ? (
               // Before view resolution, or on first load of the active view
@@ -410,9 +426,9 @@ export default function CollectionPage() {
                     sortDirection={printingSortDirection}
                     onSort={handlePrintingSort}
                     rolledUp={rollup}
-                    hasMore={!!printingHasNextPage}
-                    loadingMore={printingIsFetchingNextPage}
-                    onLoadMore={fetchNextPrintingPage}
+                    hasMore={!!printingHasNextPage && !printingError}
+                    loadingMore={printingIsFetchingNextPage || printingIsFetching}
+                    onLoadMore={loadMorePrintings}
                   />
                 </div>
               )
@@ -426,7 +442,7 @@ export default function CollectionPage() {
               ) : (
                 <div key={listKey} className={cn("flex-1 overflow-y-auto p-4", isFetching && "opacity-70 transition-opacity")}>
                   <CollectionGridView rows={rows} onExpand={expandSubgroups} />
-                  <LoadMoreSentinel hasMore={!!hasNextPage} loading={isFetchingNextPage} onLoadMore={() => void fetchNextPage()} />
+                  <LoadMoreSentinel hasMore={!!hasNextPage && !error} loading={isFetchingNextPage || isFetching} onLoadMore={() => void loadMoreGrid()} />
                 </div>
               )
             )}
@@ -557,6 +573,28 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
         }}
       >
         Retry
+      </button>
+    </div>
+  )
+}
+
+/* ─── Refresh failed (rows kept) ─────────────────────────────────────── */
+
+function RefreshFailedNotice({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[rgba(204,56,56,0.12)] px-4 py-2 text-[length:var(--fs-sm)]">
+      <span>Couldn&apos;t load the latest collection data. The list below may be out of date or incomplete.</span>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="shrink-0 rounded-md px-3 py-1 transition-colors"
+        style={{
+          background: 'rgba(113,56,204,0.12)',
+          color: 'var(--accent-primary-text)',
+          border: '0.5px solid rgba(113,56,204,0.3)',
+        }}
+      >
+        Try again
       </button>
     </div>
   )

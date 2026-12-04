@@ -20,6 +20,8 @@ import {
 import { hasSupertype, parseTypeLine } from '@/lib/type-line'
 import { InvalidTagFilter, loadTagFilterOracleIds, parseTagFilter } from '@/lib/collection-tag-filter'
 import { InvalidStatusFilter, loadCardIdsWithStatus, parseStatusFilter } from '@/lib/collection-status-filter'
+import { mapInChunks, readAllRanges } from '@/lib/batched-reads'
+import { createListingSnapshots } from '@/lib/listing-snapshots'
 import { NextRequest } from 'next/server'
 
 /**
@@ -61,6 +63,19 @@ interface CollectionPrintingsResponse {
   pageSize: number
   lastPriceRefresh: string | null
   isPriceStale: boolean
+  /** Send back as `snapshot` with the next batch so it is cut from the same listing (see listing-snapshots.ts). */
+  snapshot?: string
+}
+
+/** One matching copy in the name-sorted listing (identity columns only). */
+type ListedCopy = {
+  copy_id: number
+  card_id: number
+  oracle_id: string | null
+  printing_id: string | null
+  finish: string | null
+  is_proxy: boolean
+  card_name: string | null
 }
 
 /** A user_copies row joined to its owning user_cards row (card_name). */
@@ -102,6 +117,12 @@ interface DeckUsageRow {
 // ---------------------------------------------------------------------------
 
 /** Rarity ordering for server-side sort */
+const PRINTING_COLUMNS = 'scryfall_id, set_code, set_name, rarity, collector_number, type_line, color_identity, mana_cost, price_usd, price_usd_foil'
+
+/** Listings kept briefly so later batches of the same list do not read the whole collection again. */
+const fastListings = createListingSnapshots<ListedCopy[]>()
+const fullListings = createListingSnapshots<EnrichedCopy[]>()
+
 const RARITY_ORDER: Record<string, number> = {
   mythic: 4,
   rare: 3,
@@ -132,6 +153,14 @@ export async function GET(request: NextRequest) {
   const basicOnly = searchParams.get('basic') === 'true'
   const includeProxies = searchParams.get('includeProxies') === 'true'
   const rollup = searchParams.get('rollup') === 'true'
+  // Batch 1 always reads fresh; later batches may reuse batch 1's listing.
+  const snapshotParam = page > 1 ? searchParams.get('snapshot') : null
+  // Everything that changes which copies are listed (not the page, the batch size, the sort or the snapshot).
+  const listingKey = JSON.stringify(
+    [...searchParams.entries()]
+      .filter(([k]) => !['page', 'pageSize', 'snapshot', 'sort', 'sortDir'].includes(k))
+      .sort(([a], [b]) => a.localeCompare(b))
+  )
   let tagFilter: ReturnType<typeof parseTagFilter>
   try {
     tagFilter = parseTagFilter(searchParams.get('tags'), searchParams.get('tagsMatch'))
@@ -178,29 +207,20 @@ export async function GET(request: NextRequest) {
       // of rows. So every matching copy is listed (identity columns only, in batches), grouped into rows, ordered and
       // paged here; only the page's copies are then read in full. Tag and status filters (which the database cannot
       // apply to this view) are applied while listing.
-      const tagged = tagFilter ? await loadTagFilterOracleIds(tagFilter) : null
-      const statusIds = statusFilter ? await loadCardIdsWithStatus(supabase, userId, statusFilter, false) : null
-      type ListedCopy = {
-        copy_id: number
-        card_id: number
-        oracle_id: string | null
-        printing_id: string | null
-        finish: string | null
-        is_proxy: boolean
-        card_name: string | null
-      }
-      const listed: ListedCopy[] = []
-      for (let from = 0; ; from += 1000) {
-        const r = await filteredView('copy_id, card_id, oracle_id, printing_id, finish, is_proxy, card_name', false).range(from, from + 999)
-        if (r.error) throw r.error
-        const got = (r.data ?? []) as ListedCopy[]
-        for (const g of got) {
-          if (tagged && !(g.oracle_id && tagged.has(g.oracle_id))) continue
-          if (statusIds && !statusIds.has(g.card_id)) continue
-          listed.push(g)
-        }
-        if (got.length < 1000) break
-      }
+      // Later batches reuse batch 1's listing (see listing-snapshots.ts) instead of reading the whole list again.
+      const listing = fastListings.get(userId, listingKey, snapshotParam, async () => {
+        const [tagged, statusIds, all] = await Promise.all([
+          tagFilter ? loadTagFilterOracleIds(tagFilter) : null,
+          statusFilter ? loadCardIdsWithStatus(supabase, userId, statusFilter, false) : null,
+          readAllRanges<ListedCopy>(async (from, to, withCount) => {
+            const r = await filteredView('copy_id, card_id, oracle_id, printing_id, finish, is_proxy, card_name', withCount).range(from, to)
+            return { data: r.data as ListedCopy[] | null, error: r.error, count: r.count }
+          }),
+        ])
+        return all.filter((g) =>
+          (!tagged || (!!g.oracle_id && tagged.has(g.oracle_id))) && (!statusIds || statusIds.has(g.card_id)))
+      })
+      const listed = await listing.value
       const nameDir = sortDir === 'asc' ? 1 : -1
       const paged = pageCopiesByRow(
         listed,
@@ -231,6 +251,7 @@ export async function GET(request: NextRequest) {
           pageSize,
           lastPriceRefresh,
           isPriceStale: priceStale,
+          snapshot: listing.id,
         } as CollectionPrintingsResponse)
       }
 
@@ -241,7 +262,7 @@ export async function GET(request: NextRequest) {
         printingIds.length > 0
           ? supabase
               .from('ref_printings')
-              .select('scryfall_id, set_code, set_name, rarity, collector_number, type_line, color_identity, mana_cost, price_usd, price_usd_foil')
+              .select(PRINTING_COLUMNS)
               .in('scryfall_id', printingIds)
               .then(({ data }) => data || [])
           : Promise.resolve([]),
@@ -291,151 +312,20 @@ export async function GET(request: NextRequest) {
         pageSize,
         lastPriceRefresh,
         isPriceStale: priceStale,
+        snapshot: listing.id,
       } as CollectionPrintingsResponse)
     }
 
+    // ──── FALLBACK PATH: Roll up and the other sorts ────────────────
+    // These need printing data (set, rarity, price) for every matching copy before sorting, so the whole
+    // matching collection is read and enriched here. Later batches reuse batch 1's listing (see listing-snapshots.ts).
+    const listing = fullListings.get(userId, listingKey, snapshotParam, () =>
+      loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, tagFilter, statusFilter })
+    )
     const lastPriceRefresh = await getLastRefreshTimestamp()
     const priceStale = await isPriceDataStale(lastPriceRefresh)
-
-    // ──── FALLBACK PATH: Other sorts or color filters ────────────────
-    // For price/rarity/setCode sorts or color filters, we need ref_printings data
-    // which requires fetching all copies first, then enriching and sorting
-    
-    // If search is provided, first get matching card_ids from user_cards
-    let matchingCardIds: number[] | null = null
-    if (search) {
-      const { data: matchingCards } = await supabase
-        .from('user_cards')
-        .select('id')
-        .eq('user_id', userId)
-        .ilike('card_name', `%${search}%`)
-      matchingCardIds = matchingCards?.map(c => c.id) || []
-      
-      // If no cards match search, return empty result
-      if (matchingCardIds.length === 0) {
-        return Response.json({
-          rows: [],
-          totalCount: 0,
-          page,
-          pageSize,
-          lastPriceRefresh,
-          isPriceStale: priceStale,
-        } as CollectionPrintingsResponse)
-      }
-    }
-    
-    // Fetch ALL matching copies in batches to avoid Supabase 1000-row limit
-    const BATCH_SIZE = 1000
-    const allCopiesRaw: UserCopyWithCardName[] = []
-    let batchOffset = 0
-    let hasMore = true
-    
-    while (hasMore) {
-      const batchQuery = supabase
-        .from('user_copies')
-        .select(`
-          id,
-          card_id,
-          printing_id,
-          finish,
-          is_proxy,
-          created_at,
-          user_cards!user_copies_card_id_fkey (
-            card_name,
-            oracle_id
-          )
-        `, { count: batchOffset === 0 ? 'exact' : undefined })
-        .eq('user_id', userId)
-        .range(batchOffset, batchOffset + BATCH_SIZE - 1)
-      
-      // Apply same filters
-      let filteredQuery = batchQuery
-      if (matchingCardIds) {
-        filteredQuery = filteredQuery.in('card_id', matchingCardIds)
-      }
-      if (!includeProxies) {
-        filteredQuery = filteredQuery.eq('is_proxy', false)
-      }
-      
-      const { data: batchData, error: batchErr } = await filteredQuery
-      
-      if (batchErr) throw batchErr
-      
-      if (batchData && batchData.length > 0) {
-        allCopiesRaw.push(...batchData)
-        batchOffset += BATCH_SIZE
-        hasMore = batchData.length === BATCH_SIZE
-      } else {
-        hasMore = false
-      }
-    }
-
-    // Normalize results
-    const allCopies = allCopiesRaw.map((row) => {
-      const card = row.user_cards
-      return {
-        id: row.id,
-        card_id: row.card_id,
-        printing_id: row.printing_id,
-        finish: row.finish as 'nonfoil' | 'foil' | 'etched',
-        is_proxy: row.is_proxy,
-        created_at: row.created_at,
-        card_name: card?.card_name || '',
-        oracle_id: card?.oracle_id ?? null,
-      }
-    })
-
-    // Fetch scryfall data for ALL copies
-    const printingIds = [...new Set(allCopies.map((c) => c.printing_id).filter(Boolean) as string[])]
-
-    const scryfallRows = printingIds.length > 0
-      ? await (async () => {
-          const results: ScryfallPrintingRow[] = []
-          for (let i = 0; i < printingIds.length; i += 200) {
-            const batch = printingIds.slice(i, i + 200)
-            const { data } = await supabase
-              .from('ref_printings')
-              .select('scryfall_id, set_code, set_name, rarity, collector_number, type_line, color_identity, mana_cost, price_usd, price_usd_foil')
-              .in('scryfall_id', batch)
-            if (data) results.push(...data)
-          }
-          return results
-        })()
-      : []
-
-    const scryfallMap = buildScryfallMap(scryfallRows)
-
-    // Enrich copies with scryfall data
-    let enrichedCopies = allCopies.map((c) => {
-      const info = c.printing_id ? scryfallMap.get(c.printing_id) : undefined
-      const isFoilFinish = c.finish === 'foil' || c.finish === 'etched'
-      return {
-        ...c,
-        setCode: info?.setCode || '',
-        setName: info?.setName || '',
-        rarity: info?.rarity || null,
-        collectorNumber: info?.collectorNumber || null,
-        typeLine: info?.typeLine || null,
-        colorIdentity: info?.colorIdentity || [],
-        manaCost: info?.manaCost || null,
-        price: isFoilFinish ? (info?.priceUsdFoil ?? info?.priceUsd ?? null) : (info?.priceUsd ?? null),
-      }
-    })
-
-    // Apply color filter (same rule as the fast path: colourless = no colours)
-    const colourFilter = parseColourFilter(colors, colorMode)
-    if (colourFilter) {
-      enrichedCopies = enrichedCopies.filter((c) => matchesColourFilter(c.colorIdentity, colourFilter))
-    }
-    if (basicOnly) enrichedCopies = enrichedCopies.filter((c) => hasSupertype(parseTypeLine(c.typeLine), 'Basic', 'any'))
-    if (tagFilter) {
-      const tagged = await loadTagFilterOracleIds(tagFilter)
-      enrichedCopies = enrichedCopies.filter((c) => !!c.oracle_id && tagged.has(c.oracle_id))
-    }
-    if (statusFilter) {
-      const statusIds = await loadCardIdsWithStatus(supabase, userId, statusFilter, false)
-      enrichedCopies = enrichedCopies.filter((c) => statusIds.has(c.card_id))
-    }
+    // A copy: the sorts below reorder the list in place, and the listing is shared with later batches.
+    const enrichedCopies = [...(await listing.value)]
     const pageTotalCount = enrichedCopies.length
 
     if (pageTotalCount === 0) {
@@ -446,6 +336,7 @@ export async function GET(request: NextRequest) {
         pageSize,
         lastPriceRefresh,
         isPriceStale: priceStale,
+        snapshot: listing.id,
       } as CollectionPrintingsResponse)
     }
 
@@ -453,7 +344,6 @@ export async function GET(request: NextRequest) {
     // Rolled up and sorted over every matching copy first (without deck usage), so a card is never split across
     // pages; deck usage is then read for the page's copies only and the page's rows are rolled up again with it.
     if (rollup) {
-      type EnrichedCopy = (typeof enrichedCopies)[number]
       const cardKey = (c: EnrichedCopy) => c.oracle_id ?? `card:${c.card_id}`
       const toRaw = (c: EnrichedCopy, usage: ReturnType<typeof buildDeckUsageMap>): RawPhysicalCopy & { cardKey: string } => {
         const usedByDecks = Array.from(usage.get(c.id) ?? [], ([deckId, { deckName, role }]) => ({ deckId, deckName, role }))
@@ -516,6 +406,7 @@ export async function GET(request: NextRequest) {
         pageSize,
         lastPriceRefresh,
         isPriceStale: priceStale,
+        snapshot: listing.id,
       } as CollectionPrintingsResponse)
     }
 
@@ -654,6 +545,7 @@ export async function GET(request: NextRequest) {
       pageSize,
       lastPriceRefresh,
       isPriceStale: priceStale,
+      snapshot: listing.id,
     } as CollectionPrintingsResponse)
   } catch (error) {
     console.error('Failed to load collection printings:', error)
@@ -673,10 +565,9 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
 }
 
-/** Deck usage for any number of copies (read in batches). */
+/** Deck usage for any number of copies (read in batches, several at once). */
 async function loadDeckUsage(supabase: ReturnType<typeof createAdminClient>, userId: string, copyIds: number[]): Promise<DeckUsageRow[]> {
-  const out: DeckUsageRow[] = []
-  for (let i = 0; i < copyIds.length; i += 200) {
+  return mapInChunks(copyIds, 200, async (chunk) => {
     const { data, error } = await supabase
       .from('deck_cards')
       .select(`
@@ -688,9 +579,114 @@ async function loadDeckUsage(supabase: ReturnType<typeof createAdminClient>, use
       `)
       .eq('user_id', userId)
       .not('copy_id', 'is', null)
-      .in('copy_id', copyIds.slice(i, i + 200))
+      .in('copy_id', chunk)
     if (error) throw error
-    out.push(...((data ?? []) as unknown as DeckUsageRow[]))
+    return (data ?? []) as unknown as DeckUsageRow[]
+  })
+}
+
+/** A matching copy with the printing data the fallback sorts and Roll up need. */
+interface EnrichedCopy {
+  id: number
+  card_id: number
+  printing_id: string | null
+  finish: 'nonfoil' | 'foil' | 'etched'
+  is_proxy: boolean
+  created_at: string | null
+  card_name: string
+  oracle_id: string | null
+  setCode: string
+  setName: string
+  rarity: string | null
+  collectorNumber: string | null
+  typeLine: string | null
+  colorIdentity: string[]
+  manaCost: string | null
+  price: number | null
+}
+
+/**
+ * Every copy matching the filters, with its printing data. The search is applied by the database (through the
+ * card), so it has no row limit; the copies and their printings are read in batches several at a time.
+ */
+async function loadEnrichedCopies(
+  supabase: ReturnType<typeof createAdminClient>,
+  userId: string,
+  f: {
+    search: string
+    includeProxies: boolean
+    colors: string[]
+    colorMode: string
+    basicOnly: boolean
+    tagFilter: ReturnType<typeof parseTagFilter>
+    statusFilter: ReturnType<typeof parseStatusFilter>
+  }
+): Promise<EnrichedCopy[]> {
+  const [copiesRaw, tagged, statusIds] = await Promise.all([
+    readAllRanges<UserCopyWithCardName>(async (from, to, withCount) => {
+      // `!inner`: a copy is only listed when its card matches the search.
+      let q = supabase
+        .from('user_copies')
+        .select(`
+          id,
+          card_id,
+          printing_id,
+          finish,
+          is_proxy,
+          created_at,
+          user_cards!user_copies_card_id_fkey${f.search ? '!inner' : ''} (
+            card_name,
+            oracle_id
+          )
+        `, withCount ? { count: 'exact' } : undefined)
+        .eq('user_id', userId)
+      if (!f.includeProxies) q = q.eq('is_proxy', false)
+      if (f.search) q = q.ilike('user_cards.card_name', `%${escapeLike(f.search)}%`)
+      const r = await q.order('id', { ascending: true }).range(from, to)
+      return { data: r.data as unknown as UserCopyWithCardName[] | null, error: r.error, count: r.count }
+    }),
+    f.tagFilter ? loadTagFilterOracleIds(f.tagFilter) : null,
+    f.statusFilter ? loadCardIdsWithStatus(supabase, userId, f.statusFilter, false) : null,
+  ])
+
+  const printingIds = [...new Set(copiesRaw.map((c) => c.printing_id).filter(Boolean) as string[])]
+  const scryfallMap = buildScryfallMap(
+    await mapInChunks(printingIds, 200, async (chunk) => {
+      const { data, error } = await supabase.from('ref_printings').select(PRINTING_COLUMNS).in('scryfall_id', chunk)
+      if (error) throw error
+      return (data ?? []) as ScryfallPrintingRow[]
+    })
+  )
+
+  const colourFilter = parseColourFilter(f.colors, f.colorMode)
+  const out: EnrichedCopy[] = []
+  for (const row of copiesRaw) {
+    const info = row.printing_id ? scryfallMap.get(row.printing_id) : undefined
+    const isFoilFinish = row.finish === 'foil' || row.finish === 'etched'
+    const c: EnrichedCopy = {
+      id: row.id,
+      card_id: row.card_id,
+      printing_id: row.printing_id,
+      finish: row.finish as 'nonfoil' | 'foil' | 'etched',
+      is_proxy: row.is_proxy,
+      created_at: row.created_at,
+      card_name: row.user_cards?.card_name || '',
+      oracle_id: row.user_cards?.oracle_id ?? null,
+      setCode: info?.setCode || '',
+      setName: info?.setName || '',
+      rarity: info?.rarity || null,
+      collectorNumber: info?.collectorNumber || null,
+      typeLine: info?.typeLine || null,
+      colorIdentity: info?.colorIdentity || [],
+      manaCost: info?.manaCost || null,
+      price: isFoilFinish ? (info?.priceUsdFoil ?? info?.priceUsd ?? null) : (info?.priceUsd ?? null),
+    }
+    // Same colour rule as the fast path: colourless = no colours.
+    if (colourFilter && !matchesColourFilter(c.colorIdentity, colourFilter)) continue
+    if (f.basicOnly && !hasSupertype(parseTypeLine(c.typeLine), 'Basic', 'any')) continue
+    if (tagged && !(c.oracle_id && tagged.has(c.oracle_id))) continue
+    if (statusIds && !statusIds.has(c.card_id)) continue
+    out.push(c)
   }
   return out
 }

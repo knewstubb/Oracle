@@ -252,15 +252,11 @@ describe('GET /api/collection/printings — B1 price-freshness read', () => {
       queueStatusReads()
       queue('connector_collection_copies', {
         data: [
-          { copy_id: 1, card_id: 10, oracle_id: 'o-10' },
-          { copy_id: 2, card_id: 20, oracle_id: 'o-20' },
+          { copy_id: 1, card_id: 10, oracle_id: 'o-10', printing_id: null, finish: 'nonfoil', is_proxy: false, card_name: 'Sol Ring' },
+          { copy_id: 2, card_id: 20, oracle_id: 'o-20', printing_id: null, finish: 'nonfoil', is_proxy: false, card_name: 'Command Tower' },
         ],
         error: null,
       }) // the copy list
-      queue('connector_collection_copies', {
-        data: [{ copy_id: 2, card_id: 20, printing_id: null, finish: 'nonfoil', is_proxy: false, card_name: 'Command Tower' }],
-        error: null,
-      }) // the page
       queue('ref_printings', { data: [], error: null })
       queue('deck_cards', { data: [], error: null })
       queue('user_copies', { data: [{ id: 2, created_at: null }], error: null })
@@ -381,7 +377,8 @@ describe('GET /api/collection/printings — sorting runs over every page', () =>
     const res = await callGET({ sort: 'quantity', sortDir: 'desc', pageSize: '3', page: '1' })
     const body = await res.json()
 
-    expect(body.totalCount).toBe(5)
+    expect(body.totalCount).toBe(3)
+    expect(body.rows).toHaveLength(3)
     expect(body.rows[0]).toMatchObject({ cardName: 'Sol Ring', quantity: 3 })
   })
 

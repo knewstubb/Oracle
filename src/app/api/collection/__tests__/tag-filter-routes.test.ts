@@ -115,20 +115,17 @@ describe('collection rollup (grid) with a Tag filter', () => {
 })
 
 describe('collection printings (list) with a Tag filter', () => {
-  it('pages only the copies of tagged cards: 3 copies of 2 cards here, counted exactly', async () => {
+  it('pages the rows of tagged cards: 3 rows here (Sol Ring in two finishes), counted exactly', async () => {
     const res = await get(printings, 'printings', { tags: 'ramp', pageSize: '2' })
     const body = await res.json()
     expect(res.status).toBe(200)
     expect(body.totalCount).toBe(3)
-    const pageRead = calls.filter((c) => c.table === 'connector_collection_copies' && c.filters.some((f) => f.op === 'in' && f.args[0] === 'copy_id'))
-    expect(pageRead).toHaveLength(1)
-    expect(pageRead[0].filters.find((f) => f.op === 'in')!.args[1]).toEqual([1, 3]) // page 1 of size 2, in name order
+    expect(body.rows.map((r: { cardName: string }) => r.cardName)).toEqual(['Sol Ring', 'Sol Ring'])
   })
   it('page 2 continues the same filtered list', async () => {
     const body = await (await get(printings, 'printings', { tags: 'ramp', pageSize: '2', page: '2' })).json()
     expect(body.totalCount).toBe(3)
-    const pageRead = calls.filter((c) => c.filters.some((f) => f.op === 'in' && f.args[0] === 'copy_id'))
-    expect(pageRead[0].filters.find((f) => f.op === 'in')!.args[1]).toEqual([4])
+    expect(body.rows.map((r: { cardName: string }) => r.cardName)).toEqual(['Warren Soultrader'])
   })
   it('a Tag filter nobody matches is an empty list with a count of 0', async () => {
     tagged = new Set(['nothing'])

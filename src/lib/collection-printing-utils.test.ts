@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { rollUpPrintingRows, sortPrintingRows, type RawPhysicalCopy } from './collection-printing-utils'
+import { pageCopiesByRow, rollUpPrintingRows, sortPrintingRows, type RawPhysicalCopy } from './collection-printing-utils'
 
 type Copy = RawPhysicalCopy & { oracleId: string }
 
@@ -103,5 +103,34 @@ describe('sortPrintingRows', () => {
 
   it('sorts by name', () => {
     expect(sortPrintingRows(rows(), 'cardName', 'asc').map((r) => r.cardName)).toEqual(['Arcane Signet', 'Command Tower', 'Sol Ring'])
+  })
+})
+
+describe('pageCopiesByRow', () => {
+  type C = { id: number; printing: string }
+  // 9 printings owning 100 copies in total, plus 91 single-copy printings
+  const copies: C[] = []
+  const owned = [17, 15, 13, 11, 10, 9, 9, 9, 7]
+  let id = 1
+  owned.forEach((n, i) => { for (let k = 0; k < n; k++) copies.push({ id: id++, printing: `big${i}` }) })
+  for (let i = 0; i < 91; i++) copies.push({ id: id++, printing: `single${i}` })
+  const keyOf = (c: C) => c.printing
+  const qtyDesc = (a: { copies: C[]; key: string }, b: { copies: C[]; key: string }) =>
+    b.copies.length - a.copies.length || a.key.localeCompare(b.key)
+
+  it('pages by rows, so 100 copies collapsing to 9 rows do not truncate the page', () => {
+    const page = pageCopiesByRow(copies, keyOf, qtyDesc, 0, 100)
+    expect(page.totalCount).toBe(100)
+    expect(new Set(page.copies.map(keyOf)).size).toBe(100)
+    expect(page.copies).toHaveLength(copies.length)
+  })
+
+  it('never splits a printing across pages and counts rows', () => {
+    const p1 = pageCopiesByRow(copies, keyOf, qtyDesc, 0, 5)
+    const p2 = pageCopiesByRow(copies, keyOf, qtyDesc, 5, 5)
+    expect(p1.totalCount).toBe(100)
+    expect(p1.copies).toHaveLength(17 + 15 + 13 + 11 + 10)
+    const keys1 = new Set(p1.copies.map(keyOf))
+    expect(p2.copies.every((c) => !keys1.has(c.printing))).toBe(true)
   })
 })

@@ -5,6 +5,7 @@ import {
   groupPhysicalCopiesToPrintingRows,
   computeAllocationState,
   rollUpPrintingRows,
+  pageCopiesByRow,
   sortPrintingRows,
   type RawPhysicalCopy,
   type PrintingRowResponse,
@@ -150,7 +151,7 @@ export async function GET(request: NextRequest) {
     const offset = (page - 1) * pageSize
     // ══════════════════════════════════════════════════════════════════════════
     // FAST PATH: cardName sort (the default), with or without search, colour filter and proxies.
-    // The database filters, sorts and counts, and only one page of copies ever leaves it. Colour comes from
+    // The database filters and orders the copies (identity columns only); rows are grouped and paged here. Colour comes from
     // the connector_collection_copies view (colourless = no colours, see collection-colour-filter.ts).
     // ══════════════════════════════════════════════════════════════════════════
     // Roll up needs every matching copy to combine a card before paging, so it always takes the fallback path.
@@ -173,44 +174,47 @@ export async function GET(request: NextRequest) {
           .order('card_name', { ascending: sortDir === 'asc' })
           .order('copy_id', { ascending: true })
       }
-      // Tag and status filters: the database cannot join the Tag table or work out a status in the view, so the copies
-      // that pass the other filters are listed (copy and card identity only), limited to the tagged cards and the cards
-      // with a chosen status here, then paged. Only the page's copies are read in full.
-      let taggedCopyIds: number[] | null = null
-      if (tagFilter || statusFilter) {
-        const tagged = tagFilter ? await loadTagFilterOracleIds(tagFilter) : null
-        const statusIds = statusFilter ? await loadCardIdsWithStatus(supabase, userId, statusFilter, false) : null
-        taggedCopyIds = []
-        for (let from = 0; ; from += 1000) {
-          const r = await filteredView('copy_id, card_id, oracle_id', false).range(from, from + 999)
-          if (r.error) throw r.error
-          const got = (r.data ?? []) as Array<{ copy_id: number; card_id: number; oracle_id: string | null }>
-          for (const g of got) {
-            if (tagged && !(g.oracle_id && tagged.has(g.oracle_id))) continue
-            if (statusIds && !statusIds.has(g.card_id)) continue
-            taggedCopyIds.push(g.copy_id)
-          }
-          if (got.length < 1000) break
-        }
-      }
-      const pageColumns = 'copy_id, card_id, printing_id, finish, is_proxy, card_name'
-      const pageQuery: PromiseLike<{ data: unknown; error: { message: string } | null; count?: number | null }> = taggedCopyIds
-        ? taggedCopyIds.length === 0
-          ? Promise.resolve({ data: [], error: null, count: 0 })
-          : filteredView(pageColumns, false).in('copy_id', taggedCopyIds.slice(offset, offset + pageSize))
-        : filteredView(pageColumns, true).range(offset, offset + pageSize - 1)
-      const [lastPriceRefresh, pageResult] = await Promise.all([refreshPromise, pageQuery])
-      const priceStale = await isPriceDataStale(lastPriceRefresh)
-      if (pageResult.error) throw pageResult.error
-      const totalCount = taggedCopyIds ? taggedCopyIds.length : (pageResult.count ?? 0)
-      const pageCopies = ((pageResult.data ?? []) as Array<{
+      // A row is one card printing in one finish (and proxy status), however many copies it has, and the page is a page
+      // of rows. So every matching copy is listed (identity columns only, in batches), grouped into rows, ordered and
+      // paged here; only the page's copies are then read in full. Tag and status filters (which the database cannot
+      // apply to this view) are applied while listing.
+      const tagged = tagFilter ? await loadTagFilterOracleIds(tagFilter) : null
+      const statusIds = statusFilter ? await loadCardIdsWithStatus(supabase, userId, statusFilter, false) : null
+      type ListedCopy = {
         copy_id: number
         card_id: number
+        oracle_id: string | null
         printing_id: string | null
         finish: string | null
         is_proxy: boolean
         card_name: string | null
-      }>).map((row) => ({
+      }
+      const listed: ListedCopy[] = []
+      for (let from = 0; ; from += 1000) {
+        const r = await filteredView('copy_id, card_id, oracle_id, printing_id, finish, is_proxy, card_name', false).range(from, from + 999)
+        if (r.error) throw r.error
+        const got = (r.data ?? []) as ListedCopy[]
+        for (const g of got) {
+          if (tagged && !(g.oracle_id && tagged.has(g.oracle_id))) continue
+          if (statusIds && !statusIds.has(g.card_id)) continue
+          listed.push(g)
+        }
+        if (got.length < 1000) break
+      }
+      const nameDir = sortDir === 'asc' ? 1 : -1
+      const paged = pageCopiesByRow(
+        listed,
+        (c) => `${c.card_name || ''}||${c.printing_id ?? ''}||${c.finish === 'foil' || c.finish === 'etched'}||${Boolean(c.is_proxy)}`,
+        (a, b) =>
+          nameDir * (a.copies[0].card_name || '').toLowerCase().localeCompare((b.copies[0].card_name || '').toLowerCase()) ||
+          a.key.localeCompare(b.key),
+        offset,
+        pageSize
+      )
+      const lastPriceRefresh = await refreshPromise
+      const priceStale = await isPriceDataStale(lastPriceRefresh)
+      const totalCount = paged.totalCount
+      const pageCopies = paged.copies.map((row) => ({
         id: row.copy_id,
         card_id: row.card_id,
         printing_id: row.printing_id,
@@ -538,7 +542,7 @@ export async function GET(request: NextRequest) {
     }
     const byName = (a: { card_name: string }, b: { card_name: string }) =>
       a.card_name.toLowerCase().localeCompare(b.card_name.toLowerCase())
-    enrichedCopies.sort((a, b) => {
+    const compareCopies = (a: (typeof enrichedCopies)[number], b: (typeof enrichedCopies)[number]): number => {
       let diff = 0
       switch (sort) {
         case 'setCode':
@@ -568,11 +572,19 @@ export async function GET(request: NextRequest) {
         groupKey(a).localeCompare(groupKey(b)) ||
         a.id - b.id
       )
-    })
+    }
+    enrichedCopies.sort(compareCopies)
 
-    // Apply pagination AFTER sorting
-    const totalCount = enrichedCopies.length
-    const pageCopies = enrichedCopies.slice(offset, offset + pageSize)
+    // Apply pagination AFTER sorting, by row: a row's copies stay together, so a printing is never split across pages
+    const paged = pageCopiesByRow(
+      enrichedCopies,
+      groupKey,
+      (a, b) => compareCopies(a.copies[0], b.copies[0]),
+      offset,
+      pageSize
+    )
+    const totalCount = paged.totalCount
+    const pageCopies = paged.copies
 
     // Fetch deck usage for page only
     const pageCopyIds = pageCopies.map((c) => c.id)

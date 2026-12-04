@@ -174,6 +174,39 @@ export function groupPhysicalCopiesToPrintingRows(
   return Array.from(groupMap.values())
 }
 
+/* ─── Paging by row ─────────────────────────────────────────────────── */
+
+export interface CopyGroup<T> {
+  key: string
+  copies: T[]
+}
+
+/**
+ * Groups copies into rows (by `keyOf`), orders the rows with `compare`, and returns the copies of one page of
+ * ROWS, kept together and in row order. A row is never split across pages and totalCount counts rows.
+ * Copies inside a row keep their input order.
+ */
+export function pageCopiesByRow<T>(
+  copies: T[],
+  keyOf: (copy: T) => string,
+  compare: (a: CopyGroup<T>, b: CopyGroup<T>) => number,
+  offset: number,
+  pageSize: number
+): { copies: T[]; totalCount: number } {
+  const groups = new Map<string, CopyGroup<T>>()
+  for (const copy of copies) {
+    const key = keyOf(copy)
+    const group = groups.get(key)
+    if (group) group.copies.push(copy)
+    else groups.set(key, { key, copies: [copy] })
+  }
+  const sorted = Array.from(groups.values()).sort(compare)
+  return {
+    copies: sorted.slice(offset, offset + pageSize).flatMap((g) => g.copies),
+    totalCount: sorted.length,
+  }
+}
+
 /* ─── Card Rollup ───────────────────────────────────────────────────── */
 
 /**

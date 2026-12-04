@@ -191,7 +191,7 @@ export function RollupListPane({
 
       {/* ─── Column Headers ──────────────────────────────────────── */}
       <div
-        className="grid items-center px-[var(--row-h-pad)] py-1.5 border-b border-[var(--border-subtle)]"
+        className="grid shrink-0 items-center overflow-y-hidden px-[var(--row-h-pad)] py-1.5 border-b border-[var(--border-subtle)] [scrollbar-gutter:stable]"
         style={{ gridTemplateColumns: gridTemplate }}
       >
         {columns.map((col) => {
@@ -223,7 +223,7 @@ export function RollupListPane({
       </div>
 
       {/* ─── Scrollable Row List ────────────────────────────────── */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
         {rows.length === 0 ? (
           <div className="flex items-center justify-center py-12">
             <p className="text-[length:var(--fs-base)] text-[var(--text-tertiary)]">

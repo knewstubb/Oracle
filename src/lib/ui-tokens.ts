@@ -9,6 +9,19 @@ export const CARD_SURFACE_CLASS = 'rounded-lg border border-white/[0.08]'
 export const CARD_SURFACE_BACKGROUND = 'rgba(26,26,30,0.5)'
 export const CARD_SURFACE_STYLE = { backgroundColor: CARD_SURFACE_BACKGROUND } as const
 
+/**
+ * Column header row of a full-page list. It must stay put while rows scroll, so it sits at the top of the
+ * list's own scroll container (`top-0`: toolbars and the phone top strip live outside that container) and is
+ * opaque so rows never show through. `scrollbar-gutter: stable` keeps its columns aligned with the rows
+ * whether or not the scroller shows a scrollbar.
+ */
+export const STICKY_LIST_HEADER_CLASS = 'sticky top-0 z-10 [scrollbar-gutter:stable] overflow-y-hidden'
+/** Same gutter on the scroller that holds the rows. */
+export const LIST_SCROLLER_CLASS = 'overflow-y-auto [scrollbar-gutter:stable]'
+export const LIST_HEADER_BACKGROUND =
+  'linear-gradient(rgba(255,255,255,0.03), rgba(255,255,255,0.03)), var(--bg-canvas)'
+export const LIST_HEADER_STYLE = { background: LIST_HEADER_BACKGROUND } as const
+
 export type ManaLetter = 'W' | 'U' | 'B' | 'R' | 'G' | 'C'
 
 export const MANA_FILL_VARS: Record<ManaLetter, string> = {

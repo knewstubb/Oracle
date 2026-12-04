@@ -188,7 +188,7 @@ function StorageDetail({ kind, locationId }: { kind: BinderKind; locationId: num
         )}
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
           {isLoading ? (
             <div className="space-y-2 p-4">
               {Array.from({ length: 8 }).map((_, i) => (

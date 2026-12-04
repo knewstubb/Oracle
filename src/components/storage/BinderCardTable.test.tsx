@@ -47,6 +47,14 @@ describe('BinderCardTable', () => {
     expect(screen.queryByText('Add to Picklist')).toBeNull()
   })
 
+  it('keeps the column header pinned to the top of the scroller with an opaque background', () => {
+    renderTable()
+    const header = screen.getByTestId('binder-table-header')
+    expect(header.className).toContain('sticky')
+    expect(header.className).toContain('top-0')
+    expect(header.style.background).toContain('var(--bg-canvas)')
+  })
+
   it('sorts by clicking a heading and toggles direction', () => {
     renderTable()
     expect(names()).toEqual(['Birds of Paradise', 'Cultivate', 'Llanowar Elves', 'Sol Ring'])

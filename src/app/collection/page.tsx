@@ -403,7 +403,7 @@ export default function CollectionPage() {
                   <EmptyState hasFilters={searchQuery !== '' || selectedColors.length > 0 || activeStatuses.length > 0 || basicOnly} />
                 )
               ) : (
-                <div key={listKey} className={cn("flex-1 overflow-y-auto", printingIsFetching && "opacity-70 transition-opacity")}>
+                <div key={listKey} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", printingIsFetching && "opacity-70 transition-opacity")}>
                   <PrintingListView
                     rows={printingRows}
                     sortField={printingSortField}

@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { CARD_LIST_ROW_CLASS } from '@/components/card-list/CardListSection'
-import { CARD_SURFACE_CLASS, CARD_SURFACE_STYLE } from '@/lib/ui-tokens'
+import { CARD_SURFACE_CLASS, CARD_SURFACE_STYLE, LIST_HEADER_STYLE, STICKY_LIST_HEADER_CLASS } from '@/lib/ui-tokens'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useCardHoverPreview, hideCardPreview } from '@/components/CardHoverPreview'
 import { MobileCardPreview } from '@/components/MobileCardPreview'
@@ -91,8 +91,9 @@ export function BinderCardTable({
     <div data-testid="binder-card-table">
       <section className={CARD_SURFACE_CLASS} style={CARD_SURFACE_STYLE}>
         <div
-          className="flex min-h-[var(--card-list-row-h)] items-center gap-2 border-b px-3 text-[length:var(--fs-xs)] font-medium uppercase tracking-wide text-muted-foreground"
-          style={{ borderColor: 'var(--border-default)' }}
+          data-testid="binder-table-header"
+          className={`${STICKY_LIST_HEADER_CLASS} flex min-h-[var(--card-list-row-h)] items-center gap-2 rounded-t-lg border-b px-3 text-[length:var(--fs-xs)] font-medium uppercase tracking-wide text-muted-foreground`}
+          style={{ ...LIST_HEADER_STYLE, borderColor: 'var(--border-default)' }}
         >
           <Checkbox
             aria-label="Select all cards"

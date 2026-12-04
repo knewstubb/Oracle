@@ -21,7 +21,7 @@ import { NextRequest } from 'next/server'
  *   - page: 1-indexed page number (default: 1)
  *   - pageSize: rows per page (default: 50, max: 200)
  *   - search: card name search string (case-insensitive ilike)
- *   - sort: 'cardName' | 'ownedQuantity' (default: 'cardName')
+ *   - sort: 'cardName' | 'quantity' | 'rarity' | 'price' | 'dateAdded' | 'dateUpdated' (default: 'cardName')
  *   - sortDir: 'asc' | 'desc' (default: 'asc')
  *   - colors: comma-separated color identity filter (e.g. 'B,G')
  *   - colorMode: 'exact' | 'includes' | 'at_most' (default: 'includes')
@@ -104,6 +104,111 @@ export interface CollectionRollupResponse {
 }
 
 // ---------------------------------------------------------------------------
+// Sorting across the whole collection
+// ---------------------------------------------------------------------------
+
+/** Sorts other than card name; each one is worked out from a card's copies, so it needs every matching card. */
+const CUSTOM_SORTS = ['quantity', 'rarity', 'price', 'dateAdded', 'dateUpdated']
+const RARITY_RANK: Record<string, number> = { mythic: 4, rare: 3, uncommon: 2, common: 1 }
+
+/**
+ * Orders card ids (already in name order, which breaks ties) by the chosen sort, over all of the user's copies
+ * on this tab: quantity = copies owned, price = total value of priced copies, rarity = the card's highest rarity,
+ * date added = earliest copy, date updated = latest copy. Cards without a price go last in either direction.
+ */
+async function sortCardIds(
+  supabase: ReturnType<typeof createAdminClient>,
+  userId: string,
+  isProxy: boolean,
+  ids: number[],
+  sort: string,
+  sortDir: 'asc' | 'desc'
+): Promise<number[]> {
+  const wanted = new Set(ids)
+  const copies: Array<{ card_id: number; printing_id: string | null; finish: string | null; created_at: string | null }> = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from('user_copies')
+      .select('card_id, printing_id, finish, created_at')
+      .eq('user_id', userId)
+      .eq('is_proxy', isProxy)
+      .order('id', { ascending: true })
+      .range(from, from + 999)
+    if (error) throw error
+    for (const c of data ?? []) if (wanted.has(c.card_id)) copies.push(c)
+    if ((data ?? []).length < 1000) break
+  }
+
+  const prices = new Map<string, { usd: number | null; foil: number | null; rarity: string }>()
+  if (sort === 'price' || sort === 'rarity') {
+    const printingIds = [...new Set(copies.map((c) => c.printing_id).filter(Boolean) as string[])]
+    for (let i = 0; i < printingIds.length; i += 200) {
+      const { data, error } = await supabase
+        .from('ref_printings')
+        .select('scryfall_id, rarity, price_usd, price_usd_foil')
+        .in('scryfall_id', printingIds.slice(i, i + 200))
+      if (error) throw error
+      for (const r of data ?? []) {
+        prices.set(r.scryfall_id, {
+          usd: r.price_usd != null ? Number(r.price_usd) : null,
+          foil: r.price_usd_foil != null ? Number(r.price_usd_foil) : null,
+          rarity: (r.rarity ?? '').toLowerCase(),
+        })
+      }
+    }
+  }
+
+  const keys = new Map<number, { qty: number; price: number | null; rarity: number; first: string; last: string }>()
+  for (const c of copies) {
+    const k = keys.get(c.card_id) ?? { qty: 0, price: null, rarity: 0, first: '', last: '' }
+    k.qty += 1
+    const info = c.printing_id ? prices.get(c.printing_id) : undefined
+    if (info) {
+      const foil = c.finish === 'foil' || c.finish === 'etched'
+      const p = foil ? (info.foil ?? info.usd) : info.usd
+      if (p !== null) k.price = (k.price ?? 0) + p
+      k.rarity = Math.max(k.rarity, RARITY_RANK[info.rarity] ?? 0)
+    }
+    if (c.created_at) {
+      if (!k.first || c.created_at < k.first) k.first = c.created_at
+      if (c.created_at > k.last) k.last = c.created_at
+    }
+    keys.set(c.card_id, k)
+  }
+
+  const dir = sortDir === 'asc' ? 1 : -1
+  const index = new Map(ids.map((id, i) => [id, i]))
+  const empty = { qty: 0, price: null, rarity: 0, first: '', last: '' }
+  return [...ids].sort((a, b) => {
+    const ka = keys.get(a) ?? empty
+    const kb = keys.get(b) ?? empty
+    let diff = 0
+    switch (sort) {
+      case 'quantity':
+        diff = ka.qty - kb.qty
+        break
+      case 'rarity':
+        diff = ka.rarity - kb.rarity
+        break
+      case 'price':
+        if (ka.price === null || kb.price === null) {
+          if (ka.price !== kb.price) return ka.price === null ? 1 : -1
+        } else {
+          diff = ka.price - kb.price
+        }
+        break
+      case 'dateAdded':
+        diff = ka.first < kb.first ? -1 : ka.first > kb.first ? 1 : 0
+        break
+      case 'dateUpdated':
+        diff = ka.last < kb.last ? -1 : ka.last > kb.last ? 1 : 0
+        break
+    }
+    return diff !== 0 ? dir * diff : index.get(a)! - index.get(b)!
+  })
+}
+
+// ---------------------------------------------------------------------------
 // Route handler
 // ---------------------------------------------------------------------------
 
@@ -166,7 +271,10 @@ export async function GET(request: NextRequest) {
       color_identity: string | null
       type_line: string | null
     }
-    const sortColumn = sort === 'cardName' ? 'card_name' : 'card_name'
+    const sortColumn = 'card_name'
+    // Every sort other than name needs the cards' copies, so the matching cards are all listed and ordered before paging.
+    const customSort = CUSTOM_SORTS.includes(sort)
+    const orderCardIds = async (ids: number[]): Promise<number[]> => (customSort ? sortCardIds(supabase, userId, isProxyFilter, ids, sort, sortDir) : ids)
     const ascending = sortDir === 'asc'
     const offset = (page - 1) * pageSize
     const colourFilter = parseColourFilter(colors, colorMode)
@@ -186,7 +294,7 @@ export async function GET(request: NextRequest) {
       return pageIds.map((id) => byId.get(id)).filter((c): c is PageCard => !!c)
     }
 
-    if (!colourFilter && !basicOnly && !tagFilter && !statusFilter) {
+    if (!colourFilter && !basicOnly && !tagFilter && !statusFilter && !customSort) {
       // No colour, Basic, Tag or status filter: count and page are independent, so they run together.
       let countQuery = supabase
         .from('user_cards')
@@ -205,8 +313,8 @@ export async function GET(request: NextRequest) {
       totalCount = countRes.count ?? 0
       cards = (pageRes.data || []) as PageCard[]
     } else if (!colourFilter && !basicOnly && !tagFilter) {
-      // Status filter only: list the user's cards in name order (ids only), keep those with a chosen status, then page.
-      const statusIds = await loadCardIdsWithStatus(supabase, userId, statusFilter!, isProxyFilter)
+      // Status filter and/or a non-name sort: list the user's cards in name order (ids only), keep those with a chosen status, then page.
+      const statusIds = statusFilter ? await loadCardIdsWithStatus(supabase, userId, statusFilter, isProxyFilter) : null
       const ordered: number[] = []
       for (let from = 0; ; from += 1000) {
         let q = supabase
@@ -217,11 +325,11 @@ export async function GET(request: NextRequest) {
         const r = await q.order(sortColumn, { ascending }).order('id', { ascending: true }).range(from, from + 999)
         if (r.error) throw r.error
         const got = (r.data ?? []) as Array<{ id: number }>
-        for (const g of got) if (statusIds.has(g.id)) ordered.push(g.id)
+        for (const g of got) if (!statusIds || statusIds.has(g.id)) ordered.push(g.id)
         if (got.length < 1000) break
       }
       totalCount = ordered.length
-      cards = await loadPageCards(ordered.slice(offset, offset + pageSize))
+      cards = await loadPageCards((await orderCardIds(ordered)).slice(offset, offset + pageSize))
     } else {
       // Colour and/or Basic filter. user_cards.color_identity is empty for every card, so colour comes from the
       // connector_collection_copies view (see collection-colour-filter.ts). One row per copy, so the
@@ -269,7 +377,7 @@ export async function GET(request: NextRequest) {
       const statusIds = statusFilter ? await loadCardIdsWithStatus(supabase, userId, statusFilter, isProxyFilter) : null
       const cardIds = [...new Set(exact.map((m) => m.card_id))].filter((id) => !statusIds || statusIds.has(id))
       totalCount = cardIds.length
-      cards = await loadPageCards(cardIds.slice(offset, offset + pageSize))
+      cards = await loadPageCards((await orderCardIds(cardIds)).slice(offset, offset + pageSize))
     }
 
     if (totalCount === 0) {

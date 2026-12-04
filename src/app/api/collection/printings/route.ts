@@ -474,8 +474,11 @@ export async function GET(request: NextRequest) {
           cardKey: cardKey(c),
         }
       }
-      const noUsage: ReturnType<typeof buildDeckUsageMap> = new Map()
-      const allRows = rollUpPrintingRows(enrichedCopies.map((c) => toRaw(c, noUsage)), (c) => c.cardKey)
+      // Deck usage is only needed up front when the list is sorted by it.
+      const sortUsage: ReturnType<typeof buildDeckUsageMap> = sort === 'usedByCount'
+        ? buildDeckUsageMap(await loadDeckUsage(supabase, userId, enrichedCopies.map((c) => c.id)))
+        : new Map()
+      const allRows = rollUpPrintingRows(enrichedCopies.map((c) => toRaw(c, sortUsage)), (c) => c.cardKey)
       const sortedKeys = new Map(allRows.map(({ key, row }) => [row, key]))
       const pageKeys = sortPrintingRows(allRows.map(({ row }) => row), sort, sortDir)
         .slice(offset, offset + pageSize)
@@ -512,30 +515,59 @@ export async function GET(request: NextRequest) {
       } as CollectionPrintingsResponse)
     }
 
-    // Sort the FULL dataset before pagination
+    // Sort the FULL dataset before pagination. Copies of the same printing, finish and proxy status become one
+    // row, so they are kept side by side (ties fall back to name, printing, finish, then copy) and Qty / Allocation
+    // are worked out per row, matching what the list shows.
     const dir = sortDir === 'asc' ? 1 : -1
+    const groupKey = (c: (typeof enrichedCopies)[number]) =>
+      `${c.card_name}||${c.printing_id ?? ''}||${c.finish === 'foil' || c.finish === 'etched'}||${Boolean(c.is_proxy)}`
+    const groupQty = new Map<string, number>()
+    for (const c of enrichedCopies) groupQty.set(groupKey(c), (groupQty.get(groupKey(c)) ?? 0) + 1)
+    let usageByCopy = new Map<number, number>()
+    if (sort === 'usedByCount') {
+      usageByCopy = new Map(
+        [...buildDeckUsageMap(await loadDeckUsage(supabase, userId, enrichedCopies.map((c) => c.id)))].map(
+          ([copyId, decks]) => [copyId, decks.size]
+        )
+      )
+    }
+    const groupUsage = new Map<string, number>()
+    for (const c of [...enrichedCopies].sort((a, b) => a.id - b.id)) {
+      const k = groupKey(c)
+      if (!groupUsage.has(k)) groupUsage.set(k, usageByCopy.get(c.id) ?? 0)
+    }
+    const byName = (a: { card_name: string }, b: { card_name: string }) =>
+      a.card_name.toLowerCase().localeCompare(b.card_name.toLowerCase())
     enrichedCopies.sort((a, b) => {
+      let diff = 0
       switch (sort) {
-        case 'cardName':
-          return dir * a.card_name.toLowerCase().localeCompare(b.card_name.toLowerCase())
         case 'setCode':
-          return dir * a.setCode.toLowerCase().localeCompare(b.setCode.toLowerCase())
-        case 'rarity': {
-          const aRarity = RARITY_ORDER[a.rarity?.toLowerCase() ?? ''] ?? 0
-          const bRarity = RARITY_ORDER[b.rarity?.toLowerCase() ?? ''] ?? 0
-          return dir * (aRarity - bRarity)
-        }
+          diff = a.setName.toLowerCase().localeCompare(b.setName.toLowerCase())
+          break
+        case 'rarity':
+          diff = (RARITY_ORDER[a.rarity?.toLowerCase() ?? ''] ?? 0) - (RARITY_ORDER[b.rarity?.toLowerCase() ?? ''] ?? 0)
+          break
         case 'quantity':
-          return dir * a.card_name.toLowerCase().localeCompare(b.card_name.toLowerCase())
-        case 'price': {
-          if (a.price === null && b.price === null) return dir * a.card_name.toLowerCase().localeCompare(b.card_name.toLowerCase())
-          if (a.price === null) return 1
-          if (b.price === null) return -1
-          return dir * (a.price - b.price)
-        }
-        default:
-          return dir * a.card_name.toLowerCase().localeCompare(b.card_name.toLowerCase())
+          diff = groupQty.get(groupKey(a))! - groupQty.get(groupKey(b))!
+          break
+        case 'usedByCount':
+          diff = groupUsage.get(groupKey(a))! - groupUsage.get(groupKey(b))!
+          break
+        case 'price':
+          // Copies without a price always go last, whichever way the sort runs.
+          if (a.price === null || b.price === null) {
+            if (a.price !== b.price) return a.price === null ? 1 : -1
+          } else {
+            diff = a.price - b.price
+          }
+          break
       }
+      if (diff !== 0) return dir * diff
+      return (
+        dir * byName(a, b) ||
+        groupKey(a).localeCompare(groupKey(b)) ||
+        a.id - b.id
+      )
     })
 
     // Apply pagination AFTER sorting
@@ -603,18 +635,6 @@ export async function GET(request: NextRequest) {
       row.allocationState = computeAllocationState(row.originalQty, row.proxyQty, row.activeDemand)
     }
 
-    // Re-sort rows if sorting by price or quantity
-    if (sort === 'price') {
-      rows.sort((a, b) => {
-        if (a.price === null && b.price === null) return 0
-        if (a.price === null) return 1
-        if (b.price === null) return -1
-        return dir * (a.price - b.price)
-      })
-    } else if (sort === 'quantity') {
-      rows.sort((a, b) => dir * (a.quantity - b.quantity))
-    }
-
     return Response.json({
       rows,
       totalCount,
@@ -639,6 +659,28 @@ export async function GET(request: NextRequest) {
 /** Makes % _ and \\ in what the user typed match themselves in an ilike pattern. */
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
+}
+
+/** Deck usage for any number of copies (read in batches). */
+async function loadDeckUsage(supabase: ReturnType<typeof createAdminClient>, userId: string, copyIds: number[]): Promise<DeckUsageRow[]> {
+  const out: DeckUsageRow[] = []
+  for (let i = 0; i < copyIds.length; i += 200) {
+    const { data, error } = await supabase
+      .from('deck_cards')
+      .select(`
+        copy_id,
+        deck_id,
+        card_name,
+        ownership_status,
+        decks!deck_cards_deck_id_fkey ( name )
+      `)
+      .eq('user_id', userId)
+      .not('copy_id', 'is', null)
+      .in('copy_id', copyIds.slice(i, i + 200))
+    if (error) throw error
+    out.push(...((data ?? []) as unknown as DeckUsageRow[]))
+  }
+  return out
 }
 
 function buildScryfallMap(scryfallRows: ScryfallPrintingRow[]) {

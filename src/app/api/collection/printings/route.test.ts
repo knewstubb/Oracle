@@ -345,3 +345,54 @@ describe('GET /api/collection/printings — roll up (one row per card)', () => {
     })
   })
 })
+
+describe('GET /api/collection/printings — sorting runs over every page', () => {
+  beforeEach(() => {
+    queues = {}
+    orCalls = []
+    clearFactlessCopyCache()
+    mockAuthResult = { id: 'user-123' }
+    mockGetLastRefreshTimestamp.mockResolvedValue(null)
+    mockIsPriceDataStale.mockResolvedValue(false)
+  })
+
+  const copy = (id: number, cardId: number, name: string, printing: string) => ({
+    id, card_id: cardId, printing_id: printing, finish: 'nonfoil', is_proxy: false, created_at: null,
+    user_cards: { card_name: name, oracle_id: `o-${cardId}` },
+  })
+  const printing = (id: string) => ({
+    scryfall_id: id, set_code: 'x', set_name: 'X', rarity: 'common', collector_number: '1', type_line: 'Artifact',
+    color_identity: [], mana_cost: null, price_usd: 1, price_usd_foil: null,
+  })
+
+  it('Qty puts the card owned most times first, even when it sorts last by name', async () => {
+    queue('user_copies', {
+      data: [
+        copy(1, 1, 'Arcane Signet', 'p-a'),
+        copy(2, 2, 'Sol Ring', 'p-s'),
+        copy(3, 3, 'Mind Stone', 'p-m'),
+        copy(4, 2, 'Sol Ring', 'p-s'),
+        copy(5, 2, 'Sol Ring', 'p-s'),
+      ],
+      error: null,
+    })
+    queue('ref_printings', { data: [printing('p-a'), printing('p-s'), printing('p-m')], error: null })
+
+    const res = await callGET({ sort: 'quantity', sortDir: 'desc', pageSize: '3', page: '1' })
+    const body = await res.json()
+
+    expect(body.totalCount).toBe(5)
+    expect(body.rows[0]).toMatchObject({ cardName: 'Sol Ring', quantity: 3 })
+  })
+
+  it('Qty ascending puts single copies first and keeps equal ones in name order', async () => {
+    queue('user_copies', {
+      data: [copy(1, 2, 'Sol Ring', 'p-s'), copy(2, 2, 'Sol Ring', 'p-s'), copy(3, 3, 'Mind Stone', 'p-m'), copy(4, 1, 'Arcane Signet', 'p-a')],
+      error: null,
+    })
+    queue('ref_printings', { data: [printing('p-a'), printing('p-s'), printing('p-m')], error: null })
+
+    const body = await (await callGET({ sort: 'quantity', sortDir: 'asc' })).json()
+    expect(body.rows.map((r: { cardName: string }) => r.cardName)).toEqual(['Arcane Signet', 'Mind Stone', 'Sol Ring'])
+  })
+})

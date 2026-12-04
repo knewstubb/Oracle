@@ -332,8 +332,10 @@ export default function CollectionPage() {
                 onSortFieldChange={(field) => {
                   if (isPrintingView) {
                     setPrintingSortField(field as PrintingSortField)
+                    setPrintingPage(1)
                   } else {
                     setSortField(field as SortField)
+                    setCurrentPage(1)
                   }
                 }}
                 sortDirection={isPrintingView ? printingSortDirection : sortDirection}

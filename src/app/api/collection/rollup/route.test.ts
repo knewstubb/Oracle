@@ -407,3 +407,32 @@ describe('GET /api/collection/rollup — B1 price-freshness read', () => {
     })
   })
 })
+
+describe('GET /api/collection/rollup — non-name sorts run over every card before paging', () => {
+  beforeEach(() => {
+    queues = {}
+    orCalls = []
+    deferredTables = {}
+    clearFactlessCopyCache()
+    mockAuthResult = { id: 'user-123' }
+    mockGetLastRefreshTimestamp.mockResolvedValue(null)
+    mockIsPriceDataStale.mockResolvedValue(false)
+  })
+
+  it('Quantity descending shows the most-owned card first even when it is last by name', async () => {
+    queue('user_cards', { data: [{ id: 1 }, { id: 2 }, { id: 3 }], error: null }) // name order
+    queue('user_copies', {
+      data: [
+        { card_id: 1, printing_id: null, finish: 'nonfoil', created_at: null },
+        { card_id: 3, printing_id: null, finish: 'nonfoil', created_at: null },
+        { card_id: 3, printing_id: null, finish: 'nonfoil', created_at: null },
+      ],
+      error: null,
+    })
+    queue('user_cards', { data: [{ id: 3, card_name: 'Sol Ring', oracle_id: 'o3', color_identity: null, type_line: null }], error: null })
+
+    const body = await (await callGET({ sort: 'quantity', sortDir: 'desc', pageSize: '1' })).json()
+    expect(body.totalCount).toBe(3)
+    expect(body.rows[0].cardId).toBe(3)
+  })
+})

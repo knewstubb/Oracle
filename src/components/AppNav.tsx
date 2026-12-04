@@ -107,7 +107,7 @@ export function AppNav() {
     <>
       <nav
         aria-label="Main navigation"
-        className="hidden w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-sidebar pb-2.5 pt-[var(--rail-top)] md:flex"
+        className="hidden w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-background pb-2.5 pt-[var(--rail-top)] md:flex"
       >
         <Link
           href="/"
@@ -159,7 +159,7 @@ export function AppNav() {
         </DropdownMenu>
       </nav>
 
-      <header className="flex shrink-0 items-center justify-between border-b border-border bg-sidebar px-4 pt-[env(safe-area-inset-top)] md:hidden">
+      <header className="flex shrink-0 items-center justify-between border-b border-border bg-background px-4 pt-[env(safe-area-inset-top)] md:hidden">
         <div className="flex h-12 items-center">
           <Link
             href="/"
@@ -235,7 +235,7 @@ export function AppTabBar() {
     <>
       <nav
         aria-label="Main navigation"
-        className="flex shrink-0 items-center justify-around border-t border-border bg-sidebar px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+        className="flex shrink-0 items-center justify-around border-t border-border bg-background px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
       >
         <TabLink item={DECKS} pathname={pathname} />
         <TabLink item={COLLECTION} pathname={pathname} />
@@ -265,7 +265,7 @@ export function AppTabBar() {
             aria-hidden="true"
           />
           <div
-            className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-[20px] border-t border-border bg-sidebar px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3"
+            className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-[20px] border-t border-border bg-background px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3"
             role="dialog"
             aria-modal="true"
             aria-label="More navigation"

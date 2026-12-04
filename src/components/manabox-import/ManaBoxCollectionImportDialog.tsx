@@ -34,14 +34,25 @@ import { INITIAL_DEFAULTS, computeTotals } from './types'
 import type { ImportDestination, ImportPlacementResult } from '../../../docs/oracle/contracts/know-where-cards-are.types'
 import type { ManaBoxPreviewResponse } from '../../../docs/oracle/contracts/manabox-import.types'
 
+/** A file handed over by the Add menu (pasted list or one card): it goes straight to the review step. */
+export interface CollectionImportRequest {
+  /** Absent for the CSV route: the file picker shows, with the destination already chosen. */
+  file?: File
+  destination?: ImportDestination
+  defaults?: Partial<ImportDefaults>
+}
+
 export interface ManaBoxCollectionImportDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Skips the file picker: checks this file and opens the review. */
+  request?: CollectionImportRequest | null
 }
 
 export function ManaBoxCollectionImportDialog({
   open,
   onOpenChange,
+  request = null,
 }: ManaBoxCollectionImportDialogProps) {
   const [step, setStep] = useState<ImportStep>({ status: 'idle' })
   const [error, setError] = useState<string | null>(null)
@@ -115,7 +126,7 @@ export function ManaBoxCollectionImportDialog({
     onOpenChange(false)
   }, [reset, onOpenChange])
 
-  const handleFile = useCallback(async (file: File) => {
+  const handleFile = useCallback(async (file: File, preset?: Pick<CollectionImportRequest, 'destination' | 'defaults'>) => {
     setError(null)
     setStep({ status: 'checking', file })
     const controller = new AbortController()
@@ -156,12 +167,12 @@ export function ManaBoxCollectionImportDialog({
           ...preview,
           rows: preview.rows,
         },
-        deckName: file.name.replace(/\.csv$/i, ''),
+        deckName: file.name.replace(/\.(csv|txt)$/i, ''),
         format: 'commander',
         commander: null,
-        defaults: INITIAL_DEFAULTS,
+        defaults: { ...INITIAL_DEFAULTS, ...preset?.defaults },
         copyEdits: {},
-        destination: { kind: 'unsorted' },
+        destination: preset?.destination ?? { kind: 'unsorted' },
         openRowKeys: new Set(),
         filter: 'all',
         query: '',
@@ -173,6 +184,14 @@ export function ManaBoxCollectionImportDialog({
       setStep({ status: 'idle' })
     }
   }, [])
+
+  const handledRequest = useRef<CollectionImportRequest | null>(null)
+  useEffect(() => {
+    if (!open || !request || handledRequest.current === request) return
+    handledRequest.current = request
+    const file = request.file
+    if (file) queueMicrotask(() => void handleFile(file, request))
+  }, [open, request, handleFile])
 
   const handleImport = useCallback(async () => {
     if (step.status !== 'review' || savingRef.current) return
@@ -312,7 +331,7 @@ export function ManaBoxCollectionImportDialog({
             label="ManaBox .csv"
             kind="collection"
             showHelp
-            onFile={handleFile}
+            onFile={(file) => void handleFile(file, request ?? undefined)}
             onError={setError}
             error={error}
           />

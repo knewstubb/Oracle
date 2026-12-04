@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronUp, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { truncateName, formatPrice } from '@/lib/collection-printing-utils'
-import { frontFace, parseTypeLine } from '@/lib/type-line'
+import { truncateName } from '@/lib/collection-printing-utils'
+import { COLUMNS, cellText, columnById, type ColumnDef, type ColumnId } from '@/lib/collection-columns'
 import type { PrintingRowResponse } from '@/lib/collection-printing-utils'
 import type { PrintingSortField, SortDirection } from '@/lib/collection-filters'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -25,6 +25,11 @@ export interface PrintingListViewProps {
   sortField: PrintingSortField
   sortDirection: SortDirection
   onSort: (field: PrintingSortField) => void
+  /** Columns to show, in order (from the column manager). Defaults to the standard set. */
+  columns?: readonly ColumnId[]
+  /** Phones: the one extra column shown next to Qty and Name, and how to change it. */
+  mobileColumn?: ColumnId
+  onMobileColumnChange?: (id: ColumnId) => void
   /** Roll up on: each row is one card (all printings combined) and the price column is the total value. */
   rolledUp?: boolean
   /** Lazy loading: more rows exist on the server; the sentinel under the list asks for the next batch near the bottom. */
@@ -47,26 +52,6 @@ export function printingRowKey(row: PrintingRowResponse): string {
   return `${row.id}-${row.isFoil}-${row.isProxy}`
 }
 
-/* ─── Column Widths ─────────────────────────────────────────────────── */
-
-// Name has priority: group 1 keeps a minimum width (NAME_GROUP) and takes 3x the
-// spare space; every other column shrinks, truncates or hides first.
-// Group 1: Checkbox + Qty + Name (flex-[3], min width, inner gap-4)
-// Group 2: Rarity + Set (flex-1, shrinks and truncates)
-// Type: 120px, hidden below xl
-// Group 3: Price + Added (Added hidden below lg)
-// Actions: 40px standalone
-// Outer gap between groups: gap-6 = 24px
-const COL = {
-  checkbox: 'w-6',      // 24px
-  qty: 'w-6',           // 24px
-  rarity: 'w-10',       // 40px
-  type: 'w-[120px]',    // 120px
-  price: 'w-12',        // 48px
-  added: 'w-20',        // 80px
-  actions: 'w-10',      // 40px
-} as const
-const NAME_GROUP = 'min-w-[260px]' // checkbox 24 + qty 24 + gaps 32 + name >= 180
 /* ─── SortableHeader ────────────────────────────────────────────────── */
 
 function SortableHeader({
@@ -135,30 +120,14 @@ function SortableHeader({
   )
 }
 
-/**
- * Formats a date as short date with year (e.g. "Jul 15, 2024")
- */
-function formatShortDate(iso: string | null): string {
-  if (!iso) return '—'
-  const date = new Date(iso)
-  if (isNaN(date.getTime())) return '—'
-  const month = date.toLocaleString('en-US', { month: 'short' })
-  const day = date.getDate()
-  const year = date.getFullYear()
-  return `${month} ${day}, ${year}`
-}
+const DEFAULT_COLUMNS = COLUMNS.filter((c) => c.defaultOn || c.required).map((c) => c.id)
+const CHECKBOX_WIDTH = 24
+const NAME_MIN = 220
 
-/**
- * Extracts a short type from a full type line.
- * E.g. "Legendary Creature — Human Wizard" → "Creature"
- *      "Instant" → "Instant"
- *      "Artifact Creature — Golem" → "Artifact Creature" (all front-face card types)
- */
-function shortType(typeLine: string | null): string {
-  if (!typeLine) return '—'
-  // Every card type of the front face, in rules order ("Artifact Creature"), subtypes left out
-  const types = frontFace(parseTypeLine(typeLine)).cardTypes
-  return types.length > 0 ? types.join(' ') : '—'
+function headerLabel(col: ColumnDef, rolledUp: boolean): string {
+  if (col.id === 'price' && rolledUp) return 'Value'
+  if (col.id === 'quantity') return 'Qty'
+  return col.label
 }
 
 /* ─── PrintingListView ──────────────────────────────────────────────── */
@@ -168,6 +137,9 @@ export function PrintingListView({
   sortField,
   sortDirection,
   onSort,
+  columns = DEFAULT_COLUMNS,
+  mobileColumn = 'price',
+  onMobileColumnChange,
   rolledUp = false,
   hasMore = false,
   loadingMore = false,
@@ -182,9 +154,17 @@ export function PrintingListView({
   const selectedCount = selectedKeys?.size ?? 0
   const allSelected = selectable && rows.length > 0 && rows.every((r) => selectedKeys?.has(printingRowKey(r)))
   const nameText = compact ? 'text-[length:var(--fs-sm)]' : 'text-[length:var(--fs-base)]'
-  const priceLabel = rolledUp ? 'Value' : 'Price'
   const isMobile = useIsMobile()
-  
+
+  const shown = columns.map((id) => columnById(id)).filter((c): c is ColumnDef => Boolean(c))
+  const template = [
+    `${CHECKBOX_WIDTH}px`,
+    ...shown.map((c) => (c.id === 'name' ? `minmax(${NAME_MIN}px, 1fr)` : `${c.width}px`)),
+  ].join(' ')
+  const minWidth = 32 + CHECKBOX_WIDTH + shown.reduce((sum, c) => sum + (c.id === 'name' ? NAME_MIN : c.width) + 24, 0)
+  const mobileExtra = columnById(mobileColumn) ?? columnById('price')!
+  const mobileExtras = shown.filter((c) => c.sort && c.id !== 'quantity' && c.id !== 'name')
+
   // Mobile preview state
   const [previewCard, setPreviewCard] = useState<{ name: string; scryfallId: string | null } | null>(null)
   
@@ -229,240 +209,185 @@ export function PrintingListView({
     rowVirtualizer.measure()
   }, [compact, isMobile, rowVirtualizer])
 
+  const headerProps = { sortField, sortDirection, onSort }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Table header */}
-      <div
-        className={cn(
-          "flex shrink-0 items-center px-4 py-2 [scrollbar-gutter:stable] overflow-y-hidden",
-          isMobile ? "gap-3" : "gap-6"
-        )}
-        data-testid="printing-list-header"
-        style={{ background: LIST_HEADER_BACKGROUND, borderBottom: '0.5px solid rgba(255,255,255,0.07)' }}
-      >
-        {isMobile ? (
-          /* Mobile header: QTY | NAME | PRICE */
-          <>
-            <SortableHeader label="Qty" field="quantity" align="center" className="w-8 shrink-0" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <SortableHeader label="Name" field="cardName" align="left" className="flex-1 min-w-0" shrink={false} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <SortableHeader label={priceLabel} field="price" align="right" className="w-14 shrink-0" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-          </>
-        ) : (
-          /* Desktop header: full layout */
-          <>
-            {/* Group 1: Checkbox + Qty + Name (FLEX) */}
-            <div className={cn('flex flex-[3] items-center gap-4', NAME_GROUP)}>
-              <div className={cn(COL.checkbox, 'shrink-0 flex items-center justify-center')}>
-                {selectable && (
-                  <input
-                    type="checkbox"
-                    className="size-3.5 rounded border-[rgba(255,255,255,0.1)] bg-transparent opacity-30 checked:opacity-100 hover:opacity-60 transition-opacity accent-[var(--accent-primary)]"
-                    aria-label="Select all"
-                    checked={allSelected}
-                    ref={(el) => { if (el) el.indeterminate = !allSelected && selectedCount > 0 }}
-                    onChange={() => onToggleAll?.()}
-                  />
-                )}
-              </div>
-              <SortableHeader label="Qty" field="quantity" align="center" className={COL.qty} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-              <SortableHeader label="Name" field="cardName" align="left" className="flex-1 min-w-0" shrink={false} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            </div>
-
-            {/* Group 2: Rarity + Set (FLEX) */}
-            <div className="flex min-w-0 flex-1 items-center gap-4">
-              <SortableHeader label="Rarity" field="rarity" align="center" className={COL.rarity} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-              <SortableHeader label="Set" field="setCode" align="left" className="flex-1 min-w-0" shrink={false} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            </div>
-
-            {/* Type (hidden below xl) */}
-            <div className="hidden w-[120px] shrink-0 xl:block">
-              <SortableHeader label="Type" field={null} align="left" className={COL.type} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            </div>
-            {/* Group 3: Price + Added (Added hidden below lg) */}
-            <div className="flex shrink-0 items-center gap-6">
-              <SortableHeader label={priceLabel} field="price" align="right" className={COL.price} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-              <div className="hidden w-20 shrink-0 lg:block">
-                <SortableHeader label="Added" field={null} align="left" className={COL.added} sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-              </div>
-            </div>
-            {/* Actions (standalone 40px) */}
-            <div className={cn(COL.actions, 'shrink-0')} aria-hidden="true" />
-          </>
-        )}
-      </div>
-
-      {/* Virtualized rows */}
-      <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-        {rows.length === 0 ? (
-          <div className="flex items-center justify-center py-16 text-[length:var(--fs-sm)]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-            No cards match your filters.
-          </div>
-        ) : (
-          <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, width: '100%', position: 'relative' }}>
-            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-              const row = rows[virtualRow.index]
-              
-              if (isMobile) {
-                // Mobile row: QTY | NAME (tappable) | PRICE
-                return (
-                  <div
-                    key={printingRowKey(row)}
-                    className={cn(
-                      'absolute left-0 flex w-full items-center gap-3 px-4 active:bg-[rgba(255,255,255,0.04)]',
-                      row.isProxy && 'opacity-60'
-                    )}
-                    style={{
-                      height: `${virtualRow.size}px`,
-                      top: `${virtualRow.start}px`,
-                      borderBottom: '0.5px solid rgba(255,255,255,0.04)',
-                      borderLeft: row.isProxy ? '2px dashed rgba(255,255,255,0.15)' : '2px solid transparent',
-                    }}
-                    onClick={() => handleTap(row)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && handleTap(row)}
+      <div className={cn('flex min-h-0 flex-1 flex-col', !isMobile && 'overflow-x-auto')}>
+        <div className="flex min-h-0 flex-1 flex-col" style={isMobile ? undefined : { minWidth }}>
+          {/* Table header: sorting lives here only */}
+          <div
+            className={cn(
+              'shrink-0 items-center px-4 py-2 [scrollbar-gutter:stable] overflow-y-hidden',
+              isMobile ? 'flex gap-3' : 'grid gap-x-6'
+            )}
+            data-testid="printing-list-header"
+            style={{
+              background: LIST_HEADER_BACKGROUND,
+              borderBottom: '0.5px solid rgba(255,255,255,0.07)',
+              ...(isMobile ? {} : { gridTemplateColumns: template }),
+            }}
+          >
+            {isMobile ? (
+              <>
+                <SortableHeader label="Qty" field="quantity" align="center" className="w-8 shrink-0" {...headerProps} />
+                <SortableHeader label="Name" field="cardName" align="left" className="flex-1 min-w-0" shrink={false} {...headerProps} />
+                <SortableHeader
+                  label={headerLabel(mobileExtra, rolledUp)}
+                  field={mobileExtra.sort}
+                  align="right"
+                  className="max-w-24 truncate"
+                  {...headerProps}
+                />
+                {onMobileColumnChange && mobileExtras.length > 1 && (
+                  <select
+                    aria-label="Choose the extra column"
+                    value={mobileExtra.id}
+                    onChange={(e) => onMobileColumnChange(e.target.value as ColumnId)}
+                    className="h-6 w-6 shrink-0 cursor-pointer appearance-none rounded-md bg-transparent text-transparent focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]"
+                    style={{ border: '0.5px solid rgba(255,255,255,0.1)', backgroundImage: 'linear-gradient(45deg, transparent 45%, rgba(255,255,255,0.5) 45%), linear-gradient(135deg, rgba(255,255,255,0.5) 55%, transparent 55%)', backgroundSize: '4px 4px', backgroundPosition: '6px 10px, 10px 10px', backgroundRepeat: 'no-repeat' }}
                   >
-                    {/* Quantity */}
-                    <span className={cn('w-8 shrink-0 text-center tabular-nums', nameText)} style={{ color: 'rgba(255,255,255,0.5)' }}>
-                      {row.quantity}
-                    </span>
-
-                    {/* Name (full width, truncated) */}
-                    <span className={cn('flex-1 min-w-0 truncate', nameText)}>
-                      <span style={{ color: 'var(--color-primary-text)', fontWeight: 500 }}>
-                        {row.cardName}
-                      </span>
-                      {row.isProxy && (
-                        <span className="ml-1.5 text-[9px] uppercase" style={{ color: 'rgba(255,255,255,0.3)' }}>proxy</span>
-                      )}
-                    </span>
-
-                    {/* Price */}
-                    <span
-                      className="w-14 shrink-0 text-right text-[length:var(--fs-sm)] tabular-nums"
-                      style={{ color: row.price === null ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.5)' }}
-                    >
-                      {formatPrice(row.price)}
-                    </span>
-                    {renderRowActions && (
-                      <span className="shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                        {renderRowActions(row)}
-                      </span>
-                    )}
-                  </div>
-                )
-              }
-              
-              // Desktop row: full layout
-              return (
-                <div
-                  key={printingRowKey(row)}
-                  data-selected={selectedKeys?.has(printingRowKey(row)) || undefined}
-                  className={cn(
-                    'group absolute left-0 flex w-full items-center gap-6 px-4 transition-colors hover:bg-[rgba(255,255,255,0.02)] data-[selected]:bg-[rgba(113,56,204,0.08)]',
-                    row.isProxy && 'opacity-60'
+                    {mobileExtras.map((c) => (
+                      <option key={c.id} value={c.id} className="text-black">{headerLabel(c, rolledUp)}</option>
+                    ))}
+                  </select>
+                )}
+                {renderRowActions && <span className="w-8 shrink-0" aria-hidden="true" />}
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-center">
+                  {selectable && (
+                    <input
+                      type="checkbox"
+                      className="size-3.5 rounded border-[rgba(255,255,255,0.1)] bg-transparent opacity-30 checked:opacity-100 hover:opacity-60 transition-opacity accent-[var(--accent-primary)]"
+                      aria-label="Select all"
+                      checked={allSelected}
+                      ref={(el) => { if (el) el.indeterminate = !allSelected && selectedCount > 0 }}
+                      onChange={() => onToggleAll?.()}
+                    />
                   )}
-                  style={{
+                </div>
+                {shown.map((c) =>
+                  c.id === 'rowOptions' ? (
+                    <span key={c.id} aria-hidden="true" />
+                  ) : (
+                    <SortableHeader
+                      key={c.id}
+                      label={headerLabel(c, rolledUp)}
+                      field={c.sort}
+                      align={c.align}
+                      className="min-w-0 truncate"
+                      shrink={false}
+                      {...headerProps}
+                    />
+                  )
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Virtualized rows */}
+          <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+            {rows.length === 0 ? (
+              <div className="flex items-center justify-center py-16 text-[length:var(--fs-sm)]" style={{ color: 'rgba(255,255,255,0.25)' }}>
+                No cards match your filters.
+              </div>
+            ) : (
+              <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, width: '100%', position: 'relative' }}>
+                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const row = rows[virtualRow.index]
+                  const rowStyle = {
                     height: `${virtualRow.size}px`,
                     top: `${virtualRow.start}px`,
                     borderBottom: '0.5px solid rgba(255,255,255,0.04)',
                     borderLeft: row.isProxy ? '2px dashed rgba(255,255,255,0.15)' : '2px solid transparent',
-                  }}
-                >
-                  {/* Group 1: Checkbox + Qty + Name (FLEX) */}
-                  <div className={cn('flex flex-[3] items-center gap-4', NAME_GROUP)}>
-                    <span className={cn(COL.checkbox, 'shrink-0 flex items-center justify-center')}>
-                      {selectable && (
-                        <input
-                          type="checkbox"
-                          className="size-3.5 rounded border-[rgba(255,255,255,0.1)] bg-transparent opacity-30 checked:opacity-100 hover:opacity-60 transition-opacity accent-[var(--accent-primary)]"
-                          aria-label={`Select ${row.cardName}`}
-                          checked={selectedKeys?.has(printingRowKey(row)) ?? false}
-                          onChange={() => onToggleRow?.(row)}
-                        />
+                  }
+
+                  if (isMobile) {
+                    const extra = cellText(mobileExtra.id, row)
+                    return (
+                      <div
+                        key={printingRowKey(row)}
+                        className={cn(
+                          'absolute left-0 flex w-full items-center gap-3 px-4 active:bg-[rgba(255,255,255,0.04)]',
+                          row.isProxy && 'opacity-60'
+                        )}
+                        style={rowStyle}
+                        onClick={() => handleTap(row)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && handleTap(row)}
+                      >
+                        <span className={cn('w-8 shrink-0 text-center tabular-nums', nameText)} style={{ color: 'rgba(255,255,255,0.5)' }}>
+                          {row.quantity}
+                        </span>
+                        <span className={cn('flex-1 min-w-0 truncate', nameText)}>
+                          <span style={{ color: 'var(--color-primary-text)', fontWeight: 500 }}>{row.cardName}</span>
+                          {row.isProxy && (
+                            <span className="ml-1.5 text-[9px] uppercase" style={{ color: 'rgba(255,255,255,0.3)' }}>proxy</span>
+                          )}
+                        </span>
+                        <span
+                          className="max-w-24 shrink-0 truncate text-right text-[length:var(--fs-sm)] tabular-nums"
+                          style={{ color: extra === null ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.5)' }}
+                        >
+                          {extra ?? '—'}
+                        </span>
+                        {renderRowActions && (
+                          <span className="shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                            {renderRowActions(row)}
+                          </span>
+                        )}
+                      </div>
+                    )
+                  }
+
+                  return (
+                    <div
+                      key={printingRowKey(row)}
+                      data-selected={selectedKeys?.has(printingRowKey(row)) || undefined}
+                      className={cn(
+                        'group absolute left-0 grid w-full items-center gap-x-6 px-4 transition-colors hover:bg-[rgba(255,255,255,0.02)] data-[selected]:bg-[rgba(113,56,204,0.08)]',
+                        row.isProxy && 'opacity-60'
                       )}
-                    </span>
-
-                    <span className={cn(COL.qty, 'shrink-0 text-center tabular-nums', nameText)} style={{ color: 'rgba(255,255,255,0.5)' }}>
-                      {row.quantity}
-                    </span>
-
-                    <span
-                      className={cn('flex-1 min-w-0 truncate cursor-default', nameText)}
-                      title={row.cardName.length > 40 ? row.cardName : undefined}
-                      onMouseEnter={(e) => handleMouseEnter(e, row)}
-                      onMouseMove={handleMouseMove}
-                      onMouseLeave={handleMouseLeave}
+                      style={{ ...rowStyle, gridTemplateColumns: template }}
                     >
-                      <span style={{ color: 'var(--color-primary-text)', fontWeight: 500 }}>
-                        {truncateName(row.cardName)}
+                      <span className="flex items-center justify-center">
+                        {selectable && (
+                          <input
+                            type="checkbox"
+                            className="size-3.5 rounded border-[rgba(255,255,255,0.1)] bg-transparent opacity-30 checked:opacity-100 hover:opacity-60 transition-opacity accent-[var(--accent-primary)]"
+                            aria-label={`Select ${row.cardName}`}
+                            checked={selectedKeys?.has(printingRowKey(row)) ?? false}
+                            onChange={() => onToggleRow?.(row)}
+                          />
+                        )}
                       </span>
-                      {row.collectorNumber && (
-                        <span className="ml-1.5 tabular-nums" style={{ color: 'rgba(255,255,255,0.35)' }}>#{row.collectorNumber}</span>
-                      )}
-                      {row.isProxy && (
-                        <span className="ml-1.5 text-[9px] uppercase" style={{ color: 'rgba(255,255,255,0.3)' }}>proxy</span>
-                      )}
-                      {!row.isProxy && row.proxyQty > 0 && row.printingCount !== undefined && (
-                        <span className="ml-1.5 text-[9px] uppercase" style={{ color: 'rgba(255,255,255,0.3)' }}>incl. {row.proxyQty} proxy</span>
-                      )}
-                    </span>
-                  </div>
-
-                  {/* Group 2: Rarity + Set (FLEX) */}
-                  <div className="flex min-w-0 flex-1 items-center gap-4">
-                    <span className={cn(COL.rarity, 'shrink-0 flex items-center justify-center')}>
-                      {row.setCode && (
-                        <i
-                          className={`ss ss-${row.setCode.toLowerCase()} ss-fw ss-${row.rarity || 'common'} ss-grad`}
-                          style={{ fontSize: '14px' }}
-                          aria-label={row.rarity || 'common'}
+                      {shown.map((c) => (
+                        <Cell
+                          key={c.id}
+                          col={c}
+                          row={row}
+                          nameText={nameText}
+                          onEnter={handleMouseEnter}
+                          onMove={handleMouseMove}
+                          onLeave={handleMouseLeave}
+                          renderRowActions={renderRowActions}
                         />
-                      )}
-                    </span>
-
-                    <span className={cn('flex-1 min-w-0 truncate', nameText)} style={{ color: 'rgba(255,255,255,0.4)' }}>
-                      {row.setName}
-                    </span>
-                  </div>
-
-                  {/* Type (hidden below xl) */}
-                  <span
-                    className={cn(COL.type, 'hidden shrink-0 truncate xl:block', nameText)}
-                    style={{ color: 'rgba(255,255,255,0.4)' }}
-                    title={row.typeLine || undefined}
-                  >
-                    {shortType(row.typeLine)}
-                  </span>
-                  {/* Group 3: Price + Added (Added hidden below lg) */}
-                  <div className="flex shrink-0 items-center gap-6">
-                    <span
-                      className={cn(COL.price, 'shrink-0 text-right tabular-nums', nameText)}
-                      style={{ color: row.price === null ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.5)' }}
-                    >
-                      {formatPrice(row.price)}
-                    </span>
-                    <span
-                      className={cn(COL.added, 'hidden shrink-0 text-[length:var(--fs-sm)] lg:block')}
-                      style={{ color: 'rgba(255,255,255,0.35)' }}
-                    >
-                      {formatShortDate(row.addedAt)}
-                    </span>
-                  </div>
-                  {/* Actions (standalone 40px) */}
-                  <span className={cn(COL.actions, 'shrink-0 flex items-center justify-end opacity-40 transition-opacity group-hover:opacity-100 focus-within:opacity-100')}>
-                    {renderRowActions?.(row)}
-                  </span>
-                </div>
-              )
-            })}
+                      ))}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            {rows.length > 0 && onLoadMore && (
+              <LoadMoreSentinel hasMore={hasMore} loading={loadingMore} onLoadMore={() => void onLoadMore()} />
+            )}
           </div>
-        )}
-        {rows.length > 0 && onLoadMore && (
-          <LoadMoreSentinel hasMore={hasMore} loading={loadingMore} onLoadMore={() => void onLoadMore()} />
-        )}
+        </div>
       </div>
-      
+
       {/* Mobile card preview modal */}
       {previewCard && (
         <MobileCardPreview
@@ -474,4 +399,78 @@ export function PrintingListView({
       )}
     </div>
   )
+}
+
+/* ─── Cell ──────────────────────────────────────────────────────────── */
+
+function Cell({
+  col,
+  row,
+  nameText,
+  onEnter,
+  onMove,
+  onLeave,
+  renderRowActions,
+}: {
+  col: ColumnDef
+  row: PrintingRowResponse
+  nameText: string
+  onEnter: (e: React.MouseEvent, row: PrintingRowResponse) => void
+  onMove: (e: React.MouseEvent) => void
+  onLeave: () => void
+  renderRowActions?: (row: PrintingRowResponse) => React.ReactNode
+}) {
+  const align = col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
+  switch (col.id) {
+    case 'quantity':
+      return <span className={cn('tabular-nums', align, nameText)} style={{ color: 'rgba(255,255,255,0.5)' }}>{row.quantity}</span>
+    case 'name':
+      return (
+        <span
+          className={cn('min-w-0 truncate cursor-default', nameText)}
+          title={row.cardName.length > 40 ? row.cardName : undefined}
+          onMouseEnter={(e) => onEnter(e, row)}
+          onMouseMove={onMove}
+          onMouseLeave={onLeave}
+        >
+          <span style={{ color: 'var(--color-primary-text)', fontWeight: 500 }}>{truncateName(row.cardName)}</span>
+          {row.isProxy && (
+            <span className="ml-1.5 text-[9px] uppercase" style={{ color: 'rgba(255,255,255,0.3)' }}>proxy</span>
+          )}
+          {!row.isProxy && row.proxyQty > 0 && row.printingCount !== undefined && (
+            <span className="ml-1.5 text-[9px] uppercase" style={{ color: 'rgba(255,255,255,0.3)' }}>incl. {row.proxyQty} proxy</span>
+          )}
+        </span>
+      )
+    case 'rarity':
+      return (
+        <span className="flex items-center justify-center">
+          {row.setCode && (
+            <i
+              className={`ss ss-${row.setCode.toLowerCase()} ss-fw ss-${row.rarity || 'common'} ss-grad`}
+              style={{ fontSize: '14px' }}
+              aria-label={row.rarity || 'common'}
+            />
+          )}
+        </span>
+      )
+    case 'rowOptions':
+      return (
+        <span className="flex items-center justify-end opacity-40 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          {renderRowActions?.(row)}
+        </span>
+      )
+    default: {
+      const text = cellText(col.id, row)
+      return (
+        <span
+          className={cn('min-w-0 truncate tabular-nums', align, nameText)}
+          style={{ color: text === null ? 'rgba(255,255,255,0.2)' : col.id === 'price' ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.4)' }}
+          title={col.id === 'types' ? row.typeLine || undefined : undefined}
+        >
+          {text ?? '—'}
+        </span>
+      )
+    }
+  }
 }

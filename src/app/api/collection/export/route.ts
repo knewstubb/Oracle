@@ -17,6 +17,7 @@
 
 import { requireAuth } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase'
+import { InvalidLocationFilter, loadLocationCopyIds, parseLocationFilter } from '@/lib/storage/location-filter'
 
 const PAGE_SIZE = 1000
 
@@ -31,12 +32,30 @@ interface ExportCopy {
   user_cards: { card_name: string; oracle_id: string } | null
 }
 
-export async function GET() {
+/** Optional `location` (same values as the Collection list: binder id, none, in_hand, missing) exports just that place. */
+export async function GET(request: Request) {
   const authResult = await requireAuth()
   if (authResult instanceof Response) return authResult
   const userId = authResult.id
 
+  let locationFilter: ReturnType<typeof parseLocationFilter>
+  try {
+    locationFilter = parseLocationFilter(new URL(request.url).searchParams.get('location'))
+  } catch (e) {
+    if (e instanceof InvalidLocationFilter) return Response.json({ error: e.message }, { status: 400 })
+    throw e
+  }
+
   const supabase = createAdminClient()
+
+  let placed: Set<number> | null = null
+  if (locationFilter) {
+    try {
+      placed = await loadLocationCopyIds(supabase, userId, locationFilter)
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : 'Export failed' }, { status: 500 })
+    }
+  }
 
   // Fetch all collection copies with their card info
   const allCopies: ExportCopy[] = []
@@ -63,7 +82,8 @@ export async function GET() {
       return Response.json({ error: error.message }, { status: 500 })
     }
     if (!data || data.length === 0) break
-    allCopies.push(...(data as unknown as ExportCopy[]))
+    const page = data as unknown as ExportCopy[]
+    allCopies.push(...(placed ? page.filter((c) => placed.has(c.id)) : page))
     if (data.length < PAGE_SIZE) break
     offset += PAGE_SIZE
   }
@@ -141,7 +161,8 @@ export async function GET() {
   }
 
   const csv = rows.join('\n')
-  const filename = `oracle-collection-${new Date().toISOString().split('T')[0]}.csv`
+  const label = (new URL(request.url).searchParams.get('label') ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
+  const filename = `oracle-${label || 'collection'}-${new Date().toISOString().split('T')[0]}.csv`
 
   return new Response(csv, {
     headers: {

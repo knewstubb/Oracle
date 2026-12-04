@@ -8,6 +8,10 @@ import {
   rollUpPrintingRows,
   pageCopiesByRow,
   sortPrintingRows,
+  plainSortValue,
+  comparePlain,
+  PLAIN_SORT_KEYS,
+  type SortInputs,
   type RawPhysicalCopy,
   type PrintingRowResponse,
 } from '@/lib/collection-printing-utils'
@@ -88,6 +92,9 @@ interface UserCopyWithCardName {
   finish: string | null
   is_proxy: boolean
   created_at: string | null
+  language: string | null
+  condition: string | null
+  purchase_price: number | null
   user_cards: { card_name: string; oracle_id?: string | null } | null
 }
 
@@ -103,6 +110,10 @@ interface ScryfallPrintingRow {
   mana_cost: string | null
   price_usd: number | null
   price_usd_foil: number | null
+  price_eur: number | null
+  price_eur_foil: number | null
+  released_at: string | null
+  cmc: number | null
 }
 
 /** A deck_cards row joined to its deck. */
@@ -119,7 +130,7 @@ interface DeckUsageRow {
 // ---------------------------------------------------------------------------
 
 /** Rarity ordering for server-side sort */
-const PRINTING_COLUMNS = 'scryfall_id, set_code, set_name, rarity, collector_number, type_line, color_identity, mana_cost, price_usd, price_usd_foil'
+const PRINTING_COLUMNS = 'scryfall_id, set_code, set_name, rarity, collector_number, type_line, color_identity, mana_cost, price_usd, price_usd_foil, price_eur, price_eur_foil, released_at, cmc'
 
 /** Listings kept briefly so later batches of the same list do not read the whole collection again. */
 const fastListings = createListingSnapshots<ListedCopy[]>()
@@ -160,7 +171,7 @@ export async function GET(request: NextRequest) {
   // Everything that changes which copies are listed (not the page, the batch size, the sort or the snapshot).
   const listingKey = JSON.stringify(
     [...searchParams.entries()]
-      .filter(([k]) => !['page', 'pageSize', 'snapshot', 'sort', 'sortDir'].includes(k))
+      .filter(([k]) => !['page', 'pageSize', 'snapshot', 'sort', 'sortDir', 'summaryOnly', 'rollup'].includes(k))
       .sort(([a], [b]) => a.localeCompare(b))
   )
   let tagFilter: ReturnType<typeof parseTagFilter>
@@ -183,6 +194,24 @@ export async function GET(request: NextRequest) {
   } catch (e) {
     if (e instanceof InvalidStatusFilter) return Response.json({ error: e.message }, { status: 400 })
     throw e
+  }
+
+  const withStats = sort === 'power' || sort === 'toughness'
+  const enrichedKey = withStats ? `${listingKey}|stats` : listingKey
+
+  // Totals for the footer: how many cards and what they are worth under the same filters (the whole set, not the loaded rows).
+  if (searchParams.get('summaryOnly') === 'true') {
+    try {
+      const copies = await fullListings.get(userId, enrichedKey, null, () =>
+        loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, tagFilter, statusFilter, locationFilter, withStats })
+      ).value
+      let value = 0
+      for (const c of copies) value += c.price ?? 0
+      return Response.json({ cardCount: copies.length, totalValue: Math.round(value * 100) / 100 })
+    } catch (error) {
+      console.error('Failed to load collection summary:', error)
+      return Response.json({ error: 'Failed to load collection summary' }, { status: 500 })
+    }
   }
 
   try {
@@ -292,19 +321,27 @@ export async function GET(request: NextRequest) {
           .then(({ data }) => data || []),
         supabase
           .from('user_copies')
-          .select('id, created_at')
+          .select('id, created_at, language, condition, purchase_price')
           .eq('user_id', userId)
           .in('id', pageCopyIds)
           .then(({ data }) => data || []),
       ])
-      const createdById = new Map<number, string | null>(addedRows.map((r) => [r.id, r.created_at]))
+      const createdById = new Map(addedRows.map((r) => [r.id, r]))
+      const stats = await loadCardStats(supabase, pageCopies.map((c) => c.card_name))
 
       const scryfallMap = buildScryfallMap(scryfallRows)
       const deckUsageMap = buildDeckUsageMap(deckUsageRaw)
       const rawCopies = buildRawCopies(
-        pageCopies.map((c) => ({ ...c, created_at: createdById.get(c.id) ?? null })),
+        pageCopies.map((c) => ({
+          ...c,
+          created_at: createdById.get(c.id)?.created_at ?? null,
+          language: createdById.get(c.id)?.language ?? null,
+          condition: createdById.get(c.id)?.condition ?? null,
+          purchase_price: createdById.get(c.id)?.purchase_price ?? null,
+        })),
         scryfallMap,
-        deckUsageMap
+        deckUsageMap,
+        stats
       )
       const rows = groupPhysicalCopiesToPrintingRows(rawCopies)
 
@@ -330,8 +367,8 @@ export async function GET(request: NextRequest) {
     // ──── FALLBACK PATH: Roll up and the other sorts ────────────────
     // These need printing data (set, rarity, price) for every matching copy before sorting, so the whole
     // matching collection is read and enriched here. Later batches reuse batch 1's listing (see listing-snapshots.ts).
-    const listing = fullListings.get(userId, listingKey, snapshotParam, () =>
-      loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, tagFilter, statusFilter, locationFilter })
+    const listing = fullListings.get(userId, enrichedKey, snapshotParam, () =>
+      loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, tagFilter, statusFilter, locationFilter, withStats })
     )
     const lastPriceRefresh = await getLastRefreshTimestamp()
     const priceStale = await isPriceDataStale(lastPriceRefresh)
@@ -376,6 +413,7 @@ export async function GET(request: NextRequest) {
           collectorNumber: c.collectorNumber,
           typeLine: c.typeLine,
           addedAt: c.created_at || null,
+          ...enrichedExtras(c),
           cardKey: cardKey(c),
         }
       }
@@ -410,8 +448,10 @@ export async function GET(request: NextRequest) {
       const pageRowsByKey = new Map(
         rollUpPrintingRows(pageCopies.map((c) => toRaw(c, usage)), (c) => c.cardKey).map(({ key, row }) => [key, row])
       )
+      const rollupRows = pageKeys.map((key) => pageRowsByKey.get(key)!)
+      await fillStats(supabase, rollupRows)
       return Response.json({
-        rows: pageKeys.map((key) => pageRowsByKey.get(key)!),
+        rows: rollupRows,
         totalCount: allRows.length,
         page,
         pageSize,
@@ -446,6 +486,10 @@ export async function GET(request: NextRequest) {
       a.card_name.toLowerCase().localeCompare(b.card_name.toLowerCase())
     const compareCopies = (a: (typeof enrichedCopies)[number], b: (typeof enrichedCopies)[number]): number => {
       let diff = 0
+      if (PLAIN_SORT_KEYS.includes(sort)) {
+        const d = comparePlain(plainSortValue(sort, copyInputs(a)), plainSortValue(sort, copyInputs(b)), dir)
+        if (d !== null) return d
+      }
       switch (sort) {
         case 'setCode':
           diff = a.setName.toLowerCase().localeCompare(b.setName.toLowerCase())
@@ -535,6 +579,7 @@ export async function GET(request: NextRequest) {
         collectorNumber: c.collectorNumber,
         typeLine: c.typeLine,
         addedAt: c.created_at || null,
+        ...enrichedExtras(c),
       }
     })
 
@@ -549,6 +594,7 @@ export async function GET(request: NextRequest) {
       row.allocationState = computeAllocationState(row.originalQty, row.proxyQty, row.activeDemand)
     }
 
+    await fillStats(supabase, rows)
     return Response.json({
       rows,
       totalCount,
@@ -614,6 +660,64 @@ interface EnrichedCopy {
   colorIdentity: string[]
   manaCost: string | null
   price: number | null
+  priceEur: number | null
+  editionDate: string | null
+  manaValue: number | null
+  language: string | null
+  condition: string | null
+  purchasePrice: number | null
+  power: string | null
+  toughness: string | null
+}
+
+/** The extra column data of a copy, as a row field set. */
+function enrichedExtras(c: EnrichedCopy) {
+  return {
+    finish: c.finish,
+    editionDate: c.editionDate,
+    language: c.language,
+    condition: c.condition,
+    purchasePrice: c.purchasePrice,
+    priceEur: c.priceEur,
+    manaValue: c.manaValue,
+    power: c.power,
+    toughness: c.toughness,
+  }
+}
+
+/** A copy's sort inputs for the plain-value columns. */
+function copyInputs(c: EnrichedCopy): SortInputs {
+  return {
+    setName: c.setName, setCode: c.setCode, finish: c.finish, editionDate: c.editionDate,
+    collectorNumber: c.collectorNumber, language: c.language, condition: c.condition, priceEur: c.priceEur,
+    purchasePrice: c.purchasePrice, addedAt: c.created_at, manaCost: c.manaCost, manaValue: c.manaValue,
+    typeLine: c.typeLine, power: c.power, toughness: c.toughness, scryfallId: c.printing_id,
+  }
+}
+
+/** Power and toughness live on the card, not the printing: read by card name, in batches. */
+async function loadCardStats(
+  supabase: ReturnType<typeof createAdminClient>,
+  names: string[]
+): Promise<Map<string, { power: string | null; toughness: string | null }>> {
+  const unique = [...new Set(names.filter(Boolean))]
+  const rows = await mapInChunks(unique, 150, async (chunk) => {
+    const { data, error } = await supabase.from('ref_cards').select('name, power, toughness').in('name', chunk)
+    if (error) return []
+    return (data ?? []) as Array<{ name: string; power: string | null; toughness: string | null }>
+  })
+  return new Map(rows.map((r) => [r.name, { power: r.power, toughness: r.toughness }]))
+}
+
+/** Fills power and toughness on a page of rows that does not have them yet. */
+async function fillStats(supabase: ReturnType<typeof createAdminClient>, rows: PrintingRowResponse[]) {
+  const missing = rows.filter((r) => r.power == null && r.toughness == null)
+  if (missing.length === 0) return
+  const stats = await loadCardStats(supabase, missing.map((r) => r.cardName))
+  for (const r of missing) {
+    const st = stats.get(r.cardName)
+    if (st) { r.power = st.power; r.toughness = st.toughness }
+  }
 }
 
 /**
@@ -632,6 +736,7 @@ async function loadEnrichedCopies(
     tagFilter: ReturnType<typeof parseTagFilter>
     statusFilter: ReturnType<typeof parseStatusFilter>
     locationFilter: LocationFilter | null
+    withStats?: boolean
   }
 ): Promise<EnrichedCopy[]> {
   const [copiesRaw, tagged, statusIds, placed] = await Promise.all([
@@ -646,6 +751,9 @@ async function loadEnrichedCopies(
           finish,
           is_proxy,
           created_at,
+          language,
+          condition,
+          purchase_price,
           user_cards!user_copies_card_id_fkey${f.search ? '!inner' : ''} (
             card_name,
             oracle_id
@@ -671,6 +779,9 @@ async function loadEnrichedCopies(
     })
   )
 
+  const stats = f.withStats
+    ? await loadCardStats(supabase, copiesRaw.map((c) => c.user_cards?.card_name ?? ''))
+    : new Map<string, { power: string | null; toughness: string | null }>()
   const colourFilter = parseColourFilter(f.colors, f.colorMode)
   const out: EnrichedCopy[] = []
   for (const row of copiesRaw) {
@@ -693,6 +804,14 @@ async function loadEnrichedCopies(
       colorIdentity: info?.colorIdentity || [],
       manaCost: info?.manaCost || null,
       price: isFoilFinish ? (info?.priceUsdFoil ?? info?.priceUsd ?? null) : (info?.priceUsd ?? null),
+      priceEur: isFoilFinish ? (info?.priceEurFoil ?? info?.priceEur ?? null) : (info?.priceEur ?? null),
+      editionDate: info?.releasedAt ?? null,
+      manaValue: info?.cmc ?? null,
+      language: row.language,
+      condition: row.condition,
+      purchasePrice: row.purchase_price != null ? Number(row.purchase_price) : null,
+      power: stats.get(row.user_cards?.card_name ?? '')?.power ?? null,
+      toughness: stats.get(row.user_cards?.card_name ?? '')?.toughness ?? null,
     }
     // Same colour rule as the fast path: colourless = no colours.
     if (colourFilter && !matchesColourFilter(c.colorIdentity, colourFilter)) continue
@@ -716,6 +835,10 @@ function buildScryfallMap(scryfallRows: ScryfallPrintingRow[]) {
     manaCost: string | null
     priceUsd: number | null
     priceUsdFoil: number | null
+    priceEur: number | null
+    priceEurFoil: number | null
+    releasedAt: string | null
+    cmc: number | null
   }>()
   for (const row of scryfallRows) {
     if (row.scryfall_id) {
@@ -729,6 +852,10 @@ function buildScryfallMap(scryfallRows: ScryfallPrintingRow[]) {
         manaCost: row.mana_cost || null,
         priceUsd: row.price_usd != null ? Number(row.price_usd) : null,
         priceUsdFoil: row.price_usd_foil != null ? Number(row.price_usd_foil) : null,
+        priceEur: row.price_eur != null ? Number(row.price_eur) : null,
+        priceEurFoil: row.price_eur_foil != null ? Number(row.price_eur_foil) : null,
+        releasedAt: row.released_at ?? null,
+        cmc: row.cmc != null ? Number(row.cmc) : null,
       })
     }
   }
@@ -763,9 +890,13 @@ function buildRawCopies(
     is_proxy: boolean
     created_at: string | null
     card_name: string
+    language?: string | null
+    condition?: string | null
+    purchase_price?: number | null
   }>,
   scryfallMap: ReturnType<typeof buildScryfallMap>,
-  deckUsageMap: ReturnType<typeof buildDeckUsageMap>
+  deckUsageMap: ReturnType<typeof buildDeckUsageMap>,
+  stats: Map<string, { power: string | null; toughness: string | null }>
 ): RawPhysicalCopy[] {
   return normalizedCopies.map((c) => {
     const info = c.printing_id ? scryfallMap.get(c.printing_id) : undefined
@@ -793,6 +924,15 @@ function buildRawCopies(
       collectorNumber: info?.collectorNumber || null,
       typeLine: info?.typeLine || null,
       addedAt: c.created_at || null,
+      finish: c.finish,
+      editionDate: info?.releasedAt ?? null,
+      language: c.language ?? null,
+      condition: c.condition ?? null,
+      purchasePrice: c.purchase_price != null ? Number(c.purchase_price) : null,
+      priceEur: isFoilFinish ? (info?.priceEurFoil ?? info?.priceEur ?? null) : (info?.priceEur ?? null),
+      manaValue: info?.cmc ?? null,
+      power: stats.get(c.card_name)?.power ?? null,
+      toughness: stats.get(c.card_name)?.toughness ?? null,
     }
   })
 }

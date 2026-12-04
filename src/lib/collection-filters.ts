@@ -13,7 +13,20 @@ export type StatusFilter = 'fullyPlaced' | 'partiallyAvailable' | 'unplaced' | '
 export type ColorIdentityMode = 'exact' | 'includes'
 
 /** Sort fields available for the printing-level view. */
-export type PrintingSortField = 'cardName' | 'quantity' | 'setCode' | 'price' | 'usedByCount' | 'rarity'
+export type PrintingSortField =
+  | 'cardName' | 'quantity' | 'setCode' | 'price' | 'usedByCount' | 'rarity'
+  | 'finish' | 'editionCode' | 'editionDate' | 'collectorNumber' | 'language' | 'condition'
+  | 'priceEur' | 'purchasePrice' | 'dateAdded' | 'castingCost' | 'manaValue' | 'types'
+  | 'power' | 'toughness' | 'scryfallId'
+  | 'artist' | 'loyalty' | 'dateUpdated' | 'labels'
+
+/** Every printing sort key the API accepts (the column headers send these). */
+export const PRINTING_SORT_FIELDS: readonly PrintingSortField[] = [
+  'cardName', 'quantity', 'setCode', 'price', 'usedByCount', 'rarity',
+  'finish', 'editionCode', 'editionDate', 'collectorNumber', 'language', 'condition',
+  'priceEur', 'purchasePrice', 'dateAdded', 'castingCost', 'manaValue', 'types',
+  'power', 'toughness', 'scryfallId', 'artist', 'loyalty', 'dateUpdated', 'labels',
+]
 
 /** Every status, in toolbar order. */
 export const STATUS_FILTERS: readonly StatusFilter[] = ['fullyPlaced', 'partiallyAvailable', 'unplaced', 'overAllocated']
@@ -38,6 +51,25 @@ export const DEFAULT_PRINTING_SORT_DIRECTIONS: Record<PrintingSortField, SortDir
   price: 'desc',
   usedByCount: 'desc',
   rarity: 'desc',
+  finish: 'asc',
+  editionCode: 'asc',
+  editionDate: 'desc',
+  collectorNumber: 'asc',
+  language: 'asc',
+  condition: 'asc',
+  priceEur: 'desc',
+  purchasePrice: 'desc',
+  dateAdded: 'desc',
+  castingCost: 'asc',
+  manaValue: 'asc',
+  types: 'asc',
+  power: 'desc',
+  toughness: 'desc',
+  scryfallId: 'asc',
+  artist: 'asc',
+  loyalty: 'desc',
+  dateUpdated: 'desc',
+  labels: 'asc',
 }
 
 /* ─── Status ────────────────────────────────────────────────────────── */

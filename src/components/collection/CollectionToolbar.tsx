@@ -2,9 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowDownAZ,
-  ArrowUpAZ,
-  ChevronDown,
   LayoutGrid,
   LayoutList,
   Search,
@@ -14,16 +11,13 @@ import {
 import { cn } from '@/lib/utils'
 import { Switch } from '@/components/ui/switch'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import type {
-  SortField,
-  SortDirection,
-  StatusFilter as StatusFilterType,
-  ColorIdentityMode,
-  PrintingSortField,
-} from '@/lib/collection-filters'
-import { DEFAULT_SORT_DIRECTIONS, DEFAULT_PRINTING_SORT_DIRECTIONS } from '@/lib/collection-filters'
+import type { StatusFilter as StatusFilterType, ColorIdentityMode } from '@/lib/collection-filters'
 
 /* ─── Constants ─────────────────────────────────────────────────────── */
+
+/** Look shared by every button-like control in the bar (Filters, Tags, Columns): same height, radius, border, hover and focus. */
+export const BAR_CONTROL_CLASS =
+  'flex h-7 shrink-0 items-center gap-1.5 rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] px-2.5 text-[length:var(--fs-sm)] text-[rgba(255,255,255,0.6)] transition-colors hover:bg-[rgba(255,255,255,0.06)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent-primary)]'
 
 export const VIEW_MODE_KEY = 'oracle:collection:viewMode'
 /** Remembers the list view's Roll up toggle ('true' = one row per card). */
@@ -40,41 +34,6 @@ export function getPersistedCompactRows(): boolean {
     return false
   }
 }
-
-const SORT_FIELD_LABELS: Record<SortField, string> = {
-  dateUpdated: 'Date Updated',
-  dateAdded: 'Date Added',
-  quantity: 'Quantity',
-  cardName: 'Card Name',
-  rarity: 'Rarity',
-  price: 'Price',
-}
-
-const SORT_FIELDS: SortField[] = [
-  'dateUpdated',
-  'dateAdded',
-  'quantity',
-  'cardName',
-  'rarity',
-  'price',
-]
-
-const PRINTING_SORT_FIELD_LABELS: Record<PrintingSortField, string> = {
-  cardName: 'Card Name',
-  quantity: 'Quantity',
-  setCode: 'Set',
-  price: 'Price',
-  usedByCount: 'Allocation',
-  rarity: 'Rarity',
-}
-
-const PRINTING_SORT_FIELDS: PrintingSortField[] = [
-  'cardName',
-  'quantity',
-  'setCode',
-  'price',
-  'usedByCount',
-]
 
 const STATUS_OPTIONS: { value: StatusFilterType; label: string }[] = [
   { value: 'fullyPlaced', label: 'All in deck' },
@@ -102,16 +61,6 @@ export interface CollectionToolbarProps {
   /** Called when search query changes (debounced internally, but raw value exposed) */
   onSearchChange: (query: string) => void
 
-  /** Current sort field */
-  sortField: SortField | PrintingSortField
-  /** Called when sort field changes */
-  onSortFieldChange: (field: SortField | PrintingSortField) => void
-
-  /** Current sort direction */
-  sortDirection: SortDirection
-  /** Called when sort direction changes */
-  onSortDirectionChange: (direction: SortDirection) => void
-
   /** Current view mode */
   viewMode: ViewMode
   /** Called when view mode changes */
@@ -132,13 +81,13 @@ export interface CollectionToolbarProps {
   /** Called when status filter changes */
   onStatusChange: (statuses: StatusFilterType[]) => void
 
-  /** Which sort field set to display — 'rollup' (default) or 'printing' */
-  sortContext?: 'rollup' | 'printing'
   /** Show only Basic cards (the Basic supertype). The chip appears only when onBasicOnlyChange is given. */
   basicOnly?: boolean
   onBasicOnlyChange?: (basicOnly: boolean) => void
   /** The Tags button, shown at the right end of the filter row (collection Tag filter). */
   tagControl?: ReactNode
+  /** The Columns button (column manager), next to Tags. */
+  columnsControl?: ReactNode
   /** List view Roll up: one row per card. The chip appears only when onRollupChange is given; the choice is remembered. */
   rollup?: boolean
   onRollupChange?: (rollup: boolean) => void
@@ -161,10 +110,6 @@ export interface CollectionToolbarProps {
 export function CollectionToolbar({
   searchQuery,
   onSearchChange,
-  sortField,
-  onSortFieldChange,
-  sortDirection,
-  onSortDirectionChange,
   viewMode,
   onViewModeChange,
   selectedColors,
@@ -173,10 +118,10 @@ export function CollectionToolbar({
   onColorModeChange,
   activeStatuses,
   onStatusChange,
-  sortContext = 'rollup',
   basicOnly = false,
   onBasicOnlyChange,
   tagControl,
+  columnsControl,
   rollup = false,
   onRollupChange,
   context,
@@ -253,23 +198,6 @@ export function CollectionToolbar({
     }
   }, [rollup, onRollupChange])
 
-  // ─── Sort field change (also sets default direction for that field) ─
-  const handleSortFieldChange = useCallback(
-    (field: SortField | PrintingSortField) => {
-      onSortFieldChange(field)
-      if (sortContext === 'printing') {
-        onSortDirectionChange(DEFAULT_PRINTING_SORT_DIRECTIONS[field as PrintingSortField])
-      } else {
-        onSortDirectionChange(DEFAULT_SORT_DIRECTIONS[field as SortField])
-      }
-    },
-    [onSortFieldChange, onSortDirectionChange, sortContext]
-  )
-
-  const toggleDirection = useCallback(() => {
-    onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')
-  }, [sortDirection, onSortDirectionChange])
-
   const handleCompactToggle = useCallback(() => {
     if (!onCompactChange) return
     const next = !compact
@@ -336,11 +264,7 @@ export function CollectionToolbar({
       {/* Filters popover */}
       <Popover>
         <PopoverTrigger
-          className={cn(
-            'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[length:var(--fs-sm)] transition-colors hover:bg-[rgba(255,255,255,0.06)]',
-            filterCount > 0 ? 'text-[var(--accent-primary-text)]' : 'text-[rgba(255,255,255,0.6)]'
-          )}
-          style={{ background: 'rgba(255,255,255,0.04)', border: '0.5px solid rgba(255,255,255,0.1)' }}
+          className={cn(BAR_CONTROL_CLASS, filterCount > 0 && 'text-[var(--accent-primary-text)]')}
           aria-label={filterCount > 0 ? `Filters (${filterCount} on)` : 'Filters'}
         >
           <SlidersHorizontal className="size-3.5" aria-hidden="true" />
@@ -418,6 +342,7 @@ export function CollectionToolbar({
       </Popover>
 
       {tagControl}
+      {columnsControl}
 
       {/* Active filter chips */}
       {chips.map((chip) => (
@@ -439,50 +364,6 @@ export function CollectionToolbar({
       ))}
 
       <div className="hidden flex-1 sm:block" />
-
-      {/* Sort */}
-      <div className="flex items-center gap-1.5">
-        <div className="relative">
-          <select
-            value={sortField}
-            onChange={(e) => handleSortFieldChange(e.target.value as SortField | PrintingSortField)}
-            className="h-7 appearance-none rounded-md pl-2.5 pr-7 text-[length:var(--fs-sm)] text-white"
-            style={{ background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.1)' }}
-            aria-label="Sort by field"
-          >
-            {sortContext === 'printing'
-              ? PRINTING_SORT_FIELDS.map((field) => (
-                  <option key={field} value={field} className="bg-[#1a1a1a] text-white">
-                    {PRINTING_SORT_FIELD_LABELS[field]}
-                  </option>
-                ))
-              : SORT_FIELDS.map((field) => (
-                  <option key={field} value={field} className="bg-[#1a1a1a] text-white">
-                    {SORT_FIELD_LABELS[field]}
-                  </option>
-                ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-2 top-1/2 size-3 -translate-y-1/2"
-            style={{ color: 'rgba(255,255,255,0.3)' }}
-            aria-hidden="true"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={toggleDirection}
-          className="rounded-md p-1.5 transition-colors hover:bg-[rgba(255,255,255,0.06)]"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '0.5px solid rgba(255,255,255,0.1)' }}
-          aria-label={`Sort direction: ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
-          title={sortDirection === 'asc' ? 'Ascending' : 'Descending'}
-        >
-          {sortDirection === 'asc' ? (
-            <ArrowUpAZ className="size-3.5" style={{ color: 'rgba(255,255,255,0.5)' }} />
-          ) : (
-            <ArrowDownAZ className="size-3.5" style={{ color: 'rgba(255,255,255,0.5)' }} />
-          )}
-        </button>
-      </div>
 
       {/* Compact rows (list only) */}
       {onCompactChange && (

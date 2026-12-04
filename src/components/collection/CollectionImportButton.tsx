@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ManaBoxCollectionImportDialog } from '@/components/manabox-import/ManaBoxCollectionImportDialog'
+import { ManaBoxCollectionImportDialog, type CollectionImportRequest } from '@/components/manabox-import/ManaBoxCollectionImportDialog'
 
 /**
  * The open state lives outside React components on purpose. The page shows an
@@ -13,11 +13,30 @@ import { ManaBoxCollectionImportDialog } from '@/components/manabox-import/ManaB
  * and one dialog (rendered by the button with `withDialog`, the header one).
  */
 let isOpen = false
+let pendingRequest: CollectionImportRequest | null = null
 const listeners = new Set<() => void>()
 
 function setOpen(next: boolean) {
   isOpen = next
+  if (!next) pendingRequest = null
   listeners.forEach((fn) => fn())
+}
+
+/** Opens the shared import window, optionally straight into the review of a file (pasted list, one card). */
+export function openCollectionImport(request?: CollectionImportRequest): void {
+  pendingRequest = request ?? null
+  setOpen(true)
+}
+
+function useImportRequest(): CollectionImportRequest | null {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    () => pendingRequest,
+    () => null
+  )
 }
 
 function useImportOpen(): boolean {
@@ -34,7 +53,8 @@ function useImportOpen(): boolean {
 /** The shared import dialog on its own, for pages that show the button only in some states. */
 export function CollectionImportDialogHost() {
   const open = useImportOpen()
-  return <ManaBoxCollectionImportDialog open={open} onOpenChange={setOpen} />
+  const request = useImportRequest()
+  return <ManaBoxCollectionImportDialog open={open} onOpenChange={setOpen} request={request} />
 }
 export function CollectionImportButton({
   withDialog = true,
@@ -52,7 +72,7 @@ export function CollectionImportButton({
       <Button
         variant={variant}
         size="sm"
-        onClick={() => setOpen(true)}
+        onClick={() => openCollectionImport()}
         className="gap-1.5 text-[length:var(--fs-sm)]"
       >
         <Upload className="size-3.5" />

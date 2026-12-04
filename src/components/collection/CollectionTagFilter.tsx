@@ -7,8 +7,9 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, Tag as TagIcon } from 'lucide-react'
+import { Check, Tag as TagIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { BAR_CONTROL_CLASS } from '@/components/collection/CollectionToolbar'
 import { ALL_TAGS, type TagMatch } from '@/lib/card-tags-read'
 
 const BRAND = 'var(--accent-primary)'
@@ -116,19 +117,10 @@ export function CollectionTagFilter({ selectedTags, onTagsChange, tagsMatch, onT
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={count > 0 ? `Tags: ${count} selected` : 'Tags'}
-        className={cn(
-          'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[length:var(--fs-sm)] transition-colors',
-          count > 0 ? 'font-semibold' : 'text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)]'
-        )}
-        style={{
-          border: count > 0 ? `1px solid ${BRAND}` : '0.5px solid rgba(255,255,255,0.2)',
-          background: count > 0 ? 'rgba(113,56,204,0.12)' : undefined,
-          color: count > 0 ? 'var(--accent-primary-text)' : undefined,
-        }}
+        className={cn(BAR_CONTROL_CLASS, count > 0 && 'text-[var(--accent-primary-text)]')}
       >
-        <TagIcon className="size-4" aria-hidden="true" />
+        <TagIcon className="size-3.5" aria-hidden="true" />
         {count > 0 ? `Tags: ${count}` : 'Tags'}
-        <ChevronDown className="size-3.5" aria-hidden="true" />
       </button>
 
       {open && createPortal(

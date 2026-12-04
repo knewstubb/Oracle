@@ -7,9 +7,12 @@ import { useQuery } from '@tanstack/react-query'
 import { formatPrice, type PrintingRowResponse } from '@/lib/collection-printing-utils'
 import { cn } from '@/lib/utils'
 import { useCollectionRollup } from '@/hooks/useCollectionRollup'
-import { useCollectionPrintings } from '@/hooks/useCollectionPrintings'
+import { useCollectionPrintings, useCollectionSummary } from '@/hooks/useCollectionPrintings'
 import { CollectionImportButton, CollectionImportDialogHost } from '@/components/collection/CollectionImportButton'
 import { CollectionExportButton } from '@/components/collection/CollectionExportButton'
+import { CollectionAddButton } from '@/components/collection/CollectionAddButton'
+import { CollectionColumnsButton } from '@/components/collection/CollectionColumnsButton'
+import { MOBILE_COLUMN_KEY, defaultColumnIds, readColumnIds, resolveMobileColumn, saveColumnIds, type ColumnId } from '@/lib/collection-columns'
 import {
   CollectionToolbar,
   getPersistedCompactRows,
@@ -31,6 +34,7 @@ import { CollectionGridView } from '@/components/collection/CollectionGridView'
 import { LoadMoreSentinel } from '@/components/LoadMoreSentinel'
 import { PrintingListView, printingRowKey } from '@/components/collection/PrintingListView'
 import { PriceStaleIndicator } from '@/components/collection/PriceStaleIndicator'
+import { DEFAULT_PRINTING_SORT_DIRECTIONS } from '@/lib/collection-filters'
 import type {
   SortField,
   PrintingSortField,
@@ -99,8 +103,9 @@ function CollectionPageInner() {
 
   // ─── Toolbar state ─────────────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState('')
-  const [sortField, setSortField] = useState<SortField>('cardName')
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
+  // Sorting lives on the list's column headers; the Grid keeps a fixed A–Z order.
+  const sortField: SortField = 'cardName'
+  const sortDirection: SortDirection = 'asc'
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [selectedColors, setSelectedColors] = useState<string[]>([])
   const [colorMode, setColorMode] = useState<ColorIdentityMode>('exact')
@@ -203,6 +208,24 @@ function CollectionPageInner() {
     setIncludeProxies(value)
   }, [])
 
+  // ─── Column choice (remembered in this browser; read after mount so the server and browser agree) ──
+  const [columnIds, setColumnIds] = useState<ColumnId[]>(() => defaultColumnIds())
+  const [mobileColumnRaw, setMobileColumnRaw] = useState<string | null>(null)
+  useEffect(() => {
+    queueMicrotask(() => {
+      setColumnIds(readColumnIds())
+      try { setMobileColumnRaw(localStorage.getItem(MOBILE_COLUMN_KEY)) } catch { /* storage unavailable */ }
+    })
+  }, [])
+  const handleColumnsChange = useCallback((ids: ColumnId[]) => {
+    setColumnIds(ids)
+    saveColumnIds(ids)
+  }, [])
+  const handleMobileColumnChange = useCallback((id: ColumnId) => {
+    setMobileColumnRaw(id)
+    try { localStorage.setItem(MOBILE_COLUMN_KEY, id) } catch { /* storage unavailable */ }
+  }, [])
+
   const handleCompactChange = useCallback((value: boolean) => {
     setCompact(value)
   }, [])
@@ -272,7 +295,7 @@ function CollectionPageInner() {
       setPrintingSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'))
     } else {
       setPrintingSortField(field)
-      setPrintingSortDirection('asc')
+      setPrintingSortDirection(DEFAULT_PRINTING_SORT_DIRECTIONS[field])
     }
   }
 
@@ -345,10 +368,7 @@ function CollectionPageInner() {
   const selectedCopies = printingRows
     .filter((r) => selectedKeys.has(printingRowKey(r)))
     .flatMap((r) => allCopyIds(r).map((id) => ({ physicalCopyId: id, cardName: r.cardName })))
-  const renderRowActions = useCallback(
-    (row: PrintingRowResponse) => <CopyRowActions row={row} kind={kind} binders={binders} />,
-    [kind, binders],
-  )
+  const renderRowActions = (row: PrintingRowResponse) => <CopyRowActions row={row} kind={kind} binders={binders} />
 
   // Collection value shown in the page subtitle (replaces the old value banner)
   const { data: valueData } = useQuery<{ totalMarketValue?: number; cardCount?: number }>({
@@ -361,22 +381,56 @@ function CollectionPageInner() {
   const fullCount = typeof valueData?.cardCount === 'number' ? valueData.cardCount : null
   const shownTotal = isPrintingView ? printingTotalCount : (totalCount ?? 0)
   const shownCount = isPrintingView ? printingRows.length : rows.length
+  const exportLocation = locationParamForKey(binderKey)
+  const selectedCustom = activeRailItem?.kind === 'custom' || activeRailItem?.kind === 'default'
+  const addBinderId = selectedCustom && binderKey && /^\d+$/.test(binderKey) ? Number(binderKey) : null
+  const summary = useCollectionSummary({
+    search: searchQuery,
+    colors: selectedColors,
+    colorMode,
+    includeProxies: effectiveIncludeProxies,
+    basic: basicOnly,
+    tags: selectedTags,
+    tagsMatch,
+    statuses: activeStatuses,
+    location,
+    enabled: viewResolved,
+  })
   const contextLabel = activeRailItem?.label ?? (inBinder ? 'Binder' : 'Full collection')
   const contextColor = activeRailItem?.color ?? null
 
+  const addButton = <CollectionAddButton binderId={addBinderId} binderName={addBinderId === null ? null : contextLabel} />
+
   const railHeader = (
-    <div className="px-2 pb-3">
+    <div className="px-2 pb-3 pt-5">
       <h1 className="text-[length:var(--fs-lg)] font-semibold">Collection</h1>
       <p className="mt-0.5 text-[length:var(--fs-xs)] text-muted-foreground" data-testid="collection-totals">
         {fullCount === null ? 'Loading…' : `${fullCount.toLocaleString()} owned`}
         {collectionValue !== null && ` · ${formatPrice(collectionValue)} value`}
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <CollectionImportButton withDialog={false} label="Import" variant="outline" />
-        <CollectionExportButton />
+        {addButton}
       </div>
     </div>
   )
+
+  const summaryFooter = hasActiveData ? (
+    <div
+      className="flex shrink-0 items-center gap-2 border-t px-4 py-1.5 text-[length:var(--fs-xs)] text-muted-foreground tabular-nums"
+      style={{ borderColor: 'var(--border-default)' }}
+      data-testid="collection-footer"
+    >
+      <span data-testid="showing-count">
+        Showing {shownCount.toLocaleString()} of {shownTotal.toLocaleString()} cards
+      </span>
+      <span aria-hidden="true">·</span>
+      <span data-testid="footer-total">
+        {typeof summary.data?.cardCount === 'number' && typeof summary.data.totalValue === 'number'
+          ? `${summary.data.cardCount.toLocaleString()} copies · Value ${formatPrice(summary.data.totalValue)}`
+          : 'Totals loading…'}
+      </span>
+    </div>
+  ) : null
 
   const listArea = (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -425,6 +479,9 @@ function CollectionPageInner() {
                 sortField={printingSortField}
                 sortDirection={printingSortDirection}
                 onSort={handlePrintingSort}
+                columns={columnIds}
+                mobileColumn={resolveMobileColumn(mobileColumnRaw, columnIds)}
+                onMobileColumnChange={handleMobileColumnChange}
                 rolledUp={rollup}
                 hasMore={!!printingHasNextPage && !printingError}
                 loadingMore={printingIsFetchingNextPage || printingIsFetching}
@@ -452,6 +509,7 @@ function CollectionPageInner() {
           </div>
         )
       )}
+      {summaryFooter}
       {/* Bulk actions appear only while rows are ticked */}
       {selectedCopies.length > 0 && (
         <div className="absolute inset-x-3 bottom-3 z-20">
@@ -473,10 +531,7 @@ function CollectionPageInner() {
           fullCount={fullCount}
           header={railHeader}
           mobileActions={
-            <>
-              <CollectionImportButton withDialog={false} label="Import" variant="outline" />
-              <CollectionExportButton />
-            </>
+addButton
           }
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -498,26 +553,12 @@ function CollectionPageInner() {
                   <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 )}
                 <span className="truncate text-[length:var(--fs-sm)] font-medium">{contextLabel}</span>
-                <span className="shrink-0 text-[length:var(--fs-xs)] text-muted-foreground tabular-nums" data-testid="showing-count">
-                  {!hasActiveData
-                    ? 'Loading…'
-                    : `Showing ${shownCount.toLocaleString()} of ${shownTotal.toLocaleString()} cards`}
-                </span>
+                <CollectionExportButton location={exportLocation} label={inBinder ? contextLabel : null} />
               </div>
             }
             searchPlaceholder={inBinder ? `Search ${contextLabel}…` : 'Search cards…'}
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
-            sortField={isPrintingView ? printingSortField : sortField}
-            onSortFieldChange={(field) => {
-              if (isPrintingView) setPrintingSortField(field as PrintingSortField)
-              else setSortField(field as SortField)
-            }}
-            sortDirection={isPrintingView ? printingSortDirection : sortDirection}
-            onSortDirectionChange={(dir) => {
-              if (isPrintingView) setPrintingSortDirection(dir)
-              else setSortDirection(dir)
-            }}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             selectedColors={selectedColors}
@@ -526,7 +567,6 @@ function CollectionPageInner() {
             onColorModeChange={handleColorModeChange}
             activeStatuses={activeStatuses}
             onStatusChange={handleStatusChange}
-            sortContext={isPrintingView ? 'printing' : 'rollup'}
             basicOnly={basicOnly}
             onBasicOnlyChange={handleBasicOnlyChange}
             rollup={rollup}
@@ -535,6 +575,7 @@ function CollectionPageInner() {
             onIncludeProxiesChange={inBinder || !isPrintingView ? undefined : handleIncludeProxiesChange}
             compact={compact}
             onCompactChange={showTileGrid || !isPrintingView ? undefined : handleCompactChange}
+            columnsControl={showTileGrid || !isPrintingView ? undefined : <CollectionColumnsButton selected={columnIds} onChange={handleColumnsChange} />}
             tagControl={
               <CollectionTagFilter
                 selectedTags={selectedTags}

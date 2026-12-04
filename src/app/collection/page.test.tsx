@@ -195,6 +195,7 @@ interface FetchCall {
 let fetchCalls: FetchCall[]
 let valueCardCount = 0
 let rollupHandler: (call: FetchCall) => Promise<Response>
+let summaryHandler: ((call: FetchCall) => Promise<Response>) | null = null
 let printingsHandler: (call: FetchCall) => Promise<Response>
 
 function jsonResponse(body: unknown, ok = true): Response {
@@ -226,6 +227,7 @@ beforeEach(() => {
   fetchCalls = []
   rollupHandler = () => Promise.resolve(defaultRollupHandler())
   printingsHandler = () => Promise.resolve(defaultPrintingsHandler())
+  summaryHandler = null
   mockViewport(false)
 
   global.fetch = vi.fn((url: string | URL | Request) => {
@@ -236,6 +238,12 @@ beforeEach(() => {
 
     if (path.includes('/api/collection/rollup') && !path.includes('/api/collection/rollup/')) {
       return rollupHandler(call)
+    }
+    if (path.includes('/api/collection/printings') && urlStr.includes('summaryOnly') && !summaryHandler) {
+      return Promise.resolve(jsonResponse({ cardCount: 1, totalValue: 10 }))
+    }
+    if (path.includes('/api/collection/printings') && urlStr.includes('summaryOnly') && summaryHandler) {
+      return summaryHandler(call)
     }
     if (path.includes('/api/collection/printings')) {
       return printingsHandler(call)
@@ -271,7 +279,7 @@ function rollupCalls() {
 }
 
 function printingCalls() {
-  return fetchCalls.filter((c) => c.url.includes('/api/collection/printings'))
+  return fetchCalls.filter((c) => c.url.includes('/api/collection/printings') && !c.url.includes('summaryOnly'))
 }
 
 function renderPage(queryDefaults: { retry?: number | boolean } = { retry: false }) {
@@ -776,31 +784,30 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     expect(document.body.textContent).toMatch(/Showing\s*1\s*of\s*22\s*cards/)
   })
 
-  it('F2 reversed order: toggling sort direction reflects the server-provided row order and total, not a client re-sort', async () => {
-    let direction = 'asc'
-    rollupHandler = (call) => {
-      direction = call.searchParams.get('sortDir') ?? 'asc'
-      const rows = direction === 'asc'
-        ? [rollupRow('Alpha', 1), rollupRow('Zulu', 2)]
-        : [rollupRow('Zulu', 2), rollupRow('Alpha', 1)]
-      return Promise.resolve(jsonResponse(rollupEnvelope(rows, 1, 2)))
+  it('F2 reversed order: clicking a column header sorts on the server and shows the server-provided order', async () => {
+    printingsHandler = (call) => {
+      const desc = call.searchParams.get('sortDir') === 'desc'
+      const rows = desc ? [printingRow('Zulu', 2), printingRow('Alpha', 1)] : [printingRow('Alpha', 1), printingRow('Zulu', 2)]
+      return Promise.resolve(jsonResponse(printingEnvelope(rows, 1, 2)))
     }
-    localStorageMock.setItem('oracle:collection:viewMode', 'grid')
+    localStorageMock.setItem('oracle:collection:viewMode', 'list')
     renderPage()
-    await waitFor(() => expect(rollupCalls().length).toBeGreaterThan(0))
-    await screen.findByText('Alpha')
+    await screen.findAllByText('Alpha')
+    expect(screen.queryByLabelText('Sort by field')).toBeNull()
 
-    const ascIndex = document.body.textContent!.indexOf('Alpha')
-    const zuluIndexAsc = document.body.textContent!.indexOf('Zulu')
-    expect(ascIndex).toBeLessThan(zuluIndexAsc)
-
-    fireEvent.click(screen.getByLabelText(/Sort direction/))
-    await waitFor(() => expect(direction).toBe('desc'))
+    fireEvent.click(screen.getAllByLabelText(/^Sort by Name/)[0])
+    await waitFor(() => expect(printingCalls().some((c) => c.searchParams.get('sort') === 'cardName' && c.searchParams.get('sortDir') === 'desc')).toBe(true))
     await waitFor(() => {
-      const zuluIndex = document.body.textContent!.indexOf('Zulu')
-      const alphaIndex = document.body.textContent!.indexOf('Alpha')
-      expect(zuluIndex).toBeLessThan(alphaIndex)
+      const text = document.body.textContent!
+      expect(text.indexOf('Zulu')).toBeLessThan(text.indexOf('Alpha'))
     })
+  })
+
+  it('the footer shows count and value for the current view from the summary endpoint', async () => {
+    summaryHandler = () => Promise.resolve(jsonResponse({ cardCount: 4402, totalValue: 12345.67 }))
+    localStorageMock.setItem('oracle:collection:viewMode', 'list')
+    renderPage()
+    await waitFor(() => expect(screen.getByTestId('footer-total').textContent).toMatch(/4,402 copies · Value \$12,345\.67/))
   })
 
   it('lazy loading: the next batch loads when the end of the list nears, with no duplicate rows', async () => {
@@ -840,19 +847,13 @@ describe('F2: single search pause and atomic query/page transitions', () => {
     expect(screen.queryByText(/Couldn.t load the latest collection data/)).not.toBeInTheDocument()
   })
 
-  it('lazy loading: grid view loads the next batch too, and a sort change starts again from batch 1', async () => {
+  it('lazy loading: grid view loads the next batch too', async () => {
     rollupHandler = paginatedRollupHandler(3)
     localStorageMock.setItem('oracle:collection:viewMode', 'grid')
     renderPage()
     await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*50\s*of\s*150/))
     act(() => { triggerIntersect() })
     await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*100\s*of\s*150/))
-
-    fireEvent.change(screen.getByLabelText('Sort by field'), { target: { value: 'price' } })
-    await waitFor(() => expect(rollupCalls().some((c) => c.searchParams.get('sort') === 'price')).toBe(true))
-    const sorted = rollupCalls().filter((c) => c.searchParams.get('sort') === 'price')
-    expect(sorted[0].searchParams.get('page')).toBe('1')
-    await waitFor(() => expect(document.body.textContent).toMatch(/Showing\s*50\s*of\s*150/))
   })
 
   it('C27-F2-06: a failed request shows the error state and Retry reloads the page', async () => {

@@ -2,8 +2,7 @@
 
 /**
  * Left rail on the Collection page (Binders were merged in). A header with the collection totals and
- * Import / Export sits on top, then Full collection, then the system binders (pinned), then the user's
- * binders (scroll). On small screens the rail becomes a single dropdown.
+ * the Add button sits on top, then Full collection, then one Binders list (system binders, a thin line, then the user's binders). On small screens the rail becomes a single dropdown.
  */
 import { useState } from 'react'
 import Link from 'next/link'
@@ -80,9 +79,9 @@ export function BindersRail({
   activeKey: string | null
   /** Card count shown next to Full collection (null while unknown). */
   fullCount: number | null
-  /** Rail header: title, totals and the Import / Export menu (desktop only). */
+  /** Rail header: title, totals and the Add button (desktop only). */
   header?: React.ReactNode
-  /** Extra buttons beside the phone dropdown (Import / Export). */
+  /** Extra buttons beside the phone dropdown (Add). */
   mobileActions?: React.ReactNode
 }) {
   const router = useRouter()
@@ -112,14 +111,11 @@ export function BindersRail({
           }}
         >
           <option value={FULL_KEY}>Full collection{fullCount !== null ? ` (${fullCount.toLocaleString()})` : ''}</option>
-          <optgroup label="System">
+          <optgroup label="Binders">
             {system.map((i) => <option key={i.key} value={i.key}>{i.label}{i.count !== null ? ` (${i.count})` : ''}</option>)}
+            {custom.length > 0 && <option disabled>──────────</option>}
+            {custom.map((i) => <option key={i.key} value={i.key}>{i.label} ({i.count})</option>)}
           </optgroup>
-          {custom.length > 0 && (
-            <optgroup label="Your binders">
-              {custom.map((i) => <option key={i.key} value={i.key}>{i.label} ({i.count})</option>)}
-            </optgroup>
-          )}
         </select>
         <button
           type="button"
@@ -151,14 +147,7 @@ export function BindersRail({
             {fullCount !== null && <span className="shrink-0 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground">{fullCount.toLocaleString()}</span>}
           </Link>
         </div>
-        <div className="shrink-0 px-2 pb-2" data-testid="rail-system">
-          <SectionLabel>System</SectionLabel>
-          {isLoading
-            ? <Skeleton className="h-32 rounded-md" />
-            : <div className="flex flex-col gap-0.5">{system.map((i) => <RailLink key={i.key} item={i} active={i.key === active} />)}</div>}
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto border-t px-2 pb-2" style={{ borderColor: 'var(--border-default)' }} data-testid="rail-custom">
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" data-testid="rail-binders">
           <SectionLabel
             action={(
               <button
@@ -172,14 +161,19 @@ export function BindersRail({
               </button>
             )}
           >
-            Your binders
+            Binders
           </SectionLabel>
           {isLoading ? (
-            <Skeleton className="h-24 rounded-md" />
-          ) : custom.length === 0 ? (
-            <p className="px-2 py-1 text-[length:var(--fs-xs)] text-muted-foreground">No binders yet. Use + to make one.</p>
+            <Skeleton className="h-40 rounded-md" />
           ) : (
-            <div className="flex flex-col gap-0.5">{custom.map((i) => <RailLink key={i.key} item={i} active={i.key === active} />)}</div>
+            <div className="flex flex-col gap-0.5">
+              {system.map((i) => <RailLink key={i.key} item={i} active={i.key === active} />)}
+              {custom.length > 0 && <div role="separator" className="my-1 border-t border-white/[0.07]" />}
+              {custom.map((i) => <RailLink key={i.key} item={i} active={i.key === active} />)}
+              {custom.length === 0 && (
+                <p className="px-2 py-1 text-[length:var(--fs-xs)] text-muted-foreground">No binders of your own yet. Use + to make one.</p>
+              )}
+            </div>
           )}
         </div>
 

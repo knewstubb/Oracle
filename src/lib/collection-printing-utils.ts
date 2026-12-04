@@ -5,6 +5,8 @@
  * collection view. All functions are pure (no side effects, no DB, no React).
  */
 
+import { frontFace, parseTypeLine } from '@/lib/type-line'
+
 /* ─── Types ─────────────────────────────────────────────────────────── */
 
 export interface DeckReference {
@@ -55,6 +57,16 @@ export interface PrintingRowResponse {
   printingCount?: number
   /** Ids of every physical copy combined into this row (Move, Pull, Lost act on these). */
   copyIds?: number[]
+  /** Extra column data (first copy of the row; null/absent = not known). */
+  finish?: 'nonfoil' | 'foil' | 'etched' | null
+  editionDate?: string | null
+  language?: string | null
+  condition?: string | null
+  purchasePrice?: number | null
+  priceEur?: number | null
+  manaValue?: number | null
+  power?: string | null
+  toughness?: string | null
 }
 
 /** Raw input type for the grouping function. */
@@ -82,6 +94,30 @@ export interface RawPhysicalCopy {
   typeLine: string | null
   /** When this copy was added (created_at from physical_copies) */
   addedAt: string | null
+  finish?: 'nonfoil' | 'foil' | 'etched' | null
+  editionDate?: string | null
+  language?: string | null
+  condition?: string | null
+  purchasePrice?: number | null
+  priceEur?: number | null
+  manaValue?: number | null
+  power?: string | null
+  toughness?: string | null
+}
+
+/** The extra column data a copy carries into its row. */
+function extrasOf(c: RawPhysicalCopy) {
+  return {
+    finish: c.finish ?? null,
+    editionDate: c.editionDate ?? null,
+    language: c.language ?? null,
+    condition: c.condition ?? null,
+    purchasePrice: c.purchasePrice ?? null,
+    priceEur: c.priceEur ?? null,
+    manaValue: c.manaValue ?? null,
+    power: c.power ?? null,
+    toughness: c.toughness ?? null,
+  }
 }
 
 /* ─── Price Formatting ──────────────────────────────────────────────── */
@@ -164,6 +200,7 @@ export function groupPhysicalCopiesToPrintingRows(
         collectorNumber: copy.collectorNumber,
         typeLine: copy.typeLine,
         addedAt: copy.addedAt,
+        ...extrasOf(copy),
         // Allocation-level fields — populated by caller after grouping
         originalQty: 0,
         proxyQty: 0,
@@ -247,6 +284,8 @@ export function rollUpPrintingRows<T extends RawPhysicalCopy>(
     let usedByCount = 0
     let price: number | null = null
     let addedAt: string | null = null
+    let purchasePrice: number | null = null
+    let priceEur: number | null = null
     const decks = new Map<number, DeckReference>()
     for (const c of group) {
       quantity += c.quantity
@@ -254,9 +293,15 @@ export function rollUpPrintingRows<T extends RawPhysicalCopy>(
       usedByCount += c.usedByCount
       if (c.price !== null) price = (price ?? 0) + c.price * c.quantity
       if (c.addedAt && (!addedAt || c.addedAt < addedAt)) addedAt = c.addedAt
+      if (c.purchasePrice != null) purchasePrice = (purchasePrice ?? 0) + c.purchasePrice
+      if (c.priceEur != null) priceEur = (priceEur ?? 0) + c.priceEur * c.quantity
       for (const d of c.usedByDecks) if (!decks.has(d.deckId)) decks.set(d.deckId, d)
     }
     const originalQty = quantity - proxyQty
+    const same = <V,>(get: (c: T) => V | null | undefined): V | null => {
+      const first = get(group[0]) ?? null
+      return group.every((c) => (get(c) ?? null) === first) ? first : null
+    }
 
     const row: PrintingRowResponse = {
       id: first.id,
@@ -283,6 +328,15 @@ export function rollUpPrintingRows<T extends RawPhysicalCopy>(
       addedAt,
       printingCount: printings.size,
       copyIds: group.map((c) => c.id),
+      finish: same((c) => c.finish),
+      editionDate: samePrinting ? representative.editionDate ?? null : null,
+      language: same((c) => c.language),
+      condition: same((c) => c.condition),
+      purchasePrice: purchasePrice === null ? null : Math.round(purchasePrice * 100) / 100,
+      priceEur: priceEur === null ? null : Math.round(priceEur * 100) / 100,
+      manaValue: representative.manaValue ?? null,
+      power: representative.power ?? null,
+      toughness: representative.toughness ?? null,
     }
     return { key, row }
   })
@@ -294,6 +348,87 @@ const RARITY_RANK: Record<string, number> = { mythic: 4, rare: 3, uncommon: 2, c
  * Sorts list rows in place for the list view's sort fields. Ties (and unknown fields) fall back to card name;
  * rows without a price always go last.
  */
+/** What a sort needs from a row or a copy (both are adapted to this). Missing values sort last. */
+export interface SortInputs {
+  setName: string
+  setCode: string
+  finish: string | null
+  editionDate: string | null
+  collectorNumber: string | null
+  language: string | null
+  condition: string | null
+  priceEur: number | null
+  purchasePrice: number | null
+  addedAt: string | null
+  manaCost: string | null
+  manaValue: number | null
+  typeLine: string | null
+  power: string | null
+  toughness: string | null
+  scryfallId: string | null
+}
+
+const numeric = (v: string | null | undefined): number | null => {
+  if (v == null) return null
+  const n = parseFloat(v)
+  return Number.isNaN(n) ? null : n
+}
+
+/** Sort keys that compare a plain value (number or text); null = no data, always last. */
+export function plainSortValue(sort: string, x: SortInputs): number | string | null {
+  switch (sort) {
+    case 'finish': return x.finish
+    case 'editionCode': return x.setCode ? x.setCode.toLowerCase() : null
+    case 'editionDate': return x.editionDate
+    case 'collectorNumber': {
+      // 7 before 10, 260 before 260a
+      const m = /^(\d+)(.*)$/.exec(x.collectorNumber ?? '')
+      return m ? Number(m[1]) + (m[2] ? 0.5 : 0) : x.collectorNumber
+    }
+    case 'language': return x.language
+    case 'condition': return x.condition
+    case 'priceEur': return x.priceEur
+    case 'purchasePrice': return x.purchasePrice
+    case 'dateAdded': return x.addedAt
+    case 'castingCost': return x.manaCost
+    case 'manaValue': return x.manaValue
+    case 'types': {
+      const types = x.typeLine ? frontFace(parseTypeLine(x.typeLine)).cardTypes.join(' ') : ''
+      return types || null
+    }
+    case 'power': return numeric(x.power)
+    case 'toughness': return numeric(x.toughness)
+    case 'scryfallId': return x.scryfallId
+    default: return null
+  }
+}
+
+/** Compares two plain sort values; null (no data) is always last, whichever way the sort runs. Returns null when not decided. */
+export function comparePlain(a: number | string | null, b: number | string | null, dir: 1 | -1): number | null {
+  if (a === null || b === null) return a === b ? null : a === null ? 1 : -1
+  const diff = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))
+  return diff === 0 ? null : dir * diff
+}
+
+export const PLAIN_SORT_KEYS: readonly string[] = [
+  'finish', 'editionCode', 'editionDate', 'collectorNumber', 'language', 'condition', 'priceEur',
+  'purchasePrice', 'dateAdded', 'castingCost', 'manaValue', 'types', 'power', 'toughness', 'scryfallId',
+]
+
+function rowInputs(r: PrintingRowResponse): SortInputs {
+  return {
+    setName: r.setName, setCode: r.setCode, finish: r.finish ?? (r.isFoil ? 'foil' : 'nonfoil'),
+    editionDate: r.editionDate ?? null, collectorNumber: r.collectorNumber, language: r.language ?? null,
+    condition: r.condition ?? null, priceEur: r.priceEur ?? null, purchasePrice: r.purchasePrice ?? null,
+    addedAt: r.addedAt, manaCost: r.manaCost, manaValue: r.manaValue ?? null, typeLine: r.typeLine,
+    power: r.power ?? null, toughness: r.toughness ?? null, scryfallId: r.scryfallPrintingId || null,
+  }
+}
+
+/**
+ * Sorts list rows in place for the list view's sort fields. Ties (and unknown fields) fall back to card name;
+ * rows without a value for the sorted column always go last.
+ */
 export function sortPrintingRows(
   rows: PrintingRowResponse[],
   sort: string,
@@ -302,8 +437,13 @@ export function sortPrintingRows(
   const dir = sortDir === 'asc' ? 1 : -1
   const byName = (a: PrintingRowResponse, b: PrintingRowResponse) =>
     a.cardName.toLowerCase().localeCompare(b.cardName.toLowerCase())
+  const plain = PLAIN_SORT_KEYS.includes(sort)
   return rows.sort((a, b) => {
     let diff = 0
+    if (plain) {
+      const d = comparePlain(plainSortValue(sort, rowInputs(a)), plainSortValue(sort, rowInputs(b)), dir)
+      if (d !== null) return d
+    }
     switch (sort) {
       case 'quantity':
         diff = a.quantity - b.quantity

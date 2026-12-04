@@ -5,13 +5,14 @@ import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 
-export function CollectionExportButton() {
+/** Exports the open collection view: the whole collection, or just the selected binder (location = the printings-style binder filter). */
+export function CollectionExportButton({ location = null, label = null }: { location?: string | null; label?: string | null }) {
   const [isExporting, setIsExporting] = useState(false)
 
   async function handleExport() {
     setIsExporting(true)
     try {
-      const res = await fetch('/api/collection/export')
+      const res = await fetch(`/api/collection/export${location ? `?location=${encodeURIComponent(location)}${label ? `&label=${encodeURIComponent(label)}` : ''}` : ''}`)
       if (!res.ok) {
         toast.error('Export failed')
         return
@@ -30,7 +31,7 @@ export function CollectionExportButton() {
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
 
-      toast.success('Collection exported')
+      toast.success(label ? `${label} exported` : 'Collection exported')
     } catch {
       toast.error('Export failed')
     } finally {
@@ -42,6 +43,7 @@ export function CollectionExportButton() {
     <Button
       variant="outline"
       size="sm"
+      aria-label={label ? `Export ${label}` : 'Export collection'}
       onClick={handleExport}
       disabled={isExporting}
       className="text-[length:var(--fs-md)]"

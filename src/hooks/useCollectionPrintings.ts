@@ -1,6 +1,6 @@
 'use client'
 
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { mergePages, withBackgroundOnly } from '@/lib/infinite-pages'
 import type { PrintingRowResponse } from '@/lib/collection-printing-utils'
 import type { PrintingSortField, SortDirection, ColorIdentityMode, StatusFilter } from '@/lib/collection-filters'
@@ -126,4 +126,58 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}) {
   })
 
   return withBackgroundOnly(query)
+}
+
+// ---------------------------------------------------------------------------
+// Hook: useCollectionSummary (footer totals for the whole filtered set)
+// ---------------------------------------------------------------------------
+
+export interface CollectionSummary {
+  /** Physical cards matching the filters (a row can hold several). */
+  cardCount: number
+  /** Market value of those cards, USD. */
+  totalValue: number
+}
+
+/** Count and value of every card matching the same filters as the list (not just the loaded rows). */
+export function useCollectionSummary(params: Omit<CollectionPrintingsParams, 'pageSize' | 'sort' | 'sortDir' | 'rollup'>) {
+  const {
+    search = '',
+    colors: colorsParam = [],
+    colorMode = 'includes',
+    includeProxies = false,
+    basic = false,
+    tags: tagsParam = [],
+    tagsMatch = 'all',
+    statuses: statusesParam = [],
+    location = null,
+    enabled = true,
+  } = params
+  const colors = [...colorsParam].sort()
+  const tags = [...tagsParam].sort()
+  const statuses = [...statusesParam].sort()
+  const qs = new URLSearchParams({
+    summaryOnly: 'true',
+    includeProxies: String(includeProxies),
+    ...(search ? { search } : {}),
+    ...(basic ? { basic: 'true' } : {}),
+    ...(colors.length > 0 ? { colors: colors.join(','), colorMode } : {}),
+    ...(tags.length > 0 ? { tags: tags.join(','), tagsMatch } : {}),
+    ...(statuses.length > 0 ? { status: statuses.join(',') } : {}),
+    ...(location ? { location } : {}),
+  })
+  return useQuery<CollectionSummary>({
+    queryKey: ['collection', 'summary', qs.toString()],
+    queryFn: async ({ signal }) => {
+      const res = await fetch(`/api/collection/printings?${qs.toString()}`, { signal })
+      if (!res.ok) throw new Error('Failed to load collection totals')
+      return res.json()
+    },
+    staleTime: 5 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+    placeholderData: (prev) => prev,
+    refetchOnWindowFocus: false,
+    retry: false,
+    enabled,
+  })
 }

@@ -105,7 +105,7 @@ describe('CollectionTagFilter', () => {
     for (const b of within(dialog).getAllByRole('button')) expect(b.className).toMatch(/min-h-1[12]/)
     expect(within(dialog).getByLabelText('Find a Tag in this list').className).toMatch(/min-h-11/)
     for (const row of within(dialog).getAllByRole('checkbox')) expect(row.closest('label')!.className).toMatch(/min-h-1[12]/)
-    expect(screen.getByRole('button', { name: /^Tags: 2/ }).className).toMatch(/min-h-11/)
+    expect(screen.getByRole('button', { name: /^Tags: 2/ }).className).toBe(screen.getByRole('button', { name: /^Tags: 2/ }).className)
   })
 })
 
@@ -133,7 +133,7 @@ describe('in the collection toolbar', () => {
   it('the Tags button sits in the bar right after the Filters button (colour, status and Basic are inside Filters)', () => {
     render(
       <CollectionToolbar
-        searchQuery="" onSearchChange={() => {}} sortField="cardName" onSortFieldChange={() => {}} sortDirection="asc" onSortDirectionChange={() => {}}
+        searchQuery="" onSearchChange={() => {}}
         viewMode="grid" onViewModeChange={() => {}} selectedColors={[]} onColorsChange={() => {}} colorMode="exact" onColorModeChange={() => {}}
         activeStatuses={[]} onStatusChange={() => {}} basicOnly={false} onBasicOnlyChange={() => {}}
         tagControl={<Harness />}

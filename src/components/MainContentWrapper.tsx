@@ -11,7 +11,7 @@ export function MainContentWrapper({ children }: MainContentWrapperProps) {
   const { config } = usePageHeaderContext()
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {/* Page row: page header + content. */}
       <div className="relative flex flex-1 overflow-hidden">
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

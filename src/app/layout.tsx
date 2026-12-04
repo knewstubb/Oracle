@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/providers";
-import { TopNav } from "@/components/TopNav";
+import { AppNav, AppTabBar } from "@/components/AppNav";
 import { Toaster } from "@/components/ui/sonner";
 import { SmartSearch } from "@/components/SmartSearch";
 import { CardLocator } from "@/components/CardLocator";
@@ -58,7 +58,7 @@ export default function RootLayout({
           href="https://cdn.jsdelivr.net/npm/keyrune@latest/css/keyrune.min.css"
         />
       </head>
-      <body className="flex h-screen flex-col overflow-hidden font-sans" suppressHydrationWarning>
+      <body className="flex h-dvh flex-col overflow-hidden md:flex-row font-sans" suppressHydrationWarning>
         <Providers>
           <a
             href="#main-content"
@@ -66,11 +66,12 @@ export default function RootLayout({
           >
             Skip to main content
           </a>
-          <TopNav />
+          <AppNav />
           {/* MainContentWrapper renders PageHeader + content area */}
           <MainContentWrapper>
             {children}
           </MainContentWrapper>
+          <AppTabBar />
           <SmartSearch />
           <CardLocator />
           <Toaster />

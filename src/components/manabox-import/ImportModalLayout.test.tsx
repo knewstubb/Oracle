@@ -59,7 +59,7 @@ describe('import modal layout (spec import-modal-redesign §3)', () => {
       'CardLocator',
       'SmartSearch',
       'MobileCardPreview',
-      'TopNav',
+      'AppNav',
     ]) {
       const src = read(`src/components/${f}.tsx`)
       expect(src, f).toContain('OVERLAY_BACKDROP')

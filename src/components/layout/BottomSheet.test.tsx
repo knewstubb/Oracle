@@ -30,4 +30,25 @@ describe('SwipeRow', () => {
     fireEvent.click(screen.getByText('Remove'))
     expect(onAction).toHaveBeenCalledTimes(1)
   })
+
+  it('a left drag reveals actions and does not count as a tap', () => {
+    const onTap = vi.fn()
+    render(<SwipeRow onTap={onTap} actions={[{ label: 'Remove', onAction: () => {} }]}><span>Row</span></SwipeRow>)
+    const row = screen.getByText('Row').parentElement as HTMLElement
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 10 })
+    fireEvent.pointerMove(row, { clientX: 200, clientY: 12 })
+    fireEvent.pointerUp(row, { clientX: 200, clientY: 12 })
+    fireEvent.click(screen.getByText('Row'))
+    expect(onTap).not.toHaveBeenCalled()
+    expect(row.style.transform).toBe('translateX(-76px)')
+  })
+
+  it('a mostly vertical drag is left to scrolling', () => {
+    render(<SwipeRow actions={[{ label: 'Remove', onAction: () => {} }]}><span>Row</span></SwipeRow>)
+    const row = screen.getByText('Row').parentElement as HTMLElement
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 10 })
+    fireEvent.pointerMove(row, { clientX: 290, clientY: 80 })
+    fireEvent.pointerUp(row)
+    expect(row.style.transform).toBe('translateX(0px)')
+  })
 })

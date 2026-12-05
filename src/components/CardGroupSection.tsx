@@ -40,6 +40,8 @@ import { useCardDetails } from '@/components/card-details/CardDetailsProvider'
 import { parseCategoriesCapped, MAX_ADDITIONAL_CATEGORIES } from '@/lib/categoryUtils'
 import { deckKeys, createDeckInvalidators } from '@/hooks/useDeckQueryKeys'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
+import { SwipeRow } from '@/components/layout/SwipeRow'
 import type { StructuredCategories } from '@/lib/categoryUtils'
 import type { DeckCard } from '@/components/CardGrid'
 import type { CardSlotStatus, DeckCardLifecycle } from '@/lib/card-status'
@@ -294,6 +296,9 @@ function UnifiedCardRow({
   const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false)
   const queryClient = useQueryClient()
   const isMobile = useIsMobile()
+  // Phones (under 768px): tapping a row opens a card sheet (price, actions); rows swipe for Wishlist / Remove.
+  const isPhone = useIsMobile(768)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const cardWindow = useCardDetails()
   const movedSlot = useMovedSlots(deckId).get(card.id)
   const wishlist = useWishlist()
@@ -375,8 +380,7 @@ function UnifiedCardRow({
     else if (isMobile) setMobilePreviewOpen(true)
   }
 
-  return (
-    <>
+  const rowEl = (
       <div
         role="listitem"
         className={CARD_LIST_ROW_CLASS}
@@ -403,8 +407,8 @@ function UnifiedCardRow({
       <button
         type="button"
         data-testid="card-name-button"
-        className="min-w-0 flex-1 truncate text-left text-[length:var(--fs-sm)] cursor-pointer hover:underline focus-visible:underline max-sm:min-h-11"
-        onClick={openCardDetails}
+        className="min-w-0 flex-1 truncate text-left text-[length:var(--fs-sm)] cursor-pointer hover:underline focus-visible:underline max-md:min-h-11"
+        onClick={isPhone ? undefined : openCardDetails}
         {...(isMobile ? {} : triggerProps)}
         onMouseEnter={(e) => { if (!isMobile) triggerProps.onMouseEnter(e); schedulePrefetch() }}
         onMouseLeave={() => { if (!isMobile) triggerProps.onMouseLeave(); clearTimeout(prefetchTimer.current) }}
@@ -432,7 +436,7 @@ function UnifiedCardRow({
 
       {/* Price — hidden on mobile */}
       {compact ? (
-        <span className="hidden sm:inline shrink-0 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground" style={{ minWidth: 36, textAlign: 'right' }}>
+        <span className="hidden md:inline shrink-0 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground" style={{ minWidth: 36, textAlign: 'right' }}>
           {card.price_usd != null ? formatPrice(card.price_usd) : ''}
         </span>
       ) : (
@@ -487,8 +491,8 @@ function UnifiedCardRow({
         </Popover>
       )}
 
-      {/* Kebab menu — hidden on mobile */}
-      {!isMobile && (
+      {/* Kebab menu — hidden on phones (the card sheet has the same actions) */}
+      {!isPhone && (
         <CardRowKebab
           deckCardsId={card.id}
           deckId={deckId}
@@ -504,7 +508,7 @@ function UnifiedCardRow({
       )}
 
       {/* Right-click context menu — desktop only */}
-      {!isMobile && contextMenuPos && (
+      {!isPhone && contextMenuPos && (
         <div
           className="fixed z-50 w-max whitespace-nowrap min-w-[140px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 shadow-lg"
           style={{ top: contextMenuPos.y, left: contextMenuPos.x }}
@@ -548,6 +552,49 @@ function UnifiedCardRow({
         </div>
       )}
     </div>
+  )
+
+  const inMaybeboard = parsed.primary_category === 'Maybeboard'
+  const moveCategory = () => {
+    if (!onCategoryChange) return
+    onCategoryChange(card.id, { primary_category: inMaybeboard ? 'Other' : 'Maybeboard', additional_categories: [] })
+    toast.success(inMaybeboard ? `Moved ${card.card_name} to deck` : `Moved ${card.card_name} to Maybeboard`)
+  }
+  const closeThen = (fn: () => void) => () => { setSheetOpen(false); fn() }
+
+  return (
+    <>
+    {isPhone ? (
+      <SwipeRow
+        onTap={() => setSheetOpen(true)}
+        actions={[
+          { label: wished ? 'Unwish' : 'Wishlist', onAction: () => wishlist.toggle(card.card_name, deckId), tone: 'primary' },
+          { label: 'Remove', onAction: () => setDeleteDialogOpen(true), tone: 'danger' },
+        ]}
+      >
+        {rowEl}
+      </SwipeRow>
+    ) : rowEl}
+
+    {isPhone && (
+      <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title={card.card_name}>
+        <div data-testid="deck-card-sheet">
+          <p className="mb-2 text-[length:var(--fs-sm)] text-muted-foreground">
+            {card.price_usd != null ? `${formatPrice(card.price_usd)} each` : 'No price yet'}
+            {(card.quantity || 1) > 1 ? ` · ×${card.quantity}` : ''}
+          </p>
+          {cardWindow && <SheetRow icon={<Info className="size-4" />} onClick={closeThen(openCardDetails)}>Card details</SheetRow>}
+          <SheetRow icon={<Pencil className="size-4" />} onClick={closeThen(() => setEditInstanceOpen(true))}>Edit card instance</SheetRow>
+          <SheetRow icon={<Heart className="size-4" />} onClick={closeThen(() => wishlist.toggle(card.card_name, deckId))}>
+            {wished ? 'Remove from wishlist' : 'Add to wishlist'}
+          </SheetRow>
+          {onCategoryChange && (
+            <SheetRow onClick={closeThen(moveCategory)}>{inMaybeboard ? 'Move to deck' : 'Move to Maybeboard'}</SheetRow>
+          )}
+          <SheetRow icon={<Trash2 className="size-4" />} danger onClick={closeThen(() => setDeleteDialogOpen(true))}>Remove from deck</SheetRow>
+        </div>
+      </BottomSheet>
+    )}
 
     {/* Moved by Claude: planned slot stays, with the history line (CC-04b) */}
     {movedSlot && <MovedSlotNote slot={movedSlot} />}
@@ -1507,7 +1554,7 @@ function RolledUpBasicRow({
       <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)]" title={`${detail}. Turn off Roll up basics to change these.`} {...hover}>{landName}</span>
       {/* Same price column as other rows: total value of every rolled-up copy */}
       {compact ? (
-        <span data-testid="rolled-up-price" className="hidden sm:inline shrink-0 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground" style={{ minWidth: 36, textAlign: 'right' }}>
+        <span data-testid="rolled-up-price" className="hidden md:inline shrink-0 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground" style={{ minWidth: 36, textAlign: 'right' }}>
           {price != null ? formatPrice(price) : ''}
         </span>
       ) : (

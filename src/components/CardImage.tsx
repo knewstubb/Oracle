@@ -97,7 +97,7 @@ export function CardImage({
       />
       {showPreview && (
         <span
-          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-3 -translate-x-1/2 rounded-2xl shadow-2xl shadow-black/25 ring-1 ring-border"
+          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-3 -translate-x-1/2 rounded-2xl shadow-2xl shadow-black/25"
           aria-hidden="true"
         >
           <Image

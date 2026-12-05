@@ -66,3 +66,11 @@ Task as received: "When the lands are rolled up they should still have an icon t
 - Each rolled-up basic row now shows a sleeved icon: green tick = all copies sleeved; amber half-filled circle = some sleeved (hover says, for example, "30 of 38 sleeved"); amber ◇ = none sleeved (planned).
 - Printings count as sleeved by their own lifecycle; generic copies count by the generic line's sleeved switch.
 - Verification: tsc clean; eslint 0 errors; vitest 5 files / 22 tests passed (new test covers all three states); browser at deck 792901206 shows "All 3 sleeved" (Island) and "All 15 sleeved" (Swamp). The partial and none states were only checked in tests, because this deck has none.
+
+## Follow-up: hover preview shows only the card
+Task as received: "When I hover a card name and the card pops over just show the card, so not have it on a background with padding. This is for everywhere in the app."
+- The shared hover preview (used by the deck, collection, picklist, reconcile, combos gaps, import, commander and status popover screens) no longer has the dark panel, border, padding or shadow box. It shows the card with rounded corners and a soft shadow on the card itself. Positioning and edge-flipping are unchanged.
+- The partner commander two-card preview lost its thin border. The small image popover in the card thumbnail component lost its ring outline.
+- The ownership/price strip (only shown for cards mentioned in the chat panel) still appears under the card as its own small dark pill.
+- The phone tap preview is a full-screen viewer, not a hover popover, and is unchanged.
+- Verification: tsc clean; eslint 0 errors; vitest 3 files / 15 tests passed (new test checks for no frame styling); browser hover on the deck page shows only the card (frame background transparent, 0 border, 0 padding).

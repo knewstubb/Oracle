@@ -27,7 +27,7 @@ import { previewImageSources, nextPreviewSource, previewKey, shouldShowPreview }
 const IMG_WIDTH = 260
 const IMG_HEIGHT = 364  // 260 * (7/5) ratio for Magic cards
 const INFO_BAR_HEIGHT = 28  // Height for ownership/price info bar
-const FRAME_PADDING = 6     // Padding inside frame around card
+const FRAME_PADDING = 0     // No frame: the preview is just the card
 const TOTAL_HEIGHT = IMG_HEIGHT + INFO_BAR_HEIGHT + FRAME_PADDING * 2
 const VIEWPORT_PAD = 12
 
@@ -56,7 +56,7 @@ let portalContainer: HTMLDivElement | null = null
  * or a row is (re-)entered, so no ordering of enter/leave/load events can strand the preview.
  */
 let requestedKey: string | null = null
-const PORTAL_VERSION = 4 // Increment to force recreation after structural changes
+const PORTAL_VERSION = 5 // Increment to force recreation after structural changes
 
 // Global store for ownership data per card (populated by ChatPanel, consumed by hover preview)
 export const cardOwnershipData = new Map<string, {
@@ -150,15 +150,10 @@ function getPortalContainer(): HTMLDivElement {
       will-change: transform, opacity;
     `
     
-    // Frame container with subtle border
+    // Bare layout wrapper: no background, border, padding or shadow box (only the card shows)
     const frame = document.createElement('div')
     frame.id = 'card-hover-preview-frame'
     frame.style.cssText = `
-      background: #1a1a1a;
-      border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.5);
-      padding: ${FRAME_PADDING}px;
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -171,6 +166,7 @@ function getPortalContainer(): HTMLDivElement {
       width: ${IMG_WIDTH}px;
       aspect-ratio: 5/7;
       border-radius: 12px;
+      box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.6);
       display: block;
     `
     img.onerror = () => {
@@ -206,7 +202,8 @@ function getPortalContainer(): HTMLDivElement {
       font-weight: 500;
       color: #ffffff;
       border-radius: 6px;
-      background: rgba(255, 255, 255, 0.05);
+      background: #1a1a1a;
+      box-shadow: 0 8px 16px -8px rgba(0, 0, 0, 0.6);
       padding: 0 10px;
     `
     
@@ -257,7 +254,6 @@ function getDualPortalContainer(): HTMLDivElement {
         width: ${DUAL_IMG_WIDTH}px;
         aspect-ratio: 5/7;
         border-radius: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.15);
         box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
       `
       img.onerror = () => { 

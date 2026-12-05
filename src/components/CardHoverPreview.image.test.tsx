@@ -29,6 +29,18 @@ describe('card hover preview image', () => {
     expect(img().alt).toBe('Spare Rock')
   })
 
+  it('shows only the card: no panel background, border or padding around it', () => {
+    render(<Thumb id={ID} />)
+    fireEvent.mouseEnter(screen.getByTestId('thumb'), { clientX: 100, clientY: 100 })
+    const frame = document.getElementById('card-hover-preview-frame') as HTMLElement
+    expect(frame.style.background).toBe('')
+    expect(frame.style.border).toBe('')
+    expect(frame.style.padding).toBe('')
+    expect(frame.style.boxShadow).toBe('')
+    expect(portal().style.width).toBe('260px')
+    expect(img().style.borderRadius).toBe('12px')
+  })
+
   it('shows once the image has loaded', () => {
     render(<Thumb id="ffff1234-0000-0000-0000-000000000000" />)
     fireEvent.mouseEnter(screen.getByTestId('thumb'), { clientX: 100, clientY: 100 })

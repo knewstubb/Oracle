@@ -16,6 +16,8 @@ import { InlineNameField } from '@/components/InlineNameField'
 import { useRenameDeck } from '@/hooks/useRenameDeck'
 import { RailCombos } from './RailCombos'
 import type { DeckView } from '@/lib/deck-view'
+import { BottomSheet } from '@/components/layout/BottomSheet'
+import { useIsMobile } from '@/hooks/useIsMobile'
 
 export interface DeckRailProps {
   deck: {
@@ -47,6 +49,8 @@ export interface DeckRailProps {
 
 export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCards, secondCommanderScryfallId, totalValue, strategySlot, menuSlot, activeView = 'cards' }: DeckRailProps) {
   const [expanded, setExpanded] = useState(false)
+  const isPhone = useIsMobile(768)
+  const [sheet, setSheet] = useState<'overview' | 'health' | 'curve' | 'mana' | 'combos' | null>(null)
   const renameDeck = useRenameDeck(deck.id)
   const { label, over } = cardCountView(totalCards, deckSize)
   const commanderNames = commanders.map((c) => c.name)
@@ -54,6 +58,64 @@ export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCar
   const secondArt = secondCommanderScryfallId && secondCommanderScryfallId !== deck.commander_scryfall_id ? secondCommanderScryfallId : null
   const companion = allCards?.find((c) => isCompanion(c))?.card_name ?? null
   const isPrecon = deck.is_precon_mod || deck.deck_type === 'Precon Mod'
+
+  if (isPhone) {
+    const chips: Array<{ key: NonNullable<typeof sheet>; label: string }> = [
+      { key: 'overview', label: 'Overview' },
+      { key: 'health', label: 'Health' },
+      { key: 'curve', label: 'Curve' },
+      { key: 'mana', label: 'Mana' },
+      { key: 'combos', label: 'Combos' },
+    ]
+    return (
+      <aside aria-label="Deck summary" className="w-full shrink-0 border-b">
+        <div className="flex min-h-14 items-center gap-3 px-4 py-2">
+          {hasCommander && (
+            <span className="h-10 w-10 shrink-0 overflow-hidden rounded">
+              <CardImage scryfallId={deck.commander_scryfall_id!} alt="" width={40} height={40} artCrop noPreview className="h-10 w-10 object-cover" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="min-w-0">
+              <InlineNameField name={deck.name} onSave={renameDeck} reach="page" textClassName="text-[length:var(--fs-lg)] font-semibold leading-tight" />
+            </h1>
+            <div className="truncate text-[length:var(--fs-sm)] text-muted-foreground">{label}{over > 0 ? ` · ${over} over` : ''}</div>
+          </div>
+          {menuSlot && <div className="shrink-0">{menuSlot}</div>}
+        </div>
+        <div className="flex gap-2 overflow-x-auto px-4 pb-2" role="group" aria-label="Deck stats">
+          {chips.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              onClick={() => setSheet(c.key)}
+              className={`min-h-11 shrink-0 rounded-full border border-[var(--border-default)] px-4 text-[length:var(--fs-sm)] ${FOCUS_RING}`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <BottomSheet open={sheet === 'overview'} onOpenChange={(o) => !o && setSheet(null)} title="Overview" tall>
+          <RailCommander commanders={commanders} companion={companion} />
+          <RailCards deckId={deck.id} totalCards={totalCards} deckSize={deckSize} totalValue={totalValue} picklistActive={activeView === 'picklist'} />
+          <div className="border-t border-[var(--border-subtle)] p-4">{strategySlot}</div>
+        </BottomSheet>
+        <BottomSheet open={sheet === 'health'} onOpenChange={(o) => !o && setSheet(null)} title="Deck health" tall>
+          <RailHealth deckId={deck.id} cards={cards} />
+        </BottomSheet>
+        <BottomSheet open={sheet === 'curve'} onOpenChange={(o) => !o && setSheet(null)} title="Mana curve" tall>
+          <RailCurve cards={cards} deckId={deck.id} analysisActive={activeView === 'analysis'} />
+        </BottomSheet>
+        <BottomSheet open={sheet === 'mana'} onOpenChange={(o) => !o && setSheet(null)} title="Mana" tall>
+          <RailProduction cards={cards} colourIdentity={deck.colour_identity} library={Math.max(0, totalCards - commanders.length)} />
+          <RailManaByTurn cards={cards} commanders={commanderNames} />
+        </BottomSheet>
+        <BottomSheet open={sheet === 'combos'} onOpenChange={(o) => !o && setSheet(null)} title="Combos" tall>
+          <RailCombos deckId={deck.id} active={activeView === 'combos'} />
+        </BottomSheet>
+      </aside>
+    )
+  }
 
   return (
     <aside aria-label="Deck summary" className="w-full shrink-0 border-b @[800px]:h-full @[800px]:w-[292px] @[800px]:min-w-[292px] @[800px]:border-b-0">

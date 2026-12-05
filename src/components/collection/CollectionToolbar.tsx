@@ -10,6 +10,8 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PageBar } from '@/components/layout/PageRail'
+import { BottomSheet, SheetLabel } from '@/components/layout/BottomSheet'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { Switch } from '@/components/ui/switch'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { StatusFilter as StatusFilterType, ColorIdentityMode } from '@/lib/collection-filters'
@@ -133,6 +135,8 @@ export function CollectionToolbar({
   onCompactChange,
   hideViewToggle = false,
 }: CollectionToolbarProps) {
+  const isPhone = useIsMobile(768)
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false)
   // ─── Internal debounced search ─────────────────────────────────
   const [localSearch, setLocalSearch] = useState(searchQuery)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -232,6 +236,101 @@ export function CollectionToolbar({
     if (activeStatuses.length > 0) onStatusChange([])
     if (basicOnly && onBasicOnlyChange) onBasicOnlyChange(false)
     if (onIncludeProxiesChange && includeProxies) onIncludeProxiesChange(false)
+  }
+
+  if (isPhone) {
+    return (
+      <>
+        <PageBar className="flex-nowrap py-1">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[rgba(255,255,255,0.3)]" aria-hidden="true" />
+            <input
+              type="text"
+              placeholder={searchPlaceholder}
+              value={localSearch}
+              onChange={(e) => handleSearchInput(e.target.value)}
+              className="h-11 w-full rounded-lg pl-9 pr-3 text-[length:var(--fs-md)] text-white placeholder:text-[rgba(255,255,255,0.3)]"
+              style={{ background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.1)' }}
+              aria-label="Search cards by name"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setFilterSheetOpen(true)}
+            aria-label={filterCount > 0 ? `Filters (${filterCount} on)` : 'Filters'}
+            className={cn('flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-default)] px-3 text-[length:var(--fs-sm)]', filterCount > 0 && 'border-primary text-[var(--accent-primary-text)]')}
+          >
+            <SlidersHorizontal className="size-4" aria-hidden="true" />
+            Filter
+            {filterCount > 0 && <span className="rounded-full bg-primary/30 px-1.5 text-[10px] tabular-nums" aria-hidden="true">{filterCount}</span>}
+          </button>
+        </PageBar>
+        {onRollupChange && (
+          <div className="flex px-4 pb-2" role="group" aria-label="Show">
+            <div className="flex w-full overflow-hidden rounded-lg border border-[var(--border-default)]">
+              {([['Printings', false], ['Roll up', true]] as const).map(([label, value]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={rollup === value}
+                  onClick={() => { if (rollup !== value) handleRollupToggle() }}
+                  className={cn('min-h-11 flex-1 text-[length:var(--fs-sm)]', rollup === value ? 'bg-primary/20 font-medium text-[var(--accent-primary-text)]' : 'text-muted-foreground')}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <BottomSheet
+          open={filterSheetOpen}
+          onOpenChange={setFilterSheetOpen}
+          title="Filter and sort"
+          tall
+          footer={(
+            <div className="flex gap-2">
+              {filterCount > 0 && <button type="button" onClick={clearAll} className="min-h-11 rounded-lg border border-[var(--border-default)] px-4 text-[length:var(--fs-sm)]">Clear</button>}
+              <button type="button" onClick={() => setFilterSheetOpen(false)} className="min-h-11 flex-1 rounded-lg bg-primary text-[length:var(--fs-sm)] font-medium text-primary-foreground">Done</button>
+            </div>
+          )}
+        >
+          <SheetLabel>Colour</SheetLabel>
+          <ColorIdentityFilter selectedColors={selectedColors} onColorsChange={onColorsChange} mode={colorMode} onModeChange={onColorModeChange} />
+          <SheetLabel>In decks</SheetLabel>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusFilterControl activeStatuses={activeStatuses} onStatusChange={onStatusChange} />
+            {onBasicOnlyChange && (
+              <button
+                type="button"
+                onClick={() => onBasicOnlyChange(!basicOnly)}
+                aria-label={`Basic${basicOnly ? ' (active)' : ''}`}
+                aria-pressed={basicOnly}
+                className={cn('min-h-11 rounded-full border px-3.5 text-[length:var(--fs-sm)]', basicOnly ? 'border-primary bg-primary/15 text-primary' : 'border-[var(--border-default)]')}
+              >
+                Basic
+              </button>
+            )}
+          </div>
+          {onIncludeProxiesChange && (
+            <>
+              <SheetLabel>Show</SheetLabel>
+              <label className="flex min-h-11 items-center justify-between text-[length:var(--fs-md)]">
+                Include proxies
+                <Switch checked={includeProxies} onCheckedChange={() => onIncludeProxiesChange(!includeProxies)} />
+              </label>
+            </>
+          )}
+          {onCompactChange && (
+            <label className="flex min-h-11 items-center justify-between text-[length:var(--fs-md)]">
+              Compact rows
+              <Switch checked={compact} onCheckedChange={handleCompactToggle} />
+            </label>
+          )}
+          {tagControl && (<><SheetLabel>Tags</SheetLabel><div className="flex">{tagControl}</div></>)}
+          {context && (<><SheetLabel>This list</SheetLabel><div className="flex items-center gap-2">{context}</div></>)}
+        </BottomSheet>
+      </>
+    )
   }
 
   return (

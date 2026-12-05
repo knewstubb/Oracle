@@ -2,9 +2,12 @@
 
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Heart, Minus, Plus, RefreshCw, Trash2, Undo2 } from 'lucide-react'
+import { Heart, MoreHorizontal, Minus, Plus, RefreshCw, Trash2, Undo2 } from 'lucide-react'
 import { BAR_CONTROL_CLASS } from '@/components/collection/CollectionToolbar'
 import { PageBar, PageFooter, PageRail, PageShell, type PageRailGroup } from '@/components/layout/PageRail'
+import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
+import { SwipeRow } from '@/components/layout/SwipeRow'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { formatNzd } from '@/lib/wishlist/pricing'
 
 interface Item {
@@ -42,6 +45,9 @@ function PriceCell({ p, quantity }: { p: Item['price']; quantity: number }) {
 export default function WishlistPage() {
   const qc = useQueryClient()
   const [filter, setFilter] = useState<Filter>('all')
+  const isPhone = useIsMobile(768)
+  const [openId, setOpenId] = useState<number | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [name, setName] = useState('')
   const [paste, setPaste] = useState('')
   const [showPaste, setShowPaste] = useState(false)
@@ -119,10 +125,18 @@ export default function WishlistPage() {
           <input className="h-7 min-w-0 flex-1 rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-2.5 text-[length:var(--fs-sm)] sm:max-w-[280px]" placeholder="Add a card by name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Card name" />
           <button className={BAR_CONTROL_CLASS} disabled={add.isPending}>Add</button>
         </form>
-        <button className={BAR_CONTROL_CLASS} onClick={() => setShowPaste((v) => !v)}>Paste a list</button>
-        <button className={BAR_CONTROL_CLASS} onClick={() => priceRefresh.mutate()} disabled={priceRefresh.isPending}>
-          <RefreshCw className="size-3.5" aria-hidden="true" /> Refresh prices
-        </button>
+        {isPhone ? (
+          <button type="button" aria-label="More wishlist actions" onClick={() => setMenuOpen(true)} className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-default)]">
+            <MoreHorizontal className="size-5" aria-hidden="true" />
+          </button>
+        ) : (
+          <>
+            <button className={BAR_CONTROL_CLASS} onClick={() => setShowPaste((v) => !v)}>Paste a list</button>
+            <button className={BAR_CONTROL_CLASS} onClick={() => priceRefresh.mutate()} disabled={priceRefresh.isPending}>
+              <RefreshCw className="size-3.5" aria-hidden="true" /> Refresh prices
+            </button>
+          </>
+        )}
       </PageBar>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
@@ -154,7 +168,28 @@ export default function WishlistPage() {
       )}
 
       <ul className="divide-y divide-border rounded-lg border border-border">
-        {items.map((i) => (
+        {isPhone && items.map((i) => (
+          <li key={i.id}>
+            <SwipeRow
+              onTap={() => setOpenId(i.id)}
+              actions={[
+                ...(i.quantity > 1 ? [{ label: 'One fewer', onAction: () => change.mutate({ id: i.id, quantity: i.quantity - 1 }), tone: 'neutral' as const }] : []),
+                { label: 'Remove', onAction: () => remove.mutate(i.id), tone: 'danger' as const },
+              ]}
+              className="bg-card"
+            >
+              <div className="flex min-h-14 items-center gap-3 px-3 py-2">
+                <Heart className="h-4 w-4 shrink-0 text-[#E8C14A]" fill="#E8C14A" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{i.quantity > 1 && <span className="text-muted-foreground">{i.quantity}× </span>}{i.card_name}</div>
+                  <div className="truncate text-xs text-muted-foreground">{i.deck_name ? `For ${i.deck_name}` : 'General'}</div>
+                </div>
+                <div className="shrink-0 text-sm tabular-nums">{i.price.cents == null ? <span className="text-muted-foreground">—</span> : formatNzd(i.price.cents * i.quantity)}</div>
+              </div>
+            </SwipeRow>
+          </li>
+        ))}
+        {!isPhone && items.map((i) => (
           <li key={i.id} className="flex items-center gap-3 p-3">
             <Heart className="h-4 w-4 shrink-0 text-[#E8C14A]" fill="#E8C14A" aria-hidden />
             <div className="min-w-0 flex-1">
@@ -204,7 +239,37 @@ export default function WishlistPage() {
         </ul>
       </details>
       </div>
-      <PageFooter data-testid="wishlist-footer">
+      {isPhone && (() => {
+        const it = items.find((x) => x.id === openId)
+        return (
+          <BottomSheet open={!!it} onOpenChange={(o) => { if (!o) setOpenId(null) }} title={it?.card_name ?? 'Wishlist card'}>
+            {it && (
+              <>
+                <p className="mb-3 text-[length:var(--fs-sm)] text-muted-foreground">
+                  {it.deck_name ? `For ${it.deck_name}` : 'General'}{it.added_by === 'claude' && ' · Added by Claude'}{it.note && ` · ${it.note}`}
+                </p>
+                <div className="mb-3 flex items-center justify-between">
+                  <span>Quantity</span>
+                  <div className="flex items-center gap-2">
+                    <button aria-label="Fewer" disabled={it.quantity <= 1} onClick={() => change.mutate({ id: it.id, quantity: it.quantity - 1 })} className="flex size-11 items-center justify-center rounded-lg border border-border disabled:opacity-40"><Minus className="size-4" /></button>
+                    <span className="w-8 text-center tabular-nums">{it.quantity}</span>
+                    <button aria-label="More" disabled={it.quantity >= 99} onClick={() => change.mutate({ id: it.id, quantity: it.quantity + 1 })} className="flex size-11 items-center justify-center rounded-lg border border-border disabled:opacity-40"><Plus className="size-4" /></button>
+                  </div>
+                </div>
+                <div className="mb-3"><PriceCell p={it.price} quantity={it.quantity} /></div>
+                <SheetRow danger icon={<Trash2 className="size-4" />} aria-label={`Remove ${it.card_name}`} onClick={() => { remove.mutate(it.id); setOpenId(null) }}>Remove from wishlist</SheetRow>
+              </>
+            )}
+          </BottomSheet>
+        )
+      })()}
+      {isPhone && (
+        <BottomSheet open={menuOpen} onOpenChange={setMenuOpen} title="Wishlist actions">
+          <SheetRow onClick={() => { setShowPaste(true); setMenuOpen(false) }}>Paste a list</SheetRow>
+          <SheetRow icon={<RefreshCw className="size-4" />} onClick={() => { priceRefresh.mutate(); setMenuOpen(false) }}>Refresh prices</SheetRow>
+        </BottomSheet>
+      )}
+      <PageFooter data-testid="wishlist-footer" className="max-md:py-1.5">
         <span>Showing {items.length.toLocaleString()} of {count.toLocaleString()} cards{filter !== 'all' ? ` · ${filterLabel}` : ''}</span>
         <span aria-hidden="true">·</span>
         {data && data.total.pricedCount > 0

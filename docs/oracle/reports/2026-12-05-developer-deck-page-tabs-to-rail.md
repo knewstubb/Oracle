@@ -60,3 +60,9 @@ The deck page no longer has a tab bar. Picklist, Combos and Analysis now open fr
   - Picklist, Combos and Analysis each show Back to deck
   - at 390px the phone summary works
   - no page errors
+
+## Follow-up: sleeved icon on rolled-up basics
+Task as received: "When the lands are rolled up they should still have an icon to indicate if they have been sleeved or not."
+- Each rolled-up basic row now shows a sleeved icon: green tick = all copies sleeved; amber half-filled circle = some sleeved (hover says, for example, "30 of 38 sleeved"); amber ◇ = none sleeved (planned).
+- Printings count as sleeved by their own lifecycle; generic copies count by the generic line's sleeved switch.
+- Verification: tsc clean; eslint 0 errors; vitest 5 files / 22 tests passed (new test covers all three states); browser at deck 792901206 shows "All 3 sleeved" (Island) and "All 15 sleeved" (Swamp). The partial and none states were only checked in tests, because this deck has none.

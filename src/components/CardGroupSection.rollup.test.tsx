@@ -54,3 +54,27 @@ describe('Roll up basics switch', () => {
     expect(screen.queryByRole('switch', { name: 'Roll up basics' })).toBeNull()
   })
 })
+
+describe('Rolled-up basics show sleeved state', () => {
+  beforeEach(() => localStorage.setItem(ROLL_UP_BASICS_KEY, 'true'))
+
+  const renderWith = (lifecycle: Map<number, 'sleeved' | 'planned'>) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CardGroupSection groupName="Land" groupCards={[land(1, 'neo', 'a', 1), land(2, 'neo', 'a', 1), land(3, 'dmu', 'b', 1)]} statusMap={new Map()} lifecycleMap={lifecycle} deckId={4} physicalCopyMap={new Map()} />
+      </QueryClientProvider>,
+    )
+
+  it('all sleeved, none sleeved, or a partial count', () => {
+    const { unmount } = renderWith(new Map([[1, 'sleeved'], [2, 'sleeved'], [3, 'sleeved']]))
+    expect(screen.getByRole('img', { name: 'All 3 sleeved' })).toHaveAttribute('data-state', 'all')
+    unmount()
+    const r2 = renderWith(new Map([[1, 'planned'], [2, 'planned'], [3, 'planned']]))
+    expect(screen.getByTestId('rolled-up-sleeved')).toHaveAttribute('data-state', 'none')
+    r2.unmount()
+    renderWith(new Map([[1, 'sleeved'], [2, 'planned'], [3, 'sleeved']]))
+    const badge = screen.getByRole('img', { name: '2 of 3 sleeved' })
+    expect(badge).toHaveAttribute('data-state', 'partial')
+    expect(badge).toHaveAttribute('title', '2 of 3 sleeved')
+  })
+})

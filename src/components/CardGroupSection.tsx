@@ -133,9 +133,9 @@ export function CardGroupSection({
   // Roll up basics: every printing (and the generic line) of one basic land name becomes one row.
   const rolledBasics = useMemo(() => {
     if (!rolledUp) return []
-    const byName = new Map<string, { count: number; cards: DeckCard[]; printings: Set<string>; generic: number }>()
+    const byName = new Map<string, { count: number; cards: DeckCard[]; printings: Set<string>; generic: number; sleeved: number }>()
     const add = (name: string) => {
-      const row = byName.get(name) ?? { count: 0, cards: [], printings: new Set<string>(), generic: 0 }
+      const row = byName.get(name) ?? { count: 0, cards: [], printings: new Set<string>(), generic: 0, sleeved: 0 }
       byName.set(name, row)
       return row
     }
@@ -143,18 +143,24 @@ export function CardGroupSection({
       const row = add(name)
       row.count += g.count
       row.generic += g.count
+      if (g.cards.every((c) => isGenericSleeved(c))) row.sleeved += g.count
       row.cards.push(...g.cards)
     }
     for (const [scryfallId, g] of specificLandGroups) {
       const row = add(g.card.card_name)
       row.count += g.count
       row.printings.add(scryfallId)
+      for (const c of g.cards) {
+        const status = (statusMap.get(c.id) === 'generic_land' ? 'original' : statusMap.get(c.id)) ?? 'available'
+        const lifecycle = lifecycleMap.get(c.id) ?? (status === 'original' || status === 'proxy' ? 'sleeved' : 'planned')
+        if (lifecycle === 'sleeved') row.sleeved += c.quantity || 1
+      }
       row.cards.push(...g.cards)
     }
     return Array.from(byName.entries())
     // genericLandCounts/specificLandGroups are rebuilt from groupCards every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rolledUp, groupCards])
+  }, [rolledUp, groupCards, statusMap, lifecycleMap])
 
   return (
     <CardListSection
@@ -180,6 +186,7 @@ export function CardGroupSection({
               count={row.count}
               printings={row.printings.size}
               generic={row.generic}
+              sleeved={row.sleeved}
               cardIds={row.cards.map((c) => c.id)}
               scryfallId={row.cards.find((c) => c.scryfall_id)?.scryfall_id ?? null}
               selectedIds={selectedIds}
@@ -1453,6 +1460,7 @@ function RolledUpBasicRow({
   count,
   printings,
   generic,
+  sleeved,
   cardIds,
   scryfallId,
   selectedIds,
@@ -1462,6 +1470,7 @@ function RolledUpBasicRow({
   count: number
   printings: number
   generic: number
+  sleeved: number
   cardIds: number[]
   scryfallId: string | null
   selectedIds?: Set<number>
@@ -1493,7 +1502,36 @@ function RolledUpBasicRow({
       <span className="shrink-0 text-[length:var(--fs-xs)] text-muted-foreground" title="Turn off Roll up basics to change these">
         {detail}
       </span>
+      <RolledUpSleevedBadge sleeved={Math.min(sleeved, count)} total={count} />
     </div>
+  )
+}
+
+/** Sleeved state for a rolled-up basic: all, none, or some of the copies. */
+export function RolledUpSleevedBadge({ sleeved, total }: { sleeved: number; total: number }) {
+  const state = sleeved >= total ? 'all' : sleeved === 0 ? 'none' : 'partial'
+  const label = state === 'all' ? `All ${total} sleeved` : state === 'none' ? 'None sleeved (planned)' : `${sleeved} of ${total} sleeved`
+  const color = state === 'all' ? 'var(--signal-success)' : 'var(--signal-warning, #EF9F27)'
+  return (
+    <span
+      data-testid="rolled-up-sleeved"
+      data-state={state}
+      role="img"
+      title={label}
+      aria-label={label}
+      className="grid size-[18px] shrink-0 place-items-center rounded-full"
+      style={{
+        border: `0.5px solid ${color}`,
+        background: state === 'all' ? color : state === 'partial' ? `linear-gradient(90deg, ${color} 50%, #1a1a1a 50%)` : '#1a1a1a',
+      }}
+    >
+      {state === 'all' && (
+        <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: 12, lineHeight: '12px', color: '#1a1a1a', fontVariationSettings: "'FILL' 0, 'wght' 500, 'opsz' 24" }}>
+          check
+        </span>
+      )}
+      {state === 'none' && <span aria-hidden="true" className="text-[9px] leading-none" style={{ color }}>◇</span>}
+    </span>
   )
 }
 

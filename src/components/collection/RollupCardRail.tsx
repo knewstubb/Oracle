@@ -9,6 +9,9 @@ import { DeckPickerPopover, type ValidDeck } from '@/components/DeckPickerPopove
 import { CollectionCardDetails } from '@/components/card-details/CollectionCardDetails'
 import { CollectionCopiesTab } from '@/components/card-details/CollectionCopiesTab'
 import { useCollectionMain, useRefreshCollectionDetails } from '@/components/card-details/useCollectionCardDetailsData'
+import { BottomSheet } from '@/components/layout/BottomSheet'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { CardStatGrid } from './rollup-phone'
 import { createDeckInvalidators } from '@/hooks/useDeckQueryKeys'
 import { useWishlist } from '@/hooks/useWishlist'
 import { BulkActionBar } from './BulkActionBar'
@@ -62,12 +65,70 @@ export function RollupCardRail({ row, onClose }: { row: PrintingRowResponse; onC
     }
   }
   const short = row.shortfall ?? 0
+  const isPhone = useIsMobile(768)
+
+  const actions = (
+    <>
+      <Button variant="outline" size="sm" className="max-sm:h-11" onClick={() => wishlist.toggle(row.cardName, null)}>
+        <Heart className="size-3.5" fill={wished.length ? 'currentColor' : 'none'} aria-hidden="true" />
+        {wished.length ? 'Remove from wishlist' : 'Add to wishlist'}
+      </Button>
+      <DeckPickerPopover
+        validDecks={validDecks.data ?? []}
+        isLoading={validDecks.isFetching}
+        onSelect={(d) => void addToDeck(d)}
+        onOpenChange={(o) => { if (o) setPickerOpened(true) }}
+      >
+        <Button variant="outline" size="sm" className="max-sm:h-11">{L.addToDeck}</Button>
+      </DeckPickerPopover>
+      <Button variant="outline" size="sm" className="max-sm:h-11" onClick={() => setShowFull(true)}>Full card details</Button>
+      {wished.length > 0 && (
+        <p className="w-full text-[length:var(--fs-sm)] text-muted-foreground" data-testid="rail-wishlist-entries">
+          On your wishlist{wished.some((w) => w.deck_name) ? ` for ${wished.map((w) => w.deck_name).filter(Boolean).join(', ')}` : ''}
+        </p>
+      )}
+    </>
+  )
+  const copies = isPending ? <p className="p-4 text-[length:var(--fs-sm)] text-muted-foreground">Loading copies…</p>
+    : isError || !data ? <p className="p-4 text-[length:var(--fs-sm)] text-muted-foreground">Couldn&apos;t load this card&apos;s copies.</p>
+    : data.copies.length === 0 ? <p className="p-4 text-[length:var(--fs-sm)] text-muted-foreground">You don&apos;t own any copies{wished.length ? ' (it is on your wishlist).' : '.'}</p>
+    : <CollectionCopiesTab data={{ ...data, rulings: [] }} refresh={refresh} isInstanceSelected={isSelected} onToggleInstance={toggleInstance} onPreview={() => {}} />
+  const bulkBar = selected.size > 0 && (
+    <BulkActionBar
+      selectedCount={selected.size}
+      selectedIds={[...selected]}
+      onClear={() => setSelected(new Set())}
+      onSuccess={() => {
+        setSelected(new Set())
+        refresh()
+      }}
+    />
+  )
+  const fullDetails = showFull && (
+    <CollectionCardDetails oracleId={oracleId} cardName={row.cardName} isInstanceSelected={isSelected} onToggleInstance={toggleInstance} onClose={() => setShowFull(false)} />
+  )
+
+  if (isPhone) {
+    return (
+      <>
+        <BottomSheet open onOpenChange={(o) => { if (!o) onClose() }} title={row.cardName} tall footer={bulkBar || undefined}>
+          <div data-testid="rollup-card-sheet">
+            <CardStatGrid owned={row.originalQty} proxy={row.proxyQty} allocated={row.usedByCount} shortfall={short} />
+            <p className="mb-1 mt-4 text-[length:var(--fs-xs)] font-semibold uppercase tracking-wide text-muted-foreground">Where your copies are</p>
+            <div className="-mx-4">{copies}</div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>
+          </div>
+        </BottomSheet>
+        {fullDetails}
+      </>
+    )
+  }
 
   return (
     <aside
       aria-label={`${row.cardName} details`}
       data-testid="rollup-card-rail"
-      className="flex min-h-0 flex-col bg-[var(--bg-canvas)] max-md:fixed max-md:inset-0 max-md:z-40 md:w-[520px] md:shrink-0 md:border-l md:border-[rgba(255,255,255,0.07)]"
+      className="flex min-h-0 flex-col bg-[var(--bg-canvas)] md:w-[520px] md:shrink-0 md:border-l md:border-[rgba(255,255,255,0.07)]"
     >
       <div className="flex shrink-0 items-start gap-2 border-b border-[rgba(255,255,255,0.07)] p-4 max-sm:p-3">
         <div className="min-w-0 flex-1">
@@ -86,48 +147,12 @@ export function RollupCardRail({ row, onClose }: { row: PrintingRowResponse; onC
         </button>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[rgba(255,255,255,0.07)] p-3">
-        <Button variant="outline" size="sm" className="max-sm:h-11" onClick={() => wishlist.toggle(row.cardName, null)}>
-          <Heart className="size-3.5" fill={wished.length ? 'currentColor' : 'none'} aria-hidden="true" />
-          {wished.length ? 'Remove from wishlist' : 'Add to wishlist'}
-        </Button>
-        <DeckPickerPopover
-          validDecks={validDecks.data ?? []}
-          isLoading={validDecks.isFetching}
-          onSelect={(d) => void addToDeck(d)}
-          onOpenChange={(o) => { if (o) setPickerOpened(true) }}
-        >
-          <Button variant="outline" size="sm" className="max-sm:h-11">{L.addToDeck}</Button>
-        </DeckPickerPopover>
-        <Button variant="outline" size="sm" className="max-sm:h-11" onClick={() => setShowFull(true)}>Full card details</Button>
-        {wished.length > 0 && (
-          <p className="w-full text-[length:var(--fs-sm)] text-muted-foreground" data-testid="rail-wishlist-entries">
-            On your wishlist{wished.some((w) => w.deck_name) ? ` for ${wished.map((w) => w.deck_name).filter(Boolean).join(', ')}` : ''}
-          </p>
-        )}
-      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[rgba(255,255,255,0.07)] p-3">{actions}</div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
-        {isPending ? <p className="p-4 text-[length:var(--fs-sm)] text-muted-foreground">Loading copies…</p>
-          : isError || !data ? <p className="p-4 text-[length:var(--fs-sm)] text-muted-foreground">Couldn&apos;t load this card&apos;s copies.</p>
-          : data.copies.length === 0 ? <p className="p-4 text-[length:var(--fs-sm)] text-muted-foreground">You don&apos;t own any copies{wished.length ? ' (it is on your wishlist).' : '.'}</p>
-          : <CollectionCopiesTab data={{ ...data, rulings: [] }} refresh={refresh} isInstanceSelected={isSelected} onToggleInstance={toggleInstance} onPreview={() => {}} />}
-      </div>
+      <div className="min-h-0 flex-1 overflow-auto">{copies}</div>
 
-      {selected.size > 0 && (
-        <BulkActionBar
-          selectedCount={selected.size}
-          selectedIds={[...selected]}
-          onClear={() => setSelected(new Set())}
-          onSuccess={() => {
-            setSelected(new Set())
-            refresh()
-          }}
-        />
-      )}
-      {showFull && (
-        <CollectionCardDetails oracleId={oracleId} cardName={row.cardName} isInstanceSelected={isSelected} onToggleInstance={toggleInstance} onClose={() => setShowFull(false)} />
-      )}
+      {bulkBar}
+      {fullDetails}
     </aside>
   )
 }

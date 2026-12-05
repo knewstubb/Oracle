@@ -11,6 +11,7 @@ import type { PrintingSortField, SortDirection } from '@/lib/collection-filters'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { LIST_HEADER_BACKGROUND } from '@/lib/ui-tokens'
 import { RollupCountCell } from './RollupCountCell'
+import { rollupSummaryText, ShortTag } from './rollup-phone'
 import { LoadMoreSentinel } from '@/components/LoadMoreSentinel'
 import { MobileCardPreview } from '@/components/MobileCardPreview'
 import {
@@ -210,12 +211,12 @@ export function PrintingListView({
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => (isMobile ? (compact ? 40 : 48) : compact ? 32 : 44),
+    estimateSize: () => (isMobile ? (rolledUp ? 60 : compact ? 40 : 48) : compact ? 32 : 44),
     overscan: 20,
   })
   useEffect(() => {
     rowVirtualizer.measure()
-  }, [compact, isMobile, rowVirtualizer])
+  }, [compact, isMobile, rolledUp, rowVirtualizer])
 
   const headerProps = { sortField, sortDirection, onSort }
 
@@ -316,6 +317,28 @@ export function PrintingListView({
                     const extra = cellText(mobileExtra.id, row)
                     const openRow = rolledUp && onOpenRow ? () => onOpenRow(row) : () => handleTap(row)
                     const shortAlert = rolledUp && (row.shortfall ?? 0) > 0
+                    if (rolledUp) {
+                      return (
+                        <div
+                          key={printingRowKey(row)}
+                          data-testid="rollup-phone-row"
+                          className="absolute left-0 flex w-full items-center gap-3 px-4 active:bg-[rgba(255,255,255,0.04)]"
+                          style={rowStyle}
+                          onClick={openRow}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => e.key === 'Enter' && openRow()}
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className={cn('block truncate', nameText)} style={{ color: 'var(--color-primary-text)', fontWeight: 500 }}>{row.cardName}</span>
+                            <span className="block truncate text-[length:var(--fs-xs)] text-muted-foreground">
+                              {rollupSummaryText(row.originalQty, row.proxyQty ?? 0, row.usedByCount ?? 0)}
+                            </span>
+                          </span>
+                          <ShortTag shortfall={row.shortfall ?? 0} />
+                        </div>
+                      )
+                    }
                     return (
                       <div
                         key={printingRowKey(row)}

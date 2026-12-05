@@ -69,10 +69,10 @@ export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCar
     ]
     return (
       <aside aria-label="Deck summary" className="w-full shrink-0 border-b">
-        <div className="flex min-h-14 items-center gap-3 px-4 py-2">
+        <div className="flex min-h-12 items-center gap-2 px-3 py-1">
           {hasCommander && (
-            <span className="h-10 w-10 shrink-0 overflow-hidden rounded">
-              <CardImage scryfallId={deck.commander_scryfall_id!} alt="" width={40} height={40} artCrop noPreview className="h-10 w-10 object-cover" />
+            <span className="h-9 w-9 shrink-0 overflow-hidden rounded">
+              <CardImage scryfallId={deck.commander_scryfall_id!} alt="" width={36} height={36} artCrop noPreview className="h-9 w-9 object-cover" />
             </span>
           )}
           <div className="min-w-0 flex-1">
@@ -83,13 +83,13 @@ export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCar
           </div>
           {menuSlot && <div className="shrink-0">{menuSlot}</div>}
         </div>
-        <div className="flex gap-2 overflow-x-auto px-4 pb-2" role="group" aria-label="Deck stats">
+        <div className="flex gap-1.5 overflow-x-auto px-3 pb-1.5" role="group" aria-label="Deck stats">
           {chips.map((c) => (
             <button
               key={c.key}
               type="button"
               onClick={() => setSheet(c.key)}
-              className={`min-h-11 shrink-0 rounded-full border border-[var(--border-default)] px-4 text-[length:var(--fs-sm)] ${FOCUS_RING}`}
+              className={`min-h-9 shrink-0 rounded-full border border-[var(--border-default)] px-3 text-[length:var(--fs-sm)] ${FOCUS_RING}`}
             >
               {c.label}
             </button>

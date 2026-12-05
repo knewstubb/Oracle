@@ -50,7 +50,7 @@ export function CardListSection({
   )
 
   return (
-    <section id={`${idPrefix}-${slug}`} className={CARD_SURFACE_CLASS} style={CARD_SURFACE_STYLE}>
+    <section id={`${idPrefix}-${slug}`} className={`${CARD_SURFACE_CLASS} max-md:rounded-none max-md:border-x-0`} style={CARD_SURFACE_STYLE}>
       <div
         className="flex min-h-[var(--card-list-row-h)] w-full items-center gap-2 border-b px-3 transition-colors"
         style={{ borderColor: collapsed ? 'transparent' : 'var(--border-default)' }}

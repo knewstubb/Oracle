@@ -12,7 +12,7 @@ describe('CardGroupSection surface', () => {
       </QueryClientProvider>,
     )
     const section = container.querySelector('#category-artifact') as HTMLElement
-    expect(section.getAttribute('class')).toBe('rounded-lg border border-white/[0.08]')
+    expect(section.getAttribute('class')).toContain('rounded-lg border border-white/[0.08]')
     expect(CARD_SURFACE_CLASS).toBe('rounded-lg border border-white/[0.08]')
     expect(section.getAttribute('style')).toBe('background-color: rgba(26, 26, 30, 0.5);')
   })

@@ -283,7 +283,7 @@ export default function DeckViewPage() {
 
       {/* Cards, or one of the deck's other pages (Picklist, Combos, Analysis) reached from the rail */}
       <div
-        className="min-h-0 flex-1 px-6 py-6 @[800px]:overflow-y-scroll @[800px]:px-0 @[800px]:pr-1 @[800px]:pt-0 deck-hover-scrollbar"
+        className={`min-h-0 flex-1 py-6 max-md:py-1 ${view === 'cards' ? 'px-0' : 'px-3'} @[800px]:overflow-y-scroll @[800px]:px-0 @[800px]:pr-1 @[800px]:pt-0 deck-hover-scrollbar`}
         onScroll={handleContentScroll}
         data-testid="deck-workspace"
         data-view={view}

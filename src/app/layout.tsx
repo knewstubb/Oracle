@@ -9,6 +9,10 @@ import "./globals.css";
 
 // Marks the page once the icon font has loaded (globals.css hides icons until then). If the font
 // is not declared yet when this runs, load() answers with an empty list, so it tries again shortly.
+// Marks the iPhone home-screen app before first paint. The CSS check (display-mode: standalone) often
+// does not match there, so navigator.standalone is the reliable signal (see globals.css html[data-standalone]).
+const STANDALONE_SCRIPT = `(function(){try{if(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches){document.documentElement.setAttribute('data-standalone','')}}catch(e){}})()`;
+
 const ICON_FONT_READY_SCRIPT = `(function(){var n=0;function go(){if(!document.fonts){document.documentElement.setAttribute('data-icon-font','ready');return}document.fonts.load('1em "Material Symbols Outlined"','check').then(function(f){if(f.length){document.documentElement.setAttribute('data-icon-font','ready')}else if(n++<200){setTimeout(go,50)}}).catch(function(){})}go()})()`;
 
 export const metadata: Metadata = {
@@ -39,6 +43,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {/* Next only emits mobile-web-app-capable; iOS reads the apple- prefixed tag. */}
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <script dangerouslySetInnerHTML={{ __html: STANDALONE_SCRIPT }} />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         <link
           rel="preload"
@@ -58,9 +65,7 @@ export default function RootLayout({
           href="https://cdn.jsdelivr.net/npm/keyrune@latest/css/keyrune.min.css"
         />
       </head>
-      {/* iPhone home-screen app: 100dvh comes up short by the status-bar height there, leaving an
-          empty band under the tab bar; 100lvh is the full screen. Browsers keep using dvh. */}
-      <body className="flex h-dvh flex-col [@media(display-mode:standalone)]:h-lvh overflow-hidden md:flex-row font-sans" suppressHydrationWarning>
+      <body className="flex h-dvh flex-col overflow-hidden md:flex-row font-sans" suppressHydrationWarning>
         <Providers>
           <a
             href="#main-content"

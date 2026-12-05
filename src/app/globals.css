@@ -296,3 +296,10 @@ html:not([data-icon-font]) .material-symbols-outlined {
     scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   }
 }
+
+/* iPhone home-screen app: 100dvh comes up short by the status-bar height there, which left an empty
+   band under the tab bar. 100vh is the full screen in that mode (no browser toolbar). Browsers keep
+   h-dvh. Unlayered so it wins over the body's h-dvh utility. data-standalone is set in layout.tsx. */
+html[data-standalone] body {
+  height: 100vh;
+}

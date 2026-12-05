@@ -225,7 +225,7 @@ export function AppTabBar() {
     <>
       <nav
         aria-label="Main navigation"
-        className="flex shrink-0 items-center justify-around border-t border-border bg-background px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+        className="flex shrink-0 items-center justify-around border-t border-border bg-background px-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom)-0.75rem))] pt-1.5 md:hidden"
       >
         <TabLink item={DECKS} pathname={pathname} />
         <TabLink item={COLLECTION} pathname={pathname} />

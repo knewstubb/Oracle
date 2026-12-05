@@ -35,7 +35,7 @@ export function MainContentWrapper({ children }: MainContentWrapperProps) {
       <footer
         id="app-footer"
         data-testid="app-footer"
-        className="relative z-30 flex shrink-0 items-center gap-3 overflow-x-auto border-t px-6 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] empty:hidden"
+        className="relative z-30 flex shrink-0 items-center gap-3 overflow-x-auto border-t px-6 py-2 md:pb-[max(0.5rem,env(safe-area-inset-bottom))] empty:hidden"
         style={{ borderColor: 'var(--border-default)', backgroundColor: 'rgba(255,255,255,0.02)' }}
       />
     </div>

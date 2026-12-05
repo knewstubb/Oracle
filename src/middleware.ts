@@ -7,7 +7,7 @@ import { checkAuthSession } from '@/lib/auth-session-check'
 
 // Routes that skip the session check entirely. /login is NOT here: a signed-in user who lands
 // on it (e.g. the phone's home-screen icon opens /login) is sent straight into the app.
-const PUBLIC_ROUTES = ['/auth/callback', '/api/cards/search']
+const PUBLIC_ROUTES = ['/auth/callback', '/api/cards/search', '/api/app-version']
 
 function redirectKeepingCookies(url: URL, from: NextResponse) {
   const redirect = NextResponse.redirect(url)

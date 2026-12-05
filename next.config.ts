@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   // docs/oracle/reports/2026-10-11-developer-t42-t43-checks-gate.md.
   env: {
     NEXT_PUBLIC_APP_VERSION: process.env.npm_package_version ?? '0.1.0',
+    // Lets the running app notice a newer deployment (useReloadOnNewDeploy, /api/app-version).
+    NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA ?? '',
   },
   images: {
     remotePatterns: [

@@ -314,6 +314,7 @@ export function AppTabBar() {
               <CardDataLastUpdate />
               <p className="font-mono text-[10px] text-muted-foreground/50">
                 v{process.env.NEXT_PUBLIC_APP_VERSION ?? '0.1.0'}
+                {process.env.NEXT_PUBLIC_BUILD_ID ? ` · ${process.env.NEXT_PUBLIC_BUILD_ID.slice(0, 7)}` : ''}
               </p>
             </div>
           </div>

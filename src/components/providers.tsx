@@ -6,9 +6,11 @@ import { PageHeaderProvider } from '@/contexts/PageHeaderContext'
 import { NewDeckProvider } from '@/contexts/NewDeckContext'
 import { useState } from 'react'
 import { useRefreshOnTabReturn } from '@/hooks/useRefreshOnTabReturn'
+import { useReloadOnNewDeploy } from '@/hooks/useReloadOnNewDeploy'
 
 function RefreshOnTabReturn() {
   useRefreshOnTabReturn()
+  useReloadOnNewDeploy()
   return null
 }
 

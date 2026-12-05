@@ -39,7 +39,8 @@ describe('Roll up basics switch', () => {
     const row = screen.getByTestId('rolled-up-basic')
     expect(row).toHaveTextContent('3')
     expect(row).toHaveTextContent('Island')
-    expect(row).toHaveTextContent('2 printings')
+    expect(row).not.toHaveTextContent('printings')
+    expect(screen.getByText('Island', { selector: '[title]' })).toHaveAttribute('title', expect.stringContaining('2 printings'))
     expect(screen.queryByText('Island (NEO)')).toBeNull()
     expect(localStorage.getItem(ROLL_UP_BASICS_KEY)).toBe('true')
 
@@ -76,5 +77,19 @@ describe('Rolled-up basics show sleeved state', () => {
     const badge = screen.getByRole('img', { name: '2 of 3 sleeved' })
     expect(badge).toHaveAttribute('data-state', 'partial')
     expect(badge).toHaveAttribute('title', '2 of 3 sleeved')
+  })
+})
+
+describe('Rolled-up basics price', () => {
+  beforeEach(() => localStorage.setItem(ROLL_UP_BASICS_KEY, 'true'))
+
+  it('shows the total value of every rolled-up copy in the price column', () => {
+    const priced = (id: number, set: string, price: number, quantity = 1) => ({ ...land(id, set, set, quantity), price_usd: price }) as DeckCard
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CardGroupSection groupName="Land" groupCards={[priced(1, 'neo', 0.25, 2), priced(2, 'dmu', 1.1)]} statusMap={new Map()} lifecycleMap={new Map()} deckId={4} physicalCopyMap={new Map()} />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByTestId('rolled-up-price')).toHaveTextContent('$1.60')
   })
 })

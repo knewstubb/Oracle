@@ -187,6 +187,8 @@ export function CardGroupSection({
               printings={row.printings.size}
               generic={row.generic}
               sleeved={row.sleeved}
+              price={rolledUpPrice(row.cards)}
+              compact={compact}
               cardIds={row.cards.map((c) => c.id)}
               scryfallId={row.cards.find((c) => c.scryfall_id)?.scryfall_id ?? null}
               selectedIds={selectedIds}
@@ -1461,6 +1463,8 @@ function RolledUpBasicRow({
   printings,
   generic,
   sleeved,
+  price,
+  compact = false,
   cardIds,
   scryfallId,
   selectedIds,
@@ -1471,6 +1475,8 @@ function RolledUpBasicRow({
   printings: number
   generic: number
   sleeved: number
+  price: number | null
+  compact?: boolean
   cardIds: number[]
   scryfallId: string | null
   selectedIds?: Set<number>
@@ -1498,13 +1504,32 @@ function RolledUpBasicRow({
         aria-label={`Select all ${landName}`}
       />
       <span className="w-4 shrink-0 text-right text-[length:var(--fs-xs)] text-muted-foreground tabular-nums">{count}</span>
-      <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)]" {...hover}>{landName}</span>
-      <span className="shrink-0 text-[length:var(--fs-xs)] text-muted-foreground" title="Turn off Roll up basics to change these">
-        {detail}
-      </span>
+      <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)]" title={`${detail}. Turn off Roll up basics to change these.`} {...hover}>{landName}</span>
+      {/* Same price column as other rows: total value of every rolled-up copy */}
+      {compact ? (
+        <span data-testid="rolled-up-price" className="hidden sm:inline shrink-0 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground" style={{ minWidth: 36, textAlign: 'right' }}>
+          {price != null ? formatPrice(price) : ''}
+        </span>
+      ) : (
+        <span data-testid="rolled-up-price" className="hidden md:inline shrink-0 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground" style={{ width: 56, textAlign: 'right' }}>
+          {formatPrice(price)}
+        </span>
+      )}
       <RolledUpSleevedBadge sleeved={Math.min(sleeved, count)} total={count} />
+      {/* Keeps the status icon in line with rows that have an actions button here */}
+      <span aria-hidden="true" className="hidden sm:block w-[22px] shrink-0" />
     </div>
   )
+}
+
+/** Total value of rolled-up copies (price x quantity); null when none has a price. */
+export function rolledUpPrice(cards: { price_usd?: number | null; quantity?: number | null }[]): number | null {
+  let total: number | null = null
+  for (const c of cards) {
+    if (c.price_usd == null) continue
+    total = (total ?? 0) + c.price_usd * (c.quantity || 1)
+  }
+  return total
 }
 
 /** Sleeved state for a rolled-up basic: all, none, or some of the copies. */

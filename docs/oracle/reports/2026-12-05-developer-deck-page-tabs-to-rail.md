@@ -74,3 +74,10 @@ Task as received: "When I hover a card name and the card pops over just show the
 - The ownership/price strip (only shown for cards mentioned in the chat panel) still appears under the card as its own small dark pill.
 - The phone tap preview is a full-screen viewer, not a hover popover, and is unchanged.
 - Verification: tsc clean; eslint 0 errors; vitest 3 files / 15 tests passed (new test checks for no frame styling); browser hover on the deck page shows only the card (frame background transparent, 0 border, 0 padding).
+
+## Follow-up: rolled-up basics show total value
+Task as received: "The rolled up view should have the sum total of the card value like any other row, not the number of printings. Everything should be in line."
+- The "N printings" text is replaced by the total value of all rolled-up copies (each printing's price × its quantity). It uses the same price column, format and width as other rows. Generic basics have no price, so they add nothing.
+- The sleeved icon sits in the same column as other rows' status icons. A spacer stands in for the actions button that other rows have.
+- The printings count and generic count moved into the tooltip on the land name.
+- Verification: tsc clean; eslint 0 errors; vitest 23 tests passed (new price test). In the browser at 1920px, the Island and Swamp price right edges and icon left edges match the other land rows exactly (price right 1323px, icon left 1331px).

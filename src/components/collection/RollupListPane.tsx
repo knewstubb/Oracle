@@ -6,6 +6,7 @@ import { BAR_CONTROL_CLASS } from './CollectionToolbar'
 import { BarSearch, PageBar, PageFooter } from '@/components/layout/PageRail'
 import type { RollupV2Row } from '@/app/api/collection/rollup-v2/route'
 import { RollupRow } from './RollupRow'
+import { useIsMobile } from '@/hooks/useIsMobile'
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
 
@@ -83,6 +84,7 @@ export function RollupListPane({
   getTriState,
   isPanelOpen,
 }: RollupListPaneProps) {
+  const isPhone = useIsMobile(768)
   // ─── Sort toggle handler ───────────────────────────────────────
   const handleSort = (field: RollupSortField) => {
     if (field === sortField) {
@@ -133,7 +135,23 @@ export function RollupListPane({
         </button>
       </PageBar>
 
-      {/* ─── Column Headers ──────────────────────────────────────── */}
+      {isPhone ? (
+        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-1.5">
+          <label htmlFor="mgmt-sort" className="text-[length:var(--fs-xs)] uppercase tracking-wide text-[var(--text-tertiary)]">Sort</label>
+          <select
+            id="mgmt-sort"
+            value={sortField}
+            onChange={(e) => { onSortFieldChange(e.target.value as RollupSortField); onSortDirectionChange(e.target.value === 'cardName' ? 'asc' : 'desc') }}
+            className="min-h-11 flex-1 rounded-md border border-[var(--border-default)] bg-transparent px-2 text-[length:var(--fs-sm)]"
+          >
+            <option value="cardName" className="text-black">Name</option>
+            <option value="shortfall" className="text-black">Short (most first)</option>
+            <option value="ownedCount" className="text-black">Owned</option>
+            <option value="proxyCount" className="text-black">Proxy</option>
+            <option value="allocatedCount" className="text-black">In decks</option>
+          </select>
+        </div>
+      ) : (
       <div
         className="grid shrink-0 items-center overflow-y-hidden px-[var(--row-h-pad)] py-1.5 border-b border-[var(--border-subtle)] [scrollbar-gutter:stable]"
         style={{ gridTemplateColumns: gridTemplate }}
@@ -165,6 +183,7 @@ export function RollupListPane({
         {/* Status slot spacer */}
         <div />
       </div>
+      )}
 
       {/* ─── Scrollable Row List ────────────────────────────────── */}
       <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]">

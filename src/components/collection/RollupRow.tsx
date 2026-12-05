@@ -2,6 +2,9 @@
 
 import { useRef, useEffect } from 'react'
 import { AlertTriangle, Check, Circle } from 'lucide-react'
+import { SwipeRow } from '@/components/layout/SwipeRow'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { rollupSummaryText, ShortTag } from './rollup-phone'
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
 
@@ -33,6 +36,7 @@ export function RollupRow({
   onCheckboxToggle,
 }: RollupRowProps) {
   const checkboxRef = useRef<HTMLInputElement>(null)
+  const isPhone = useIsMobile(768)
 
   // Sync the indeterminate DOM property via ref
   useEffect(() => {
@@ -40,6 +44,34 @@ export function RollupRow({
       checkboxRef.current.indeterminate = triState === 'indeterminate'
     }
   }, [triState])
+
+  if (isPhone) {
+    const selected = triState === 'checked'
+    return (
+      <SwipeRow
+        onTap={onRowClick}
+        actions={[{ label: selected ? 'Unselect' : 'Select', onAction: onCheckboxToggle, tone: 'primary' }]}
+        className="border-b border-[var(--border-subtle)]"
+      >
+        <div
+          data-testid="management-phone-row"
+          data-oracle-id={oracleId}
+          role="button"
+          tabIndex={0}
+          aria-label={`View details for ${cardName}`}
+          onKeyDown={(e) => { if (e.key === 'Enter') onRowClick() }}
+          className={`flex min-h-[60px] items-center gap-3 px-4 py-2 ${isActive || selected ? 'bg-[var(--border-subtle)]' : ''}`}
+        >
+          {selected && <Check className="size-4 shrink-0 text-[var(--accent-primary-text)]" aria-label="Selected" />}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[length:var(--fs-base)] font-[number:var(--font-medium)] text-[var(--text-primary)]">{cardName}</span>
+            <span className="block truncate text-[length:var(--fs-xs)] text-[var(--text-secondary)]">{rollupSummaryText(ownedCount, proxyCount, allocatedCount)}</span>
+          </span>
+          <ShortTag shortfall={shortfall} />
+        </div>
+      </SwipeRow>
+    )
+  }
 
   return (
     <div

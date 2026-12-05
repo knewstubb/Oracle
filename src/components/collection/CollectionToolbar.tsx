@@ -87,6 +87,12 @@ export interface CollectionToolbarProps {
   /** Show only Basic cards (the Basic supertype). The chip appears only when onBasicOnlyChange is given. */
   basicOnly?: boolean
   onBasicOnlyChange?: (basicOnly: boolean) => void
+  /** Roll up only: leave out Basic cards. The chip appears only when onHideBasicChange is given. */
+  hideBasic?: boolean
+  onHideBasicChange?: (hide: boolean) => void
+  /** Roll up only: only cards with a copy in a deck. The chip appears only when onInDeckChange is given. */
+  inDeck?: boolean
+  onInDeckChange?: (inDeck: boolean) => void
   /** The Tags button, shown at the right end of the filter row (collection Tag filter). */
   tagControl?: ReactNode
   /** The Columns button (column manager), next to Tags. */
@@ -123,6 +129,10 @@ export function CollectionToolbar({
   onStatusChange,
   basicOnly = false,
   onBasicOnlyChange,
+  hideBasic = false,
+  onHideBasicChange,
+  inDeck = false,
+  onInDeckChange,
   tagControl,
   columnsControl,
   rollup = false,
@@ -228,6 +238,8 @@ export function CollectionToolbar({
     chips.push({ key: `status-${s}`, label, onRemove: () => onStatusChange(activeStatuses.filter((x) => x !== s)) })
   }
   if (basicOnly && onBasicOnlyChange) chips.push({ key: 'basic', label: 'Basic', onRemove: () => onBasicOnlyChange(false) })
+  if (inDeck && onInDeckChange) chips.push({ key: 'in-deck', label: 'In a deck', onRemove: () => onInDeckChange(false) })
+  if (hideBasic && onHideBasicChange) chips.push({ key: 'hide-basic', label: 'Basics hidden', onRemove: () => onHideBasicChange(false) })
   if (onIncludeProxiesChange && includeProxies) chips.push({ key: 'proxies', label: 'Proxies shown', onRemove: () => onIncludeProxiesChange(false) })
   const filterCount = chips.length
 
@@ -235,6 +247,8 @@ export function CollectionToolbar({
     if (selectedColors.length > 0) onColorsChange([])
     if (activeStatuses.length > 0) onStatusChange([])
     if (basicOnly && onBasicOnlyChange) onBasicOnlyChange(false)
+    if (inDeck && onInDeckChange) onInDeckChange(false)
+    if (hideBasic && onHideBasicChange) onHideBasicChange(false)
     if (onIncludeProxiesChange && includeProxies) onIncludeProxiesChange(false)
   }
 
@@ -308,6 +322,28 @@ export function CollectionToolbar({
                 className={cn('min-h-11 rounded-full border px-3.5 text-[length:var(--fs-sm)]', basicOnly ? 'border-primary bg-primary/15 text-primary' : 'border-[var(--border-default)]')}
               >
                 Basic
+              </button>
+            )}
+            {onInDeckChange && (
+              <button
+                type="button"
+                onClick={() => onInDeckChange(!inDeck)}
+                aria-label={`In a deck${inDeck ? ' (active)' : ''}`}
+                aria-pressed={inDeck}
+                className={cn('min-h-11 rounded-full border px-3.5 text-[length:var(--fs-sm)]', inDeck ? 'border-primary bg-primary/15 text-primary' : 'border-[var(--border-default)]')}
+              >
+                In a deck
+              </button>
+            )}
+            {onHideBasicChange && (
+              <button
+                type="button"
+                onClick={() => onHideBasicChange(!hideBasic)}
+                aria-label={`Hide basics${hideBasic ? ' (active)' : ''}`}
+                aria-pressed={hideBasic}
+                className={cn('min-h-11 rounded-full border px-3.5 text-[length:var(--fs-sm)]', hideBasic ? 'border-primary bg-primary/15 text-primary' : 'border-[var(--border-default)]')}
+              >
+                Hide basics
               </button>
             )}
           </div>
@@ -401,6 +437,48 @@ export function CollectionToolbar({
                   title={basicOnly ? 'Show all cards' : 'Show only Basic cards (Forest, Wastes, Snow-Covered Swamp)'}
                 >
                   Basic
+                </button>
+              )}
+              {onInDeckChange && (
+                <button
+                  type="button"
+                  onClick={() => onInDeckChange(!inDeck)}
+                  className={cn(
+                    'shrink-0 rounded-full px-2.5 py-[4px] text-[11px] transition-colors',
+                    inDeck
+                      ? 'text-[var(--accent-primary-text)]'
+                      : 'text-[rgba(255,255,255,0.35)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[rgba(255,255,255,0.5)]'
+                  )}
+                  style={{
+                    border: inDeck ? '0.5px solid rgba(113,56,204,0.4)' : '0.5px solid rgba(255,255,255,0.1)',
+                    background: inDeck ? 'rgba(113,56,204,0.1)' : undefined,
+                  }}
+                  aria-label={`In a deck${inDeck ? ' (active)' : ''}`}
+                  aria-pressed={inDeck}
+                  title="Only cards with a copy in a deck"
+                >
+                  In a deck
+                </button>
+              )}
+              {onHideBasicChange && (
+                <button
+                  type="button"
+                  onClick={() => onHideBasicChange(!hideBasic)}
+                  className={cn(
+                    'shrink-0 rounded-full px-2.5 py-[4px] text-[11px] transition-colors',
+                    hideBasic
+                      ? 'text-[var(--accent-primary-text)]'
+                      : 'text-[rgba(255,255,255,0.35)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[rgba(255,255,255,0.5)]'
+                  )}
+                  style={{
+                    border: hideBasic ? '0.5px solid rgba(113,56,204,0.4)' : '0.5px solid rgba(255,255,255,0.1)',
+                    background: hideBasic ? 'rgba(113,56,204,0.1)' : undefined,
+                  }}
+                  aria-label={`Hide basics${hideBasic ? ' (active)' : ''}`}
+                  aria-pressed={hideBasic}
+                  title="Leave out basic lands"
+                >
+                  Hide basics
                 </button>
               )}
             </div>

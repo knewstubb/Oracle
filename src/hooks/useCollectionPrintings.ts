@@ -38,6 +38,10 @@ export interface CollectionPrintingsParams {
   rollup?: boolean
   /** Only Basic cards (Basic supertype). */
   basic?: boolean
+  /** Roll up only: leave out Basic cards. */
+  hideBasic?: boolean
+  /** Roll up only: only cards with a copy placed in a deck. */
+  inDeck?: boolean
   /** Tag keys the card must have (stored keys), and whether it needs all of them or any. */
   tags?: string[]
   tagsMatch?: 'all' | 'any'
@@ -70,6 +74,8 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}) {
     includeProxies = false,
     rollup = false,
     basic = false,
+    hideBasic = false,
+    inDeck = false,
     tags: tagsParam = [],
     tagsMatch = 'all',
     statuses: statusesParam = [],
@@ -90,6 +96,8 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}) {
     ...(rollup ? { rollup: 'true' } : {}),
     ...(search ? { search } : {}),
     ...(basic ? { basic: 'true' } : {}),
+    ...(hideBasic ? { hideBasic: 'true' } : {}),
+    ...(inDeck ? { inDeck: 'true' } : {}),
     ...(colors.length > 0 ? { colors: colors.join(','), colorMode } : {}),
     ...(tags.length > 0 ? { tags: tags.join(','), tagsMatch } : {}),
     ...(statuses.length > 0 ? { status: statuses.join(',') } : {}),
@@ -97,7 +105,7 @@ export function useCollectionPrintings(params: CollectionPrintingsParams = {}) {
   })
 
   const query = useInfiniteQuery({
-    queryKey: ['collection', 'printings', pageSize, search, sort, sortDir, colors.join(','), colorMode, includeProxies, rollup, basic, tags.join(','), tagsMatch, statuses.join(','), location ?? ''],
+    queryKey: ['collection', 'printings', pageSize, search, sort, sortDir, colors.join(','), colorMode, includeProxies, rollup, basic, hideBasic, inDeck, tags.join(','), tagsMatch, statuses.join(','), location ?? ''],
     initialPageParam: { page: 1 } as PageParam,
     queryFn: async ({ signal, pageParam }): Promise<CollectionPrintingsResponse> => {
       const qs = new URLSearchParams(baseParams)
@@ -147,6 +155,8 @@ export function useCollectionSummary(params: Omit<CollectionPrintingsParams, 'pa
     colorMode = 'includes',
     includeProxies = false,
     basic = false,
+    hideBasic = false,
+    inDeck = false,
     tags: tagsParam = [],
     tagsMatch = 'all',
     statuses: statusesParam = [],
@@ -161,6 +171,8 @@ export function useCollectionSummary(params: Omit<CollectionPrintingsParams, 'pa
     includeProxies: String(includeProxies),
     ...(search ? { search } : {}),
     ...(basic ? { basic: 'true' } : {}),
+    ...(hideBasic ? { hideBasic: 'true' } : {}),
+    ...(inDeck ? { inDeck: 'true' } : {}),
     ...(colors.length > 0 ? { colors: colors.join(','), colorMode } : {}),
     ...(tags.length > 0 ? { tags: tags.join(','), tagsMatch } : {}),
     ...(statuses.length > 0 ? { status: statuses.join(',') } : {}),

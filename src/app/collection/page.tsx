@@ -113,6 +113,9 @@ function CollectionPageInner() {
   const [colorMode, setColorMode] = useState<ColorIdentityMode>('exact')
   const [activeStatuses, setActiveStatuses] = useState<StatusFilter[]>([])
   const [basicOnly, setBasicOnly] = useState(false)
+  // Roll up only (the Card Management filters)
+  const [hideBasic, setHideBasic] = useState(false)
+  const [inDeck, setInDeck] = useState(false)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [tagsMatch, setTagsMatch] = useState<TagMatch>('all')
 
@@ -201,13 +204,15 @@ function CollectionPageInner() {
   const handleTagsMatchChange = useCallback((match: TagMatch) => {
     setTagsMatch(match)
   }, [])
-  const handleClearAllFilters = useCallback(() => {
+  const handleClearAllFilters = () => {
     setSearchQuery('')
     setSelectedColors([])
     setActiveStatuses([])
     setBasicOnly(false)
+    setHideBasic(false)
+    setInDeck(false)
     setSelectedTags([])
-  }, [])
+  }
   const handleIncludeProxiesChange = useCallback((value: boolean) => {
     setIncludeProxies(value)
   }, [])
@@ -283,6 +288,8 @@ function CollectionPageInner() {
     includeProxies: effectiveIncludeProxies,
     rollup,
     basic: basicOnly,
+    hideBasic: rolledUp && hideBasic,
+    inDeck: rolledUp && inDeck,
     tags: selectedTags,
     tagsMatch,
     statuses: activeStatuses,
@@ -351,7 +358,7 @@ function CollectionPageInner() {
   // A new sort/filter/search/roll-up starts the list again from the top (scroll included);
   // the same list after an action (move, pull, lost) keeps its scroll position.
   const listKey = JSON.stringify([
-    searchQuery, selectedColors, colorMode, basicOnly, selectedTags, tagsMatch, activeStatuses,
+    searchQuery, selectedColors, colorMode, basicOnly, hideBasic, inDeck, selectedTags, tagsMatch, activeStatuses,
     printingSortField, printingSortDirection, effectiveIncludeProxies, rollup, sortField, sortDirection, binderKey, viewMode,
   ])
 
@@ -404,6 +411,8 @@ function CollectionPageInner() {
     colorMode,
     includeProxies: effectiveIncludeProxies,
     basic: basicOnly,
+    hideBasic: rolledUp && hideBasic,
+    inDeck: rolledUp && inDeck,
     tags: selectedTags,
     tagsMatch,
     statuses: activeStatuses,
@@ -461,7 +470,7 @@ function CollectionPageInner() {
         printingRows.length === 0 ? (
           selectedTags.length > 0 ? (
             <TagEmptyState selectedTags={selectedTags} tagsMatch={tagsMatch} onClearTags={() => handleTagsChange([])} onClearAll={handleClearAllFilters} />
-          ) : inBinder && !(searchQuery !== '' || selectedColors.length > 0 || activeStatuses.length > 0 || basicOnly) ? (
+          ) : inBinder && !(searchQuery !== '' || selectedColors.length > 0 || activeStatuses.length > 0 || basicOnly || (rolledUp && (hideBasic || inDeck))) ? (
             <div className="flex flex-1 items-center justify-center p-8 text-[length:var(--fs-sm)] text-muted-foreground">
               No cards here.
             </div>
@@ -579,6 +588,10 @@ addButton
             onStatusChange={handleStatusChange}
             basicOnly={basicOnly}
             onBasicOnlyChange={handleBasicOnlyChange}
+            hideBasic={hideBasic}
+            onHideBasicChange={rolledUp ? setHideBasic : undefined}
+            inDeck={inDeck}
+            onInDeckChange={rolledUp ? setInDeck : undefined}
             rollup={rollup}
             onRollupChange={isPrintingView ? handleRollupChange : undefined}
             includeProxies={includeProxies}

@@ -342,6 +342,49 @@ describe('GET /api/collection/printings — roll up (one row per card)', () => {
   })
 })
 
+describe('GET /api/collection/printings — Roll up In a deck and Hide basics', () => {
+  beforeEach(() => {
+    queues = {}
+    orCalls = []
+    mockAuthResult = { id: 'user-123' }
+    mockGetLastRefreshTimestamp.mockResolvedValue('2026-09-01T00:00:00.000Z')
+    mockIsPriceDataStale.mockResolvedValue(false)
+  })
+
+  function seed() {
+    queue('user_copies', {
+      data: [
+        { id: 1, card_id: 10, printing_id: 'p-sol', finish: 'nonfoil', is_proxy: false, created_at: null, user_cards: { card_name: 'Sol Ring', oracle_id: 'o-sol' } },
+        { id: 2, card_id: 20, printing_id: 'p-sig', finish: 'nonfoil', is_proxy: false, created_at: null, user_cards: { card_name: 'Arcane Signet', oracle_id: 'o-sig' } },
+        { id: 3, card_id: 30, printing_id: 'p-for', finish: 'nonfoil', is_proxy: false, created_at: null, user_cards: { card_name: 'Forest', oracle_id: 'o-for' } },
+      ],
+      error: null,
+      count: 3,
+    })
+    queue('ref_printings', {
+      data: [
+        { scryfall_id: 'p-sol', set_code: 'cmm', set_name: 'CMM', rarity: 'uncommon', collector_number: '1', type_line: 'Artifact', color_identity: [], mana_cost: '{1}', price_usd: 1, price_usd_foil: null },
+        { scryfall_id: 'p-sig', set_code: 'c20', set_name: 'C20', rarity: 'common', collector_number: '3', type_line: 'Artifact', color_identity: [], mana_cost: '{2}', price_usd: 1, price_usd_foil: null },
+        { scryfall_id: 'p-for', set_code: 'c20', set_name: 'C20', rarity: 'common', collector_number: '9', type_line: 'Basic Land — Forest', color_identity: ['G'], mana_cost: null, price_usd: 0.1, price_usd_foil: null },
+      ],
+      error: null,
+    })
+  }
+
+  it('inDeck lists only cards with a copy in a deck', async () => {
+    seed()
+    queue('deck_cards', { data: [{ copy_id: 1 }], error: null, count: 1 })
+    const body = await (await callGET({ rollup: 'true', inDeck: 'true', includeProxies: 'true' })).json()
+    expect(body.rows.map((r: { cardName: string }) => r.cardName)).toEqual(['Sol Ring'])
+  })
+
+  it('hideBasic leaves out Basic cards', async () => {
+    seed()
+    const body = await (await callGET({ rollup: 'true', hideBasic: 'true', includeProxies: 'true' })).json()
+    expect(body.rows.map((r: { cardName: string }) => r.cardName)).toEqual(['Arcane Signet', 'Sol Ring'])
+  })
+})
+
 describe('GET /api/collection/printings — later batches reuse batch 1 (no full re-read per batch)', () => {
   beforeEach(() => {
     queues = {}

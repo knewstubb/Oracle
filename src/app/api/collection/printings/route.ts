@@ -45,7 +45,8 @@ import { NextRequest } from 'next/server'
  *   - colors: comma-separated color identity filter (e.g. 'B,G')
  *   - colorMode: 'exact' | 'includes' (default: 'includes')
  *   - includeProxies: 'true' | 'false' (default: 'false')
- *   - basic: 'true' = only Basic cards
+ *   - basic: 'true' = only Basic cards; hideBasic: 'true' = no Basic cards
+ *   - inDeck: 'true' = only cards with at least one copy (original or proxy) placed in a deck
  *   - location: binder id | 'none' | 'in_hand' | 'missing' = only copies in that place (Collection side rail)
  *   - tags: comma-separated Tag keys; tagsMatch: 'all' (default) | 'any'
  *   - status: comma-separated card statuses (any of); a copy is listed when its card's status, worked out from the
@@ -168,6 +169,8 @@ export async function GET(request: NextRequest) {
   const basicOnly = searchParams.get('basic') === 'true'
   const includeProxies = searchParams.get('includeProxies') === 'true'
   const rollup = searchParams.get('rollup') === 'true'
+  const inDeck = searchParams.get('inDeck') === 'true'
+  const hideBasic = searchParams.get('hideBasic') === 'true'
   // Batch 1 always reads fresh; later batches may reuse batch 1's listing.
   const snapshotParam = page > 1 ? searchParams.get('snapshot') : null
   // Everything that changes which copies are listed (not the page, the batch size, the sort or the snapshot).
@@ -205,7 +208,7 @@ export async function GET(request: NextRequest) {
   if (searchParams.get('summaryOnly') === 'true') {
     try {
       const copies = await fullListings.get(userId, enrichedKey, null, () =>
-        loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, tagFilter, statusFilter, locationFilter, withStats })
+        loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, hideBasic, inDeck, tagFilter, statusFilter, locationFilter, withStats })
       ).value
       let value = 0
       for (const c of copies) value += c.price ?? 0
@@ -224,7 +227,7 @@ export async function GET(request: NextRequest) {
     // the connector_collection_copies view (colourless = no colours, see collection-colour-filter.ts).
     // ══════════════════════════════════════════════════════════════════════════
     // Roll up needs every matching copy to combine a card before paging, so it always takes the fallback path.
-    if (sort === 'cardName' && !rollup) {
+    if (sort === 'cardName' && !rollup && !inDeck && !hideBasic) {
       const colourFilter = parseColourFilter(colors, colorMode)
       // The freshness read does not depend on the page, so it starts now and runs alongside the rest.
       const refreshPromise = getLastRefreshTimestamp()
@@ -370,7 +373,7 @@ export async function GET(request: NextRequest) {
     // These need printing data (set, rarity, price) for every matching copy before sorting, so the whole
     // matching collection is read and enriched here. Later batches reuse batch 1's listing (see listing-snapshots.ts).
     const listing = fullListings.get(userId, enrichedKey, snapshotParam, () =>
-      loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, tagFilter, statusFilter, locationFilter, withStats })
+      loadEnrichedCopies(supabase, userId, { search, includeProxies, colors, colorMode, basicOnly, hideBasic, inDeck, tagFilter, statusFilter, locationFilter, withStats })
     )
     const lastPriceRefresh = await getLastRefreshTimestamp()
     const priceStale = await isPriceDataStale(lastPriceRefresh)
@@ -431,7 +434,14 @@ export async function GET(request: NextRequest) {
           r.shortfall = shortfallOf(r.demand, r.originalQty)
         }
       }
-      if (sort === 'shortfall') setShort(allRows.map(({ row }) => row), await fetchActiveDemand(userId))
+      if (sort === 'shortfall') {
+        const sortRows = allRows.map(({ row }) => row)
+        setShort(sortRows, await fetchActiveDemand(userId))
+        if (locationFilter) {
+          const owned = await loadOriginalCountsByName(supabase, userId, sortRows.map((r) => r.cardName))
+          for (const r of sortRows) r.shortfall = shortfallOf(r.demand ?? 0, owned.get(r.cardName) ?? 0)
+        }
+      }
       const sortedKeys = new Map(allRows.map(({ key, row }) => [row, key]))
       const pageKeys = sortPrintingRows(allRows.map(({ row }) => row), sort, sortDir)
         .slice(offset, offset + pageSize)
@@ -461,6 +471,11 @@ export async function GET(request: NextRequest) {
       const rollupRows = pageKeys.map((key) => pageRowsByKey.get(key)!)
       pageKeys.forEach((key, i) => { rollupRows[i].oracleId = key.startsWith('card:') ? null : key })
       setShort(rollupRows, await fetchActiveDemandForNames(userId, rollupRows.map((r) => r.cardName)))
+      // Inside a binder Owned counts only that binder, but Short is about the whole collection, so it uses every real copy owned.
+      if (locationFilter) {
+        const owned = await loadOriginalCountsByName(supabase, userId, rollupRows.map((r) => r.cardName))
+        for (const r of rollupRows) r.shortfall = shortfallOf(r.demand ?? 0, owned.get(r.cardName) ?? 0)
+      }
       await fillStats(supabase, rollupRows)
       return Response.json({
         rows: rollupRows,
@@ -654,6 +669,49 @@ async function loadDeckUsage(supabase: ReturnType<typeof createAdminClient>, use
   })
 }
 
+/** Ids of every copy of the user's that fills a deck slot. */
+async function loadCopyIdsPlacedInDecks(supabase: ReturnType<typeof createAdminClient>, userId: string): Promise<Set<number>> {
+  const rows = await readAllRanges<{ copy_id: number }>(async (from, to, withCount) => {
+    const r = await supabase
+      .from('deck_cards')
+      .select('copy_id', withCount ? { count: 'exact' } : undefined)
+      .eq('user_id', userId)
+      .not('copy_id', 'is', null)
+      .order('id', { ascending: true })
+      .range(from, to)
+    return { data: r.data as unknown as { copy_id: number }[] | null, error: r.error, count: r.count }
+  })
+  return new Set(rows.map((r) => r.copy_id))
+}
+
+/** Real (non-proxy) copies owned per card name across the whole collection, for the given names. */
+async function loadOriginalCountsByName(
+  supabase: ReturnType<typeof createAdminClient>,
+  userId: string,
+  names: readonly string[]
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>()
+  await mapInChunks([...new Set(names)], 100, async (chunk) => {
+    const rows = await readAllRanges<{ user_cards: { card_name: string } | null }>(async (from, to, withCount) => {
+      const r = await supabase
+        .from('user_copies')
+        .select('id, user_cards!user_copies_card_id_fkey!inner(card_name)', withCount ? { count: 'exact' } : undefined)
+        .eq('user_id', userId)
+        .eq('is_proxy', false)
+        .in('user_cards.card_name', chunk)
+        .order('id', { ascending: true })
+        .range(from, to)
+      return { data: r.data as unknown as { user_cards: { card_name: string } | null }[] | null, error: r.error, count: r.count }
+    })
+    for (const r of rows) {
+      const n = r.user_cards?.card_name
+      if (n) counts.set(n, (counts.get(n) ?? 0) + 1)
+    }
+    return []
+  })
+  return counts
+}
+
 /** A matching copy with the printing data the fallback sorts and Roll up need. */
 interface EnrichedCopy {
   id: number
@@ -745,13 +803,15 @@ async function loadEnrichedCopies(
     colors: string[]
     colorMode: string
     basicOnly: boolean
+    hideBasic: boolean
+    inDeck: boolean
     tagFilter: ReturnType<typeof parseTagFilter>
     statusFilter: ReturnType<typeof parseStatusFilter>
     locationFilter: LocationFilter | null
     withStats?: boolean
   }
 ): Promise<EnrichedCopy[]> {
-  const [copiesRaw, tagged, statusIds, placed] = await Promise.all([
+  const [copiesRaw, tagged, statusIds, placed, deckCopyIds] = await Promise.all([
     readAllRanges<UserCopyWithCardName>(async (from, to, withCount) => {
       // `!inner`: a copy is only listed when its card matches the search.
       let q = supabase
@@ -780,7 +840,12 @@ async function loadEnrichedCopies(
     f.tagFilter ? loadTagFilterOracleIds(f.tagFilter) : null,
     f.statusFilter ? loadCardIdsWithStatus(supabase, userId, f.statusFilter, false) : null,
     f.locationFilter ? loadLocationCopyIds(supabase, userId, f.locationFilter) : null,
+    f.inDeck ? loadCopyIdsPlacedInDecks(supabase, userId) : null,
   ])
+  // "In a deck" is a card-level test: every copy of a card with any copy in a deck stays listed.
+  const cardsInDeck = deckCopyIds
+    ? new Set(copiesRaw.filter((c) => deckCopyIds.has(c.id)).map((c) => c.card_id))
+    : null
 
   const printingIds = [...new Set(copiesRaw.map((c) => c.printing_id).filter(Boolean) as string[])]
   const scryfallMap = buildScryfallMap(
@@ -828,6 +893,8 @@ async function loadEnrichedCopies(
     // Same colour rule as the fast path: colourless = no colours.
     if (colourFilter && !matchesColourFilter(c.colorIdentity, colourFilter)) continue
     if (f.basicOnly && !hasSupertype(parseTypeLine(c.typeLine), 'Basic', 'any')) continue
+    if (f.hideBasic && hasSupertype(parseTypeLine(c.typeLine), 'Basic', 'any')) continue
+    if (cardsInDeck && !cardsInDeck.has(c.card_id)) continue
     if (tagged && !(c.oracle_id && tagged.has(c.oracle_id))) continue
     if (statusIds && !statusIds.has(c.card_id)) continue
     if (placed && !placed.has(c.id)) continue

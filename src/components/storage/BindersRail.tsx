@@ -13,6 +13,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Skeleton } from '@/components/ui/skeleton'
 import { StorageLocationsSettings } from '@/components/settings/storage-locations-settings'
 import { cn } from '@/lib/utils'
+import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
+import { PhoneHeader } from '@/components/layout/PageRail'
 import { binderHref, type RailItem } from './binder-rail-items'
 
 const FULL_KEY = '__full__'
@@ -87,6 +89,8 @@ export function BindersRail({
   const router = useRouter()
   const active = activeKey
   const [manageOpen, setManageOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const go = (href: string) => { setSheetOpen(false); router.push(href, { scroll: false }) }
   const queryClient = useQueryClient()
   const all = [...system, ...custom]
 
@@ -98,35 +102,38 @@ export function BindersRail({
 
   return (
     <>
-      {/* Phone and small tablet: one dropdown instead of the rail */}
-      <div className="flex items-center gap-2 border-b px-4 py-2 md:hidden" style={{ borderColor: 'var(--border-default)' }}>
-        <select
-          aria-label="Choose a binder"
-          className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--border-default)] bg-card px-2 text-[length:var(--fs-sm)]"
-          value={active ?? FULL_KEY}
-          onChange={(e) => {
-            if (e.target.value === FULL_KEY) { router.push(binderHref(null), { scroll: false }); return }
-            const item = all.find((i) => i.key === e.target.value)
-            if (item) router.push(item.href, { scroll: false })
-          }}
+      {/* Phone and small tablet: title + one binder button that opens a bottom sheet */}
+      <PhoneHeader
+        title="Collection"
+        subtitle={fullCount !== null ? `${fullCount.toLocaleString()} cards` : undefined}
+        filterLabel={all.find((i) => i.key === (active ?? FULL_KEY))?.label ?? 'Full collection'}
+        filterAriaLabel="Choose a binder"
+        onFilter={() => setSheetOpen(true)}
+        actions={mobileActions}
+      />
+      <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title="Binders" tall>
+        <SheetRow
+          onClick={() => go(binderHref(null))}
+          trailing={<span className="text-muted-foreground tabular-nums">{fullCount?.toLocaleString()}</span>}
+          aria-current={active === null ? 'true' : undefined}
+          className={active === null ? 'font-semibold text-primary' : undefined}
         >
-          <option value={FULL_KEY}>Full collection{fullCount !== null ? ` (${fullCount.toLocaleString()})` : ''}</option>
-          <optgroup label="Binders">
-            {system.map((i) => <option key={i.key} value={i.key}>{i.label}{i.count !== null ? ` (${i.count})` : ''}</option>)}
-            {custom.length > 0 && <option disabled>──────────</option>}
-            {custom.map((i) => <option key={i.key} value={i.key}>{i.label} ({i.count})</option>)}
-          </optgroup>
-        </select>
-        <button
-          type="button"
-          onClick={openManage}
-          className="flex min-h-11 items-center justify-center rounded-md border border-[var(--border-default)] px-3 text-muted-foreground hover:text-foreground"
-          aria-label="Manage binders"
-        >
-          <Settings2 className="size-4" aria-hidden="true" />
-        </button>
-        {mobileActions}
-      </div>
+          Full collection
+        </SheetRow>
+        {[...system, ...custom].map((i) => (
+          <SheetRow
+            key={i.key}
+            onClick={() => go(i.href)}
+            icon={<RailIconMark item={i} />}
+            trailing={i.count !== null ? <span className="text-muted-foreground tabular-nums">{i.count}</span> : undefined}
+            aria-current={i.key === active ? 'true' : undefined}
+            className={i.key === active ? 'font-semibold text-primary' : undefined}
+          >
+            {i.label}
+          </SheetRow>
+        ))}
+        <SheetRow onClick={() => { setSheetOpen(false); openManage() }} icon={<Settings2 className="size-4" />} aria-label="Manage binders">Manage binders</SheetRow>
+      </BottomSheet>
 
       {/* Desktop rail */}
       <nav

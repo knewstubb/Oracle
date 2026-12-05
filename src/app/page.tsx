@@ -464,6 +464,8 @@ function DecksSection({ decks, folders, actions }: { decks: Deck[]; folders: Dec
         folders={folders}
         folderCounts={folderCountMap}
         subtitle={`${decks.length} deck${decks.length === 1 ? '' : 's'}`}
+        groupBy={groupBy}
+        onGroupByChange={changeGroupBy}
         actions={actions}
         carrying={drag !== null}
         onDropTarget={(name) => {
@@ -472,7 +474,7 @@ function DecksSection({ decks, folders, actions }: { decks: Deck[]; folders: Dec
         }}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <PageBar>
+      <PageBar className="max-md:hidden">
         <span className="truncate text-[length:var(--fs-sm)] font-medium" data-testid="decks-group-title">{groupTitle}</span>
         {saving && (
           <span role="status" className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-[var(--text-secondary)]">
@@ -581,7 +583,7 @@ function DecksSection({ decks, folders, actions }: { decks: Deck[]; folders: Dec
       )}
       </div>
       </div>
-      <PageFooter data-testid="decks-footer">
+      <PageFooter data-testid="decks-footer" className="max-md:hidden">
         Showing {total.toLocaleString()} of {decks.length.toLocaleString()} deck{decks.length === 1 ? '' : 's'}
       </PageFooter>
       </div>

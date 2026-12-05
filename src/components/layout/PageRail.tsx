@@ -5,10 +5,11 @@
  * then the page's groups/sections) beside the main area. On phones the rail becomes one dropdown.
  * Also holds the shared compact control bar, search box and sticky footer so pages look and size alike.
  */
-import { Fragment } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Search } from 'lucide-react'
+import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react'
+import { BottomSheet, SheetChip, SheetLabel } from '@/components/layout/BottomSheet'
 import { PendingChip } from '@/components/connector/PendingChip'
 import { SectionLabel, railItemClass } from '@/components/storage/BindersRail'
 import { cn } from '@/lib/utils'
@@ -75,6 +76,8 @@ export function PageRail({
 }) {
   const router = useRouter()
   const all = groups.flatMap((g) => g.items)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const activeLabel = all.find((i) => i.key === activeKey)?.label ?? title
 
   const choose = (key: string) => {
     const item = all.find((i) => i.key === key)
@@ -85,23 +88,29 @@ export function PageRail({
 
   return (
     <>
-      {/* Phone and small tablet: one dropdown instead of the rail */}
-      <div className="flex items-center gap-2 border-b px-4 py-2 md:hidden" style={{ borderColor: 'var(--border-default)' }}>
-        <select
-          aria-label={`Choose: ${title}`}
-          className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--border-default)] bg-card px-2 text-[length:var(--fs-sm)]"
-          value={activeKey ?? ''}
-          onChange={(e) => choose(e.target.value)}
-        >
-          {groups.map((g, gi) => {
-            const options = g.items.map((i) => (
-              <option key={i.key} value={i.key}>{i.label}{typeof i.count === 'number' ? ` (${i.count.toLocaleString()})` : ''}</option>
-            ))
-            return g.label ? <optgroup key={gi} label={g.label}>{options}</optgroup> : <Fragment key={gi}>{options}</Fragment>
-          })}
-        </select>
-        {mobileActions}
-      </div>
+      {/* Phone and small tablet: a title plus one Filter button that opens a bottom sheet instead of the rail */}
+      <PhoneHeader
+        title={title}
+        subtitle={typeof subtitle === 'string' ? subtitle : undefined}
+        filterLabel={activeLabel}
+        filterAriaLabel={`Choose: ${title}`}
+        onFilter={() => setSheetOpen(true)}
+        actions={mobileActions}
+      />
+      <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title={title}>
+        {groups.map((g, gi) => (
+          <div key={gi}>
+            {g.label && <SheetLabel>{g.label}</SheetLabel>}
+            <div className="flex flex-wrap gap-2">
+              {g.items.map((i) => (
+                <SheetChip key={i.key} active={i.key === activeKey} onClick={() => { setSheetOpen(false); choose(i.key) }}>
+                  {i.icon}{i.label}{typeof i.count === 'number' ? <span className="tabular-nums text-muted-foreground">{i.count.toLocaleString()}</span> : null}
+                </SheetChip>
+              ))}
+            </div>
+          </div>
+        ))}
+      </BottomSheet>
 
       <nav aria-label={ariaLabel} className="hidden w-60 shrink-0 flex-col border-r md:flex" style={{ borderColor: 'var(--border-default)' }}>
         <RailHeader title={title} subtitle={subtitle} subtitleTestId={subtitleTestId} actions={actions} />
@@ -192,14 +201,52 @@ export function BarSearch({ value, onChange, placeholder = 'Search…', label }:
 }
 
 /** Sticky footer line at the bottom of the main area (counts, totals). */
-export function PageFooter({ children, ...rest }: React.ComponentProps<'div'>) {
+export function PageFooter({ children, className, ...rest }: React.ComponentProps<'div'>) {
   return (
     <div
-      className="flex shrink-0 items-center gap-2 border-t px-4 py-1.5 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground"
+      className={cn('flex shrink-0 items-center gap-2 border-t px-4 py-1.5 text-[length:var(--fs-xs)] tabular-nums text-muted-foreground', className)}
       style={{ borderColor: 'var(--border-default)' }}
       {...rest}
     >
       {children}
+    </div>
+  )
+}
+
+/**
+ * Phone header shared by every page: title with a small count, then one Filter button showing what is
+ * currently chosen. Everything else moves into a bottom sheet.
+ */
+export function PhoneHeader({ title, subtitle, filterLabel, filterAriaLabel, onFilter, activeCount, actions }: {
+  title: string
+  subtitle?: React.ReactNode
+  filterLabel?: string
+  filterAriaLabel?: string
+  onFilter?: () => void
+  /** Number of filters switched on, shown as a badge. */
+  activeCount?: number
+  actions?: React.ReactNode
+}) {
+  return (
+    <div className="flex items-center gap-2 px-4 pb-1 pt-2 md:hidden" data-testid="phone-header">
+      <div className="min-w-0 flex-1">
+        <div className="text-[length:var(--fs-lg)] font-semibold leading-tight">{title}</div>
+        {subtitle && <div className="truncate text-[length:var(--fs-xs)] text-muted-foreground">{subtitle}</div>}
+      </div>
+      {actions}
+      {onFilter && (
+        <button
+          type="button"
+          onClick={onFilter}
+          aria-label={filterAriaLabel ?? 'Filter'}
+          className="flex min-h-11 max-w-[55%] items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-card px-3.5 text-[length:var(--fs-sm)]"
+        >
+          <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{filterLabel ?? 'Filter'}</span>
+          {!!activeCount && <span className="rounded-full bg-primary/30 px-1.5 text-[10px] tabular-nums">{activeCount}</span>}
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      )}
     </div>
   )
 }

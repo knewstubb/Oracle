@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { SectionLabel, railItemClass } from '@/components/storage/BindersRail'
-import { RailHeader } from '@/components/layout/PageRail'
+import { BottomSheet, SheetChip, SheetLabel } from '@/components/layout/BottomSheet'
+import { PhoneHeader, RailHeader } from '@/components/layout/PageRail'
 import { CreateFolderModal } from '@/components/CreateFolderModal'
 import { cn } from '@/lib/utils'
 import {
@@ -43,6 +44,9 @@ interface DecksRailProps {
   subtitle?: React.ReactNode
   /** Import / New deck buttons: in the rail header on desktop, under the dropdown on phones. */
   actions?: React.ReactNode
+  /** Phone Filter sheet: how the grid is grouped. */
+  groupBy?: 'none' | 'status'
+  onGroupByChange?: (value: 'none' | 'status') => void
 }
 
 function RailButton({
@@ -194,47 +198,61 @@ function ManageFolderRow({ folder }: { folder: RailFolder }) {
   )
 }
 
-export function DecksRail({ selected, onSelect, presetCounts, folders, folderCounts, carrying, onDropTarget, subtitle, actions }: DecksRailProps) {
+export function DecksRail({ selected, onSelect, presetCounts, folders, folderCounts, carrying, onDropTarget, subtitle, actions, groupBy, onGroupByChange }: DecksRailProps) {
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const selectedFolder = folders.find((f) => folderGroup(f.id) === selected)
+  const selectedLabel = selectedFolder?.name ?? DECK_PRESETS.find((p) => p.key === selected)?.label ?? 'All'
   const [createOpen, setCreateOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
 
   return (
     <>
-      {/* Phone and small tablet: one dropdown instead of the rail */}
-      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 md:hidden" style={{ borderColor: 'var(--border-default)' }}>
-        <select
-          aria-label="Choose a deck group"
-          className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--border-default)] bg-card px-2 text-[length:var(--fs-sm)]"
-          value={selected}
-          onChange={(e) => onSelect(e.target.value as DeckGroup)}
-        >
-          <optgroup label="Decks">
-            {DECK_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label} ({presetCounts[p.key]})</option>)}
-          </optgroup>
+      {/* Phone and small tablet: title + one Filter button; the sheet holds groups, folders, group by and Import / New deck */}
+      <PhoneHeader
+        title="Decks"
+        subtitle={subtitle}
+        filterLabel={selectedLabel}
+        filterAriaLabel="Choose a deck group"
+        onFilter={() => setSheetOpen(true)}
+        activeCount={groupBy && groupBy !== 'none' ? 1 : undefined}
+      />
+      <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title="Filter and sort decks" tall>
+        <SheetLabel>Show</SheetLabel>
+        <div className="flex flex-wrap gap-2">
+          {DECK_PRESETS.map((p) => (
+            <SheetChip key={p.key} active={selected === p.key} onClick={() => { onSelect(p.key); setSheetOpen(false) }}>
+              {p.label}<span className="tabular-nums text-muted-foreground">{presetCounts[p.key]}</span>
+            </SheetChip>
+          ))}
+        </div>
+        <SheetLabel>Folders</SheetLabel>
+        <div className="flex flex-wrap gap-2">
+          {folders.map((f) => (
+            <SheetChip key={f.id} active={selected === folderGroup(f.id)} onClick={() => { onSelect(folderGroup(f.id)); setSheetOpen(false) }}>
+              <Folder className="size-3.5" aria-hidden="true" />{f.name}<span className="tabular-nums text-muted-foreground">{folderCounts.get(f.id) ?? 0}</span>
+            </SheetChip>
+          ))}
+          <SheetChip onClick={() => { setSheetOpen(false); setCreateOpen(true) }} aria-label="New folder (phone)"><Plus className="size-3.5" aria-hidden="true" />New folder</SheetChip>
           {folders.length > 0 && (
-            <optgroup label="Folders">
-              {folders.map((f) => <option key={f.id} value={folderGroup(f.id)}>{f.name} ({folderCounts.get(f.id) ?? 0})</option>)}
-            </optgroup>
+            <SheetChip onClick={() => { setSheetOpen(false); setManageOpen(true) }} aria-label="Manage folders (phone)"><Settings2 className="size-3.5" aria-hidden="true" />Manage</SheetChip>
           )}
-        </select>
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className="flex min-h-11 items-center justify-center rounded-md border border-[var(--border-default)] px-3 text-muted-foreground hover:text-foreground"
-          aria-label="New folder (phone)"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setManageOpen(true)}
-          className="flex min-h-11 items-center justify-center rounded-md border border-[var(--border-default)] px-3 text-muted-foreground hover:text-foreground"
-          aria-label="Manage folders (phone)"
-        >
-          <Settings2 className="size-4" aria-hidden="true" />
-        </button>
-        {actions && <div className="flex w-full flex-wrap items-center gap-2">{actions}</div>}
-      </div>
+        </div>
+        {onGroupByChange && (
+          <>
+            <SheetLabel>Group by</SheetLabel>
+            <div className="flex flex-wrap gap-2">
+              <SheetChip active={groupBy === 'none'} onClick={() => onGroupByChange('none')}>None</SheetChip>
+              <SheetChip active={groupBy === 'status'} onClick={() => onGroupByChange('status')}>Status</SheetChip>
+            </div>
+          </>
+        )}
+        {actions && (
+          <>
+            <SheetLabel>Add decks</SheetLabel>
+            <div className="flex flex-wrap items-center gap-2 [&_button]:min-h-11">{actions}</div>
+          </>
+        )}
+      </BottomSheet>
 
       {/* Desktop rail */}
       <nav aria-label="Deck groups" className="hidden w-60 shrink-0 flex-col border-r md:flex" style={{ borderColor: 'var(--border-default)' }}>

@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check, Construction, Trash2, FlaskConical, FolderInput, TextCursorInput } from 'lucide-react'
+import { Check, Construction, ExternalLink, Trash2, FlaskConical, FolderInput, TextCursorInput } from 'lucide-react'
 import { toast } from 'sonner'
 import { CardImage } from '@/components/CardImage'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog'
@@ -12,6 +12,8 @@ import { validateDeckCount } from '@/lib/format-config'
 import { cn } from '@/lib/utils'
 import { useDeleteDeck } from '@/hooks/useDeleteDeck'
 import { useRenameDeck } from '@/hooks/useRenameDeck'
+import { BottomSheet, SheetChip, SheetLabel, SheetRow } from '@/components/layout/BottomSheet'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { InlineNameField, type InlineNameFieldHandle } from '@/components/InlineNameField'
 
 export type HealthPipStatus = 'ok' | 'warn' | 'crit'
@@ -144,8 +146,24 @@ export function DeckTile({
 
   const [showMoveSubmenu, setShowMoveSubmenu] = useState(false)
 
+  // Phones: press and hold (or the long-press context menu) opens a bottom sheet instead of the floating menu.
+  const isPhone = useIsMobile(768)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const held = useRef(false)
+  const startHold = (e: React.PointerEvent) => {
+    if (!isPhone || e.pointerType !== 'touch') return
+    held.current = false
+    holdTimer.current = setTimeout(() => { held.current = true; setSheetOpen(true) }, 500)
+  }
+  const cancelHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current)
+    holdTimer.current = null
+  }
+
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault()
+    if (isPhone) { setSheetOpen(true); return }
     setContextMenuPos({ x: e.clientX, y: e.clientY })
     setShowMoveSubmenu(false)
   }
@@ -190,6 +208,11 @@ export function DeckTile({
           border: '1px solid rgba(255, 255, 255, 0.1)',
         }}
         onContextMenu={handleContextMenu}
+        onPointerDown={startHold}
+        onPointerMove={cancelHold}
+        onPointerUp={cancelHold}
+        onPointerCancel={cancelHold}
+        onClickCapture={(e) => { if (held.current) { e.preventDefault(); e.stopPropagation(); held.current = false } }}
       >
       {/* The whole tile opens the deck. The name control sits above this link, so it is not nested inside it. */}
       <Link
@@ -272,7 +295,7 @@ export function DeckTile({
 
           {/* Card count: neutral grey, green when the deck is Playable */}
           <p
-            className="mt-2 max-md:mt-0.5 max-md:mb-1 truncate whitespace-nowrap text-[12px] leading-[15px] max-md:text-[11px]"
+            className="mt-2 max-md:hidden truncate whitespace-nowrap text-[12px] leading-[15px] max-md:text-[11px]"
             style={{ color: isPlayable ? 'var(--signal-success)' : '#808080' }}
           >
             {countText}{sleevedText}
@@ -282,7 +305,7 @@ export function DeckTile({
         {/* Colour identity bar — at bottom */}
         {sorted.length > 0 && (
           <div
-            className="flex h-1 gap-0.5 rounded-full overflow-hidden"
+            className="flex h-1 gap-0.5 max-md:hidden rounded-full overflow-hidden"
             role="img"
             aria-label={colourLabel || 'Colourless'}
           >
@@ -402,6 +425,22 @@ export function DeckTile({
         </button>
       </div>
     )}
+
+    <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title={name}>
+      <p className="mb-2 text-[length:var(--fs-sm)] text-muted-foreground">{commanderName} · {countText}{sleevedText}</p>
+      <Link href={`/decks/${id}`} className="flex min-h-12 items-center gap-3 border-b border-[var(--border-default)] px-1 text-[length:var(--fs-md)]">
+        <ExternalLink className="size-4 text-muted-foreground" aria-hidden="true" />Open deck
+      </Link>
+      <SheetRow icon={<TextCursorInput className="size-4" />} onClick={() => { setSheetOpen(false); setTimeout(() => nameField.current?.startEditing(), 200) }}>Rename</SheetRow>
+      <SheetLabel>Move to folder</SheetLabel>
+      <div className="flex flex-wrap gap-2 pb-2">
+        <SheetChip active={folderId == null} onClick={() => { handleMoveClick(null); setSheetOpen(false) }}>No folder</SheetChip>
+        {folders.map((f) => (
+          <SheetChip key={f.id} active={folderId === f.id} onClick={() => { handleMoveClick(f.id); setSheetOpen(false) }}>{f.name}</SheetChip>
+        ))}
+      </div>
+      <SheetRow danger icon={<Trash2 className="size-4" />} onClick={() => { setSheetOpen(false); setDeleteDialogOpen(true) }}>Delete deck</SheetRow>
+    </BottomSheet>
 
     {/* Delete confirmation dialog */}
     <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

@@ -558,12 +558,12 @@ describe('decks side rail', () => {
     await waitFor(() => expect(hrefs(container)).toHaveLength(4))
   })
 
-  it('offers the groups as a dropdown for phones', async () => {
+  it('offers the groups in a bottom sheet for phones', async () => {
     mockList()
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
     await waitFor(() => expect(hrefs(container)).toHaveLength(4))
-    const select = screen.getByLabelText('Choose a deck group') as HTMLSelectElement
-    fireEvent.change(select, { target: { value: 'brewing' } })
+    fireEvent.click(screen.getByLabelText('Choose a deck group'))
+    fireEvent.click(await screen.findByRole('button', { name: /^Brewing/ }))
     expect(hrefs(container)).toEqual(['/decks/1'])
   })
 

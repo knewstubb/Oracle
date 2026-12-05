@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 let mockPath = '/'
 vi.mock('next/navigation', () => ({ usePathname: () => mockPath }))
@@ -35,6 +36,28 @@ describe('AppNav', () => {
     mockPath = '/login'
     const { container } = render(<><AppNav /><AppTabBar /></>)
     expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('phone top bar', () => {
+  it('is gone: no header strip, only a safe-area spacer for notched phones', () => {
+    mockPath = '/decks'
+    const { container } = render(<AppNav />)
+    expect(container.querySelector('header')).toBeNull()
+    expect(screen.getByTestId('phone-safe-top').className).toContain('pt-[env(safe-area-inset-top)]')
+  })
+
+  it('search is reachable from the More sheet', async () => {
+    mockPath = '/decks'
+    const user = userEvent.setup()
+    const opened = vi.fn()
+    window.addEventListener('open-search', opened)
+    render(<AppTabBar />)
+    await user.click(screen.getByLabelText('More'))
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    expect(opened).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog', { name: 'More navigation' })).toBeNull()
+    window.removeEventListener('open-search', opened)
   })
 })
 

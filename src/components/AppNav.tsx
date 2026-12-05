@@ -45,7 +45,7 @@ const SETTINGS: NavItem = { label: 'Settings', href: '/settings', icon: Settings
 
 const primaryItems = [DECKS, COLLECTION, WISHLIST]
 const toolItems = [CARD_MANAGEMENT, PICKLIST, RECONCILE]
-// Shown in the phone "More" sheet; everything not on the bottom bar.
+// Shown in the phone "More" sheet (after Search); everything not on the bottom bar.
 const moreItems = [...toolItems, SETTINGS]
 
 function isAuthPath(pathname: string) {
@@ -98,7 +98,7 @@ function RailLink({ item, pathname, accent }: { item: NavItem; pathname: string;
   )
 }
 
-/** Desktop: slim icon bar on the left. Phone: slim top bar with logo and search. */
+/** Desktop: slim icon bar on the left. Phone: only a safe-area spacer (navigation is in AppTabBar). */
 export function AppNav() {
   const pathname = usePathname()
   if (isAuthPath(pathname)) return null
@@ -159,25 +159,8 @@ export function AppNav() {
         </DropdownMenu>
       </nav>
 
-      <header className="flex shrink-0 items-center justify-between border-b border-border bg-background px-4 pt-[env(safe-area-inset-top)] md:hidden">
-        <div className="flex h-12 items-center">
-          <Link
-            href="/"
-            aria-label="The Oracle home"
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-[13px] font-bold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            O
-          </Link>
-        </div>
-        <button
-          type="button"
-          onClick={openSearch}
-          aria-label="Search"
-          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          <Search className="h-5 w-5" aria-hidden="true" />
-        </button>
-      </header>
+      {/* Phone: no top bar (search lives in the More sheet); keep content clear of the notch. */}
+      <div aria-hidden="true" data-testid="phone-safe-top" className="shrink-0 pt-[env(safe-area-inset-top)] md:hidden" />
     </>
   )
 }
@@ -272,6 +255,16 @@ export function AppTabBar() {
           >
             <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-border" aria-hidden="true" />
             <ul>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => { setMoreOpen(false); openSearch() }}
+                  className="flex h-12 w-full items-center gap-3.5 rounded-lg px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                  <Search className="h-[22px] w-[22px] text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
+                  Search
+                </button>
+              </li>
               {moreItems.map((item) => {
                 const Icon = item.icon
                 const active = isNavItemActive(pathname, item.href)

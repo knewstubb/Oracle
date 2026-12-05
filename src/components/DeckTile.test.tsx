@@ -141,6 +141,8 @@ describe('DeckTile', () => {
     const link = screen.getByTestId('deck-tile')
     expect(link.className).toContain('rounded-2xl')
     expect(link.className).toContain('hover:-translate-y-1')
+    // Phone: tighter corners
+    expect(link.className).toContain('max-md:rounded-lg')
   })
 
   it('respects prefers-reduced-motion on tile container', () => {

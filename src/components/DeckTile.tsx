@@ -178,7 +178,7 @@ export function DeckTile({
         draggable={!renaming && !dragLocked}
         onDragStart={handleDragStart}
         className={cn(
-          'group relative block w-full aspect-[236/260] max-md:aspect-[626/457] min-w-[200px] max-md:min-w-0 overflow-hidden rounded-2xl',
+          'group relative block w-full aspect-[236/260] max-md:aspect-[626/457] min-w-[200px] max-md:min-w-0 overflow-hidden rounded-2xl max-md:rounded-lg',
           '[box-shadow:0px_1px_3px_rgba(0,0,0,0.4),0px_4px_8px_3px_rgba(0,0,0,0.2)]',
           'transition-all duration-200 ease-out',
           'hover:-translate-y-1 hover:[box-shadow:0px_4px_8px_3px_rgba(0,0,0,0.4),0px_1px_3px_rgba(0,0,0,0.5)]',
@@ -203,7 +203,7 @@ export function DeckTile({
           }
         }}
         className={cn(
-          'absolute inset-0 z-[1] rounded-2xl',
+          'absolute inset-0 z-[1] rounded-2xl max-md:rounded-lg',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
           renaming && 'pointer-events-none',
         )}
@@ -223,7 +223,8 @@ export function DeckTile({
         {/* Automatic deck status badge: top right corner */}
         {status && badge && (
           <div
-            className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full"
+            data-testid="deck-tile-status"
+            className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full max-md:top-1.5 max-md:right-1.5 max-md:size-4 max-md:[&_svg]:size-2.5"
             style={{ backgroundColor: badge.colour, boxShadow: BADGE_OUTLINE }}
             role="img"
             aria-label={badge.label}
@@ -237,12 +238,12 @@ export function DeckTile({
             the deck still asserts real copies that do not exist. */}
         {conflictCount != null && conflictCount > 0 && (
           <div
-            className="absolute top-2 left-2 flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5"
+            className="absolute top-2 left-2 flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 max-md:top-1.5 max-md:left-1.5 max-md:min-w-4 max-md:px-1 max-md:py-px"
             style={{ backgroundColor: 'var(--signal-warning)', boxShadow: BADGE_OUTLINE }}
             title={`${conflictCount} card${conflictCount === 1 ? '' : 's'} need${conflictCount === 1 ? 's' : ''} a copy you don't have`}
             aria-label={`${conflictCount} unresolved ${conflictCount === 1 ? 'conflict' : 'conflicts'}`}
           >
-            <span className="text-[11px] font-semibold leading-none text-black tabular-nums">
+            <span className="text-[11px] font-semibold leading-none text-black tabular-nums max-md:text-[9px]">
               {conflictCount > 99 ? '99+' : conflictCount}
             </span>
           </div>
@@ -250,7 +251,7 @@ export function DeckTile({
       </div>
 
       {/* Dark footer section — 40% of card height */}
-      <div data-testid="deck-tile-overlay" className="flex h-[40%] flex-col justify-between bg-[#1A1A1A] px-3 pt-3 pb-2 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-auto max-md:bg-transparent max-md:bg-gradient-to-b max-md:from-black/50 max-md:to-black max-md:px-2 max-md:pt-4 max-md:pb-1.5">
+      <div data-testid="deck-tile-overlay" className="flex h-[40%] flex-col justify-between bg-[#1A1A1A] px-3 pt-3 pb-2 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-auto max-md:bg-transparent max-md:bg-gradient-to-b max-md:from-black/50 max-md:to-black max-md:px-2 max-md:pt-1.5 max-md:pb-1.5">
         {/* Text content */}
         <div>
           {/* Deck name */}

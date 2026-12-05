@@ -81,3 +81,12 @@ Task as received: "The rolled up view should have the sum total of the card valu
 - The sleeved icon sits in the same column as other rows' status icons. A spacer stands in for the actions button that other rows have.
 - The printings count and generic count moved into the tooltip on the land name.
 - Verification: tsc clean; eslint 0 errors; vitest 23 tests passed (new price test). In the browser at 1920px, the Island and Swamp price right edges and icon left edges match the other land rows exactly (price right 1323px, icon left 1331px).
+
+## Follow-up: phone Decks page tiles and top bar
+Task as received: "For mobile view: - Reduce the padding above the card name text - Reduce the card radius - Reduce the size of the icons on the card corners - Remove the oracle bar at the top and the search"
+- These changes are phone-only; desktop is unchanged.
+- Deck tiles: less space above the name (16px → 6px). Corners are rounder-less (about 22px → 12px). The status badge shrinks from 24px to 16px and the import-conflict badge shrinks to match.
+- The phone top strip (Oracle logo and search) is removed, so pages start at the top. An invisible spacer keeps content clear of the notch on notched phones.
+- Search is now the first item in the bottom bar's More sheet. On phone the logo's link home is covered by the Decks tab.
+- No sticky headers or side panels depended on the strip's height (searched; none found).
+- Verification: tsc clean; eslint 0 errors; vitest 36 tests passed (new tests: no top strip, Search from More). In the browser at 390px there is no header, tile radius is 12px, the badge is 16px, the name top padding is 6px, and Search from More opens the search dialog. At 1440px the tile radius and 24px badge are unchanged.

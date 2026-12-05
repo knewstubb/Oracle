@@ -129,7 +129,7 @@ describe('DashboardPage', () => {
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
 
     await waitFor(() => {
-      expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(16)
+      expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(16)
     })
 
     const grid = container.querySelector<HTMLElement>('[style*="grid-template-columns"]')!
@@ -142,7 +142,7 @@ describe('DashboardPage', () => {
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
 
     await waitFor(() => {
-      expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(16)
+      expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(16)
     })
 
     const grid = container.querySelector<HTMLElement>('[style*="grid-template-columns"]')!
@@ -164,7 +164,7 @@ describe('DashboardPage', () => {
     // Loading skeletons render while the decks query is pending, and no deck
     // links are shown until it resolves.
     expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
-    expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(0)
+    expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(0)
   })
 
   it('shows the new-user empty state with a collection import prompt', async () => {
@@ -237,6 +237,17 @@ describe('DashboardPage', () => {
     })
   })
 
+  it('puts New deck (link) and Import deck in the desktop top bar, not the rail', async () => {
+    mockDecks(makeDecks(1))
+
+    render(<DashboardPage />, { wrapper: createWrapper() })
+
+    const bar = await screen.findByTestId('decks-bar-actions')
+    expect(within(bar).getByRole('button', { name: /New deck/ })).toHaveAttribute('href', '/decks/new')
+    expect(within(bar).getByRole('button', { name: /Import deck/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Deck groups' })).queryByRole('button', { name: /Import deck/ })).toBeNull()
+  })
+
   it('splits colour_identity string into array for ColourPips', async () => {
     mockDecks([makeDeck(1, 'Test Deck', 'Commander', 'abc00001-0000-0000-0000-000000000000', 'W,U,B')])
 
@@ -273,7 +284,7 @@ describe('deleting a deck', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ decks, folders: [], hasCollection: false }) })
     })
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(3))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(3))
     const getsBefore = listGets
 
     await deleteDeckViaMenu(container, 2)
@@ -296,7 +307,7 @@ describe('deleting a deck', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ decks, folders: [], hasCollection: false }) })
     })
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(3))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(3))
 
     await deleteDeckViaMenu(container, 2)
     await waitFor(() => expect(tile(container, 2)).toBeNull())
@@ -304,7 +315,7 @@ describe('deleting a deck', () => {
     await act(async () => { del.resolve({ ok: false, json: () => Promise.resolve({ error: 'boom' }) }) })
 
     await waitFor(() => expect(tile(container, 2)).not.toBeNull())
-    const hrefs = Array.from(container.querySelectorAll('a[href^="/decks/"]')).map((a) => a.getAttribute('href'))
+    const hrefs = Array.from(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual(['/decks/1', '/decks/2', '/decks/3'])
     const message = vi.mocked(toast.error).mock.calls[0][0] as string
     expect(message).toContain('Deck 2')
@@ -318,7 +329,7 @@ describe('deleting a deck', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ decks, folders: [], hasCollection: false }) })
     })
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(3))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(3))
     expect(mockFetch).toHaveBeenCalledWith('/api/decks/details')
   })
 
@@ -348,7 +359,7 @@ describe('deleting a deck', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ decks, folders: [], hasCollection: false }) })
     })
     const { container } = render(<DashboardPage />, { wrapper: createWrapper(queryClient) })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(3))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(3))
 
     slow = true
     act(() => { void queryClient.refetchQueries({ queryKey: ['decks'] }) })
@@ -391,12 +402,12 @@ describe('grouping decks by status', () => {
   const sectionLabels = (c: HTMLElement) =>
     Array.from(c.querySelectorAll('section')).map((s) => s.getAttribute('aria-label'))
   const sectionButtons = () => screen.getAllByRole('button', { name: /\(\d+\)/ }).map((b) => b.textContent)
-  const hrefs = (el: Element) => Array.from(el.querySelectorAll('a[href^="/decks/"]')).map((a) => a.getAttribute('href'))
+  const hrefs = (el: Element) => Array.from(el.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).map((a) => a.getAttribute('href'))
 
   it('defaults to None: one A to Z list, no sections', async () => {
     mockList(decks)
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(5))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(5))
     expect(group().value).toBe('none')
     expect(container.querySelectorAll('section')).toHaveLength(0)
     expect(hrefs(container)).toEqual(['/decks/1', '/decks/2', '/decks/3', '/decks/4', '/decks/5'])
@@ -405,7 +416,7 @@ describe('grouping decks by status', () => {
   it('shows sections Playable, Assembling, Brewing with counts, decks A to Z inside', async () => {
     mockList(decks)
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(5))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(5))
     fireEvent.change(group(), { target: { value: 'status' } })
     expect(sectionLabels(container)).toEqual(['Playable', 'Assembling', 'Brewing'])
     expect(sectionButtons()).toEqual(['Playable (2)', 'Assembling (1)', 'Brewing (2)'])
@@ -420,7 +431,7 @@ describe('grouping decks by status', () => {
   it('hides empty sections', async () => {
     mockList([withStatus(1, 'Alpha', 'brewing'), withStatus(2, 'Bravo', 'playable')])
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(2))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(2))
     fireEvent.change(group(), { target: { value: 'status' } })
     expect(sectionLabels(container)).toEqual(['Playable', 'Brewing'])
   })
@@ -428,12 +439,12 @@ describe('grouping decks by status', () => {
   it('remembers the choice between visits and when switching back', async () => {
     mockList(decks)
     const first = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(first.container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(5))
+    await waitFor(() => expect(first.container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(5))
     fireEvent.change(group(), { target: { value: 'status' } })
     expect(localStorageMock.setItem).toHaveBeenCalledWith(KEY, 'status')
     first.unmount()
     const second = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(second.container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(5))
+    await waitFor(() => expect(second.container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(5))
     expect(group().value).toBe('status')
     expect(sectionLabels(second.container)).toEqual(['Playable', 'Assembling', 'Brewing'])
     fireEvent.change(group(), { target: { value: 'none' } })
@@ -443,7 +454,7 @@ describe('grouping decks by status', () => {
   it('applies to the selected folder only', async () => {
     mockList(decks, [{ id: 7, name: 'Pod', color: null }])
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(5))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(5))
     fireEvent.change(group(), { target: { value: 'status' } })
     fireEvent.click(screen.getByRole('button', { name: /Pod/ }))
     expect(sectionLabels(container)).toEqual(['Playable', 'Brewing'])
@@ -459,7 +470,7 @@ describe('grouping decks by status', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ decks: list, folders: [], hasCollection: true }) })
     })
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(3))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(3))
     fireEvent.change(group(), { target: { value: 'status' } })
     const del = async (id: number) => {
       fireEvent.contextMenu(container.querySelector(`a[href="/decks/${id}"]`)!)
@@ -479,14 +490,14 @@ describe('grouping decks by status', () => {
     mockList(decks)
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     const { container } = render(<DashboardPage />, { wrapper: createWrapper(queryClient) })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(5))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(5))
     fireEvent.change(group(), { target: { value: 'status' } })
     fireEvent.click(screen.getByRole('button', { name: /Brewing \(2\)/ }))
-    expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(3)
+    expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(3)
     await act(async () => { await queryClient.invalidateQueries({ queryKey: ['decks'], exact: true }) })
     expect(group().value).toBe('status')
     expect(sectionButtons()).toEqual(['Playable (2)', 'Assembling (1)', 'Brewing (2)'])
-    expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(3)
+    expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(3)
   })
 
   it('does not reorder when the details response arrives later', async () => {
@@ -496,7 +507,7 @@ describe('grouping decks by status', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ decks, folders: [], hasCollection: true }) })
     })
     const { container } = render(<DashboardPage />, { wrapper: createWrapper() })
-    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(5))
+    await waitFor(() => expect(container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(5))
     fireEvent.change(group(), { target: { value: 'status' } })
     const before = hrefs(container)
     await waitFor(() => expect(resolveDetails).toBeDefined())
@@ -524,7 +535,7 @@ describe('decks side rail', () => {
     })
   }
   const rail = () => within(screen.getByRole('navigation', { name: 'Deck groups' }))
-  const hrefs = (c: HTMLElement) => Array.from(c.querySelectorAll('a[href^="/decks/"]')).map((a) => a.getAttribute('href'))
+  const hrefs = (c: HTMLElement) => Array.from(c.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).map((a) => a.getAttribute('href'))
 
   it('shows counts for All, Playable, Assembling, Brewing and the folders', async () => {
     mockList()

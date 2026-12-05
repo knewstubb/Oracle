@@ -42,7 +42,7 @@ interface DecksRailProps {
   onDropTarget?: (folderName: string | null) => void
   /** Rail header line under the title, e.g. the deck count. */
   subtitle?: React.ReactNode
-  /** Import / New deck buttons: in the rail header on desktop, under the dropdown on phones. */
+  /** Import / New deck buttons for the phone Filter sheet (desktop has them in the top bar). */
   actions?: React.ReactNode
   /** Phone Filter sheet: how the grid is grouped. */
   groupBy?: 'none' | 'status'
@@ -256,7 +256,7 @@ export function DecksRail({ selected, onSelect, presetCounts, folders, folderCou
 
       {/* Desktop rail */}
       <nav aria-label="Deck groups" className="hidden w-60 shrink-0 flex-col border-r md:flex" style={{ borderColor: 'var(--border-default)' }}>
-        <RailHeader title="Decks" subtitle={subtitle} actions={actions} />
+        <RailHeader title="Decks" subtitle={subtitle} />
         <div className="shrink-0 px-2 pb-2" data-testid="rail-presets">
           <SectionLabel>Decks</SectionLabel>
           <div className="flex flex-col gap-0.5">

@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveUserRefresh } from '@/hooks/useLiveRefresh'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ChevronDown, ChevronRight, Loader2, RefreshCw } from 'lucide-react'
+import Link from 'next/link'
+import { AlertCircle, ChevronDown, ChevronRight, Loader2, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -509,6 +510,14 @@ function DecksSection({ decks, folders, actions }: { decks: Deck[]; folders: Dec
           <option value="none">Group: None</option>
           <option value="status">Group: Status</option>
         </select>
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap" data-testid="decks-bar-actions">
+          <Button size="sm" nativeButton={false} render={<Link href="/decks/new" />}>
+            <Plus className="size-4" aria-hidden="true" />
+            New deck
+          </Button>
+          <DeckImportButton variant="secondary" className="h-7 px-2.5 text-[length:var(--fs-sm)]" />
+          <CollectionImportDialogHost />
+        </div>
       </PageBar>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
       <div className="mx-auto w-full max-w-[var(--content-max-width)]">

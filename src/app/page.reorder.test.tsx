@@ -97,7 +97,7 @@ function mockServer() {
 }
 const puts = () => mockFetch.mock.calls.filter((c) => c[0] === '/api/decks/order')
 const slots = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-deck-slot]'))
-const idOf = (el: Element) => Number(el.querySelector('a[href^="/decks/"]')!.getAttribute('href')!.split('/')[2])
+const idOf = (el: Element) => Number(el.querySelector('a[href^="/decks/"]:not([href="/decks/new"])')!.getAttribute('href')!.split('/')[2])
 const dt = () => ({ setData: vi.fn(), getData: vi.fn(), effectAllowed: '', dropEffect: 'move', types: [] as string[] })
 /** Drag deck `from` onto the left half of deck `onto` and drop it on the grid. */
 function dragBefore(c: HTMLElement, from: number, onto: number, endEffect = 'move') {
@@ -116,7 +116,7 @@ function dragBefore(c: HTMLElement, from: number, onto: number, endEffect = 'mov
 }
 async function loaded(group?: 'status') {
   const r = render(<DashboardPage />, { wrapper: createWrapper() })
-  await waitFor(() => expect(r.container.querySelectorAll('a[href^="/decks/"]')).toHaveLength(4))
+  await waitFor(() => expect(r.container.querySelectorAll('a[href^="/decks/"]:not([href="/decks/new"])')).toHaveLength(4))
   if (group) fireEvent.change(screen.getByRole('combobox', { name: 'Group by' }), { target: { value: group } })
   return r
 }

@@ -102,7 +102,6 @@ export function StorageLocationSelect({
     onSuccess: () => {
       setOptimisticLocationId(undefined)
       // Invalidate relevant queries so parent data refreshes
-      queryClient.invalidateQueries({ queryKey: ['collection', 'rollup-v2'] })
       queryClient.invalidateQueries({ queryKey: ['collection', 'instances'] })
       onAssigned?.()
       onSaved?.()

@@ -42,9 +42,15 @@ const nextConfig: NextConfig = {
     },
   ],
   redirects: async () => [
+    // Card Management was retired; Collection's Roll up view replaces it.
     {
       source: '/shared-cards',
-      destination: '/allocation',
+      destination: '/collection?rollup=1',
+      permanent: true,
+    },
+    {
+      source: '/allocation',
+      destination: '/collection?rollup=1',
       permanent: true,
     },
   ],

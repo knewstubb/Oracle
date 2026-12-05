@@ -154,6 +154,12 @@ function CollectionPageInner() {
       resolvedView = resolveIsMobile() ? 'list' : 'grid'
     }
 
+    // The old Card Management address lands here with ?rollup=1: one row per card, in list view.
+    if (new URLSearchParams(window.location.search).get('rollup') === '1') {
+      resolvedRollup = true
+      resolvedView = 'list'
+    }
+
     const resolvedCompact = getPersistedCompactRows()
     queueMicrotask(() => {
       setViewMode(resolvedView)

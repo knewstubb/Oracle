@@ -11,7 +11,6 @@ import {
   LayoutGrid,
   BookCopy,
   Heart,
-  Target,
   ListChecks,
   ArrowLeftRight,
   Plus,
@@ -38,13 +37,12 @@ interface NavItem {
 const DECKS: NavItem = { label: 'Decks', href: '/', icon: LayoutGrid }
 const COLLECTION: NavItem = { label: 'Collection', href: '/collection', icon: BookCopy }
 const WISHLIST: NavItem = { label: 'Wishlist', href: '/wishlist', icon: Heart }
-const CARD_MANAGEMENT: NavItem = { label: 'Card Management', href: '/allocation', icon: Target }
 const PICKLIST: NavItem = { label: 'Picklist', href: '/picklist', icon: ListChecks }
 const RECONCILE: NavItem = { label: 'Reconcile', href: '/reconcile', icon: ArrowLeftRight }
 const SETTINGS: NavItem = { label: 'Settings', href: '/settings', icon: Settings }
 
 const primaryItems = [DECKS, COLLECTION, WISHLIST]
-const toolItems = [CARD_MANAGEMENT, PICKLIST, RECONCILE]
+const toolItems = [PICKLIST, RECONCILE]
 // Shown in the phone "More" sheet (after Search); everything not on the bottom bar.
 const moreItems = [...toolItems, SETTINGS]
 

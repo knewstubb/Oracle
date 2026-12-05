@@ -2,6 +2,7 @@ import { InvalidLocationFilter, loadLocationCopyIds, parseLocationFilter, type L
 import { createAdminClient } from '@/lib/supabase'
 import { getLastRefreshTimestamp, isPriceDataStale } from '@/lib/price-store'
 import { requireAuth } from '@/lib/auth'
+import { fetchActiveDemand, fetchActiveDemandForNames } from '@/lib/allocation-rollup'
 import {
   groupPhysicalCopiesToPrintingRows,
   computeAllocationState,
@@ -11,6 +12,7 @@ import {
   plainSortValue,
   comparePlain,
   PLAIN_SORT_KEYS,
+  shortfallOf,
   type SortInputs,
   type RawPhysicalCopy,
   type PrintingRowResponse,
@@ -418,10 +420,18 @@ export async function GET(request: NextRequest) {
         }
       }
       // Deck usage is only needed up front when the list is sorted by it.
-      const sortUsage: ReturnType<typeof buildDeckUsageMap> = sort === 'usedByCount'
+      const sortUsage: ReturnType<typeof buildDeckUsageMap> = sort === 'usedByCount' || sort === 'allocatedCount'
         ? buildDeckUsageMap(await loadDeckUsage(supabase, userId, enrichedCopies.map((c) => c.id)))
         : new Map()
       const allRows = rollUpPrintingRows(enrichedCopies.map((c) => toRaw(c, sortUsage)), (c) => c.cardKey)
+      // Short = copies wanted by active decks minus real copies owned (proxies count as short); needed up front only to sort by it.
+      const setShort = (rows: PrintingRowResponse[], demandByName: Map<string, number>) => {
+        for (const r of rows) {
+          r.demand = demandByName.get(r.cardName) ?? 0
+          r.shortfall = shortfallOf(r.demand, r.originalQty)
+        }
+      }
+      if (sort === 'shortfall') setShort(allRows.map(({ row }) => row), await fetchActiveDemand(userId))
       const sortedKeys = new Map(allRows.map(({ key, row }) => [row, key]))
       const pageKeys = sortPrintingRows(allRows.map(({ row }) => row), sort, sortDir)
         .slice(offset, offset + pageSize)
@@ -449,6 +459,8 @@ export async function GET(request: NextRequest) {
         rollUpPrintingRows(pageCopies.map((c) => toRaw(c, usage)), (c) => c.cardKey).map(({ key, row }) => [key, row])
       )
       const rollupRows = pageKeys.map((key) => pageRowsByKey.get(key)!)
+      pageKeys.forEach((key, i) => { rollupRows[i].oracleId = key.startsWith('card:') ? null : key })
+      setShort(rollupRows, await fetchActiveDemandForNames(userId, rollupRows.map((r) => r.cardName)))
       await fillStats(supabase, rollupRows)
       return Response.json({
         rows: rollupRows,

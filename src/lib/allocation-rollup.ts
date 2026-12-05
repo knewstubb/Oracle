@@ -132,7 +132,7 @@ async function fetchLibraryTypeLines(names: readonly string[]): Promise<Map<stri
   }
   return out
 }
-async function fetchActiveDemand(userId: string): Promise<Map<string, number>> {
+export async function fetchActiveDemand(userId: string): Promise<Map<string, number>> {
   const supabase = createAdminClient()
   const demand = new Map<string, number>()
 
@@ -168,6 +168,42 @@ async function fetchActiveDemand(userId: string): Promise<Map<string, number>> {
     offset += PAGE_SIZE
   }
 
+  return demand
+}
+
+/** Active-deck demand for just these card names (100 names a request), for the Collection roll up page. */
+export async function fetchActiveDemandForNames(userId: string, names: readonly string[]): Promise<Map<string, number>> {
+  const demand = new Map<string, number>()
+  if (names.length === 0) return demand
+  const supabase = createAdminClient()
+  const { data: activeDecks, error: deckErr } = await supabase
+    .from('decks')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('is_active', true)
+  if (deckErr) throw new Error(`Failed to fetch active decks: ${deckErr.message}`)
+  const activeDeckIds = (activeDecks ?? []).map((deck) => deck.id)
+  if (activeDeckIds.length === 0) return demand
+
+  for (let i = 0; i < names.length; i += LIBRARY_BATCH) {
+    const batch = names.slice(i, i + LIBRARY_BATCH)
+    let offset = 0
+    for (;;) {
+      const { data, error } = await supabase
+        .from('deck_cards')
+        .select('card_name')
+        .eq('user_id', userId)
+        .in('deck_id', activeDeckIds)
+        .in('card_name', batch)
+        .order('card_name', { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1)
+      if (error) throw new Error(`Failed to fetch deck demand: ${error.message}`)
+      const page = data ?? []
+      for (const row of page) demand.set(row.card_name, (demand.get(row.card_name) ?? 0) + 1)
+      if (page.length < PAGE_SIZE) break
+      offset += PAGE_SIZE
+    }
+  }
   return demand
 }
 

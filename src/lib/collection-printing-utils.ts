@@ -67,6 +67,16 @@ export interface PrintingRowResponse {
   manaValue?: number | null
   power?: string | null
   toughness?: string | null
+  /** Rolled-up rows only: the card's identity across printings (for the details rail and popovers). */
+  oracleId?: string | null
+  /** Rolled-up rows only: copies wanted by active decks. Short = max(0, demand − real copies owned); proxies do not cover it. */
+  demand?: number
+  shortfall?: number
+}
+
+/** How many copies a card is short: wanted by active decks minus real (non-proxy) copies owned. Proxies count as short. */
+export function shortfallOf(demand: number, ownedOriginals: number): number {
+  return Math.max(0, demand - ownedOriginals)
 }
 
 /** Raw input type for the grouping function. */
@@ -449,7 +459,17 @@ export function sortPrintingRows(
         diff = a.quantity - b.quantity
         break
       case 'usedByCount':
+      case 'allocatedCount':
         diff = a.usedByCount - b.usedByCount
+        break
+      case 'ownedCount':
+        diff = a.originalQty - b.originalQty
+        break
+      case 'proxyCount':
+        diff = a.proxyQty - b.proxyQty
+        break
+      case 'shortfall':
+        diff = (a.shortfall ?? 0) - (b.shortfall ?? 0)
         break
       case 'setCode':
         diff = a.setName.toLowerCase().localeCompare(b.setName.toLowerCase())

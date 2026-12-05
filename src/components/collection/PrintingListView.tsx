@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ChevronUp, ChevronDown } from 'lucide-react'
+import { AlertTriangle, ChevronUp, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { truncateName } from '@/lib/collection-printing-utils'
-import { COLUMNS, cellText, columnById, type ColumnDef, type ColumnId } from '@/lib/collection-columns'
+import { defaultColumnIds, cellText, columnById, type ColumnDef, type ColumnId } from '@/lib/collection-columns'
 import type { PrintingRowResponse } from '@/lib/collection-printing-utils'
 import type { PrintingSortField, SortDirection } from '@/lib/collection-filters'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { LIST_HEADER_BACKGROUND } from '@/lib/ui-tokens'
+import { RollupCountCell } from './RollupCountCell'
 import { LoadMoreSentinel } from '@/components/LoadMoreSentinel'
 import { MobileCardPreview } from '@/components/MobileCardPreview'
 import {
@@ -45,6 +46,10 @@ export interface PrintingListViewProps {
   onToggleAll?: () => void
   /** The row's actions menu (shown at the right end of each row). */
   renderRowActions?: (row: PrintingRowResponse) => React.ReactNode
+  /** Roll up: clicking a card opens its details rail. */
+  onOpenRow?: (row: PrintingRowResponse) => void
+  /** Roll up: the row whose rail is open. */
+  activeKey?: string | null
 }
 
 /** Stable key for a list row (also the selection key). */
@@ -120,13 +125,14 @@ function SortableHeader({
   )
 }
 
-const DEFAULT_COLUMNS = COLUMNS.filter((c) => c.defaultOn || c.required).map((c) => c.id)
+const DEFAULT_COLUMNS = defaultColumnIds()
 const CHECKBOX_WIDTH = 24
 const NAME_MIN = 220
 
 function headerLabel(col: ColumnDef, rolledUp: boolean): string {
   if (col.id === 'price' && rolledUp) return 'Value'
   if (col.id === 'quantity') return 'Qty'
+  if (col.id === 'price' && rolledUp) return 'Value'
   return col.label
 }
 
@@ -149,6 +155,8 @@ export function PrintingListView({
   onToggleRow,
   onToggleAll,
   renderRowActions,
+  onOpenRow,
+  activeKey,
 }: PrintingListViewProps) {
   const selectable = Boolean(onToggleRow)
   const selectedCount = selectedKeys?.size ?? 0
@@ -162,8 +170,8 @@ export function PrintingListView({
     ...shown.map((c) => (c.id === 'name' ? `minmax(${NAME_MIN}px, 1fr)` : `${c.width}px`)),
   ].join(' ')
   const minWidth = 32 + CHECKBOX_WIDTH + shown.reduce((sum, c) => sum + (c.id === 'name' ? NAME_MIN : c.width) + 24, 0)
-  const mobileExtra = columnById(mobileColumn) ?? columnById('price')!
-  const mobileExtras = shown.filter((c) => c.sort && c.id !== 'quantity' && c.id !== 'name')
+  const mobileExtra = shown.find((c) => c.id === mobileColumn) ?? columnById(rolledUp ? 'short' : 'price')!
+  const mobileExtras = shown.filter((c) => c.sort && c.id !== 'quantity' && c.id !== 'name' && !(rolledUp && c.id === 'owned'))
 
   // Mobile preview state
   const [previewCard, setPreviewCard] = useState<{ name: string; scryfallId: string | null } | null>(null)
@@ -230,7 +238,7 @@ export function PrintingListView({
           >
             {isMobile ? (
               <>
-                <SortableHeader label="Qty" field="quantity" align="center" className="w-8 shrink-0" {...headerProps} />
+                <SortableHeader label={rolledUp ? 'Own' : 'Qty'} field={rolledUp ? 'ownedCount' : 'quantity'} align="center" className="w-8 shrink-0" {...headerProps} />
                 <SortableHeader label="Name" field="cardName" align="left" className="flex-1 min-w-0" shrink={false} {...headerProps} />
                 <SortableHeader
                   label={headerLabel(mobileExtra, rolledUp)}
@@ -306,6 +314,8 @@ export function PrintingListView({
 
                   if (isMobile) {
                     const extra = cellText(mobileExtra.id, row)
+                    const openRow = rolledUp && onOpenRow ? () => onOpenRow(row) : () => handleTap(row)
+                    const shortAlert = rolledUp && (row.shortfall ?? 0) > 0
                     return (
                       <div
                         key={printingRowKey(row)}
@@ -314,15 +324,16 @@ export function PrintingListView({
                           row.isProxy && 'opacity-60'
                         )}
                         style={rowStyle}
-                        onClick={() => handleTap(row)}
+                        onClick={openRow}
                         role="button"
                         tabIndex={0}
-                        onKeyDown={(e) => e.key === 'Enter' && handleTap(row)}
+                        onKeyDown={(e) => e.key === 'Enter' && openRow()}
                       >
                         <span className={cn('w-8 shrink-0 text-center tabular-nums', nameText)} style={{ color: 'rgba(255,255,255,0.5)' }}>
-                          {row.quantity}
+                          {rolledUp ? row.originalQty : row.quantity}
                         </span>
                         <span className={cn('flex-1 min-w-0 truncate', nameText)}>
+                          {shortAlert && <AlertTriangle className="mr-1 inline size-3.5 align-text-bottom" style={{ color: 'var(--status-over)' }} aria-label={`Short ${row.shortfall}`} />}
                           <span style={{ color: 'var(--color-primary-text)', fontWeight: 500 }}>{row.cardName}</span>
                           {row.isProxy && (
                             <span className="ml-1.5 text-[9px] uppercase" style={{ color: 'rgba(255,255,255,0.3)' }}>proxy</span>
@@ -347,13 +358,16 @@ export function PrintingListView({
                     <div
                       key={printingRowKey(row)}
                       data-selected={selectedKeys?.has(printingRowKey(row)) || undefined}
+                      data-active={(activeKey != null && activeKey === printingRowKey(row)) || undefined}
                       className={cn(
-                        'group absolute left-0 grid w-full items-center gap-x-6 px-4 transition-colors hover:bg-[rgba(255,255,255,0.02)] data-[selected]:bg-[rgba(113,56,204,0.08)]',
-                        row.isProxy && 'opacity-60'
+                        'group absolute left-0 grid w-full items-center gap-x-6 px-4 transition-colors hover:bg-[rgba(255,255,255,0.02)] data-[selected]:bg-[rgba(113,56,204,0.08)] data-[active]:bg-[rgba(113,56,204,0.14)]',
+                        row.isProxy && 'opacity-60',
+                        rolledUp && onOpenRow && 'cursor-pointer'
                       )}
+                      onClick={rolledUp && onOpenRow ? () => onOpenRow(row) : undefined}
                       style={{ ...rowStyle, gridTemplateColumns: template }}
                     >
-                      <span className="flex items-center justify-center">
+                      <span className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                         {selectable && (
                           <input
                             type="checkbox"
@@ -424,6 +438,11 @@ function Cell({
   switch (col.id) {
     case 'quantity':
       return <span className={cn('tabular-nums', align, nameText)} style={{ color: 'rgba(255,255,255,0.5)' }}>{row.quantity}</span>
+    case 'owned':
+    case 'proxy':
+    case 'allocated':
+    case 'short':
+      return <RollupCountCell kind={col.id} row={row} align={align} textClass={nameText} />
     case 'name':
       return (
         <span
@@ -456,7 +475,7 @@ function Cell({
       )
     case 'rowOptions':
       return (
-        <span className="flex items-center justify-end opacity-40 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        <span className="flex items-center justify-end opacity-40 transition-opacity group-hover:opacity-100 focus-within:opacity-100" onClick={(e) => e.stopPropagation()}>
           {renderRowActions?.(row)}
         </span>
       )

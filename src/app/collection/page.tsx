@@ -33,6 +33,7 @@ import { CollectionTagFilter, TagEmptyState, TagSummaryLine } from '@/components
 import type { TagMatch } from '@/lib/card-tags-read'
 import { CollectionGridView } from '@/components/collection/CollectionGridView'
 import { LoadMoreSentinel } from '@/components/LoadMoreSentinel'
+import { RollupCardRail } from '@/components/collection/RollupCardRail'
 import { PrintingListView, printingRowKey } from '@/components/collection/PrintingListView'
 import { PriceStaleIndicator } from '@/components/collection/PriceStaleIndicator'
 import { DEFAULT_PRINTING_SORT_DIRECTIONS } from '@/lib/collection-filters'
@@ -163,7 +164,9 @@ function CollectionPageInner() {
   const isPrintingView = inBinder || viewMode === 'list'
   const showTileGrid = inBinder && viewMode === 'grid'
   // Proxies always show inside a binder, so the list matches the binder's count in the rail.
-  const effectiveIncludeProxies = inBinder || includeProxies
+  // Roll up always counts proxies, so the Proxy column and the Short rule are complete.
+  const rolledUp = rollup && isPrintingView && !showTileGrid
+  const effectiveIncludeProxies = inBinder || includeProxies || rolledUp
 
   // ─── F2: committed search + parameter changes ──
   // `onSearchChange` already fires only after the toolbar's own single
@@ -210,18 +213,22 @@ function CollectionPageInner() {
   }, [])
 
   // ─── Column choice (remembered in this browser; read after mount so the server and browser agree) ──
-  const [columnIds, setColumnIds] = useState<ColumnId[]>(() => defaultColumnIds())
+  const [printingColumnIds, setPrintingColumnIds] = useState<ColumnId[]>(() => defaultColumnIds())
+  const [rollupColumnIds, setRollupColumnIds] = useState<ColumnId[]>(() => defaultColumnIds(true))
+  const columnIds = rolledUp ? rollupColumnIds : printingColumnIds
   const [mobileColumnRaw, setMobileColumnRaw] = useState<string | null>(null)
   useEffect(() => {
     queueMicrotask(() => {
-      setColumnIds(readColumnIds())
+      setPrintingColumnIds(readColumnIds())
+      setRollupColumnIds(readColumnIds(true))
       try { setMobileColumnRaw(localStorage.getItem(MOBILE_COLUMN_KEY)) } catch { /* storage unavailable */ }
     })
   }, [])
-  const handleColumnsChange = useCallback((ids: ColumnId[]) => {
-    setColumnIds(ids)
-    saveColumnIds(ids)
-  }, [])
+  const handleColumnsChange = (ids: ColumnId[]) => {
+    if (rolledUp) setRollupColumnIds(ids)
+    else setPrintingColumnIds(ids)
+    saveColumnIds(ids, rolledUp)
+  }
   const handleMobileColumnChange = useCallback((id: ColumnId) => {
     setMobileColumnRaw(id)
     try { localStorage.setItem(MOBILE_COLUMN_KEY, id) } catch { /* storage unavailable */ }
@@ -231,9 +238,11 @@ function CollectionPageInner() {
     setCompact(value)
   }, [])
 
-  const handleRollupChange = useCallback((value: boolean) => {
+  const [railRow, setRailRow] = useState<PrintingRowResponse | null>(null)
+  const handleRollupChange = (value: boolean) => {
     setRollup(value)
-  }, [])
+    setRailRow(null)
+  }
 
   // ─── Fetch rollup data via hook (server-side paginated) ────────
   const { data: rollupData, rows, totalCount, lastPriceRefresh, isPriceStale, isLoading, isFetching, error, isPlaceholderData, isFetchNextPageError, refetch, expand, hasNextPage, isFetchingNextPage, fetchNextPage } =
@@ -369,6 +378,10 @@ function CollectionPageInner() {
   const selectedCopies = printingRows
     .filter((r) => selectedKeys.has(printingRowKey(r)))
     .flatMap((r) => allCopyIds(r).map((id) => ({ physicalCopyId: id, cardName: r.cardName })))
+  // The open rail follows the latest rows, so its counts update after a copy moves.
+  const openRailRow = railRow && railRow.oracleId
+    ? printingRows.find((r) => r.oracleId === railRow.oracleId) ?? railRow
+    : null
   const renderRowActions = (row: PrintingRowResponse) => <CopyRowActions row={row} kind={kind} binders={binders} />
 
   // Collection value shown in the page subtitle (replaces the old value banner)
@@ -475,9 +488,11 @@ function CollectionPageInner() {
                 sortDirection={printingSortDirection}
                 onSort={handlePrintingSort}
                 columns={columnIds}
-                mobileColumn={resolveMobileColumn(mobileColumnRaw, columnIds)}
+                mobileColumn={resolveMobileColumn(mobileColumnRaw, columnIds, rolledUp)}
                 onMobileColumnChange={handleMobileColumnChange}
-                rolledUp={rollup}
+                rolledUp={rolledUp}
+                onOpenRow={rolledUp ? (row) => setRailRow(row) : undefined}
+                activeKey={railRow ? printingRowKey(railRow) : null}
                 hasMore={!!printingHasNextPage && !printingError}
                 loadingMore={printingIsFetchingNextPage || printingIsFetching}
                 onLoadMore={loadMorePrintings}
@@ -567,10 +582,10 @@ addButton
             rollup={rollup}
             onRollupChange={isPrintingView ? handleRollupChange : undefined}
             includeProxies={includeProxies}
-            onIncludeProxiesChange={inBinder || !isPrintingView ? undefined : handleIncludeProxiesChange}
+            onIncludeProxiesChange={inBinder || rolledUp || !isPrintingView ? undefined : handleIncludeProxiesChange}
             compact={compact}
             onCompactChange={showTileGrid || !isPrintingView ? undefined : handleCompactChange}
-            columnsControl={showTileGrid || !isPrintingView ? undefined : <CollectionColumnsButton selected={columnIds} onChange={handleColumnsChange} />}
+            columnsControl={showTileGrid || !isPrintingView ? undefined : <CollectionColumnsButton selected={columnIds} onChange={handleColumnsChange} rollup={rolledUp} />}
             tagControl={
               <CollectionTagFilter
                 selectedTags={selectedTags}
@@ -589,6 +604,7 @@ addButton
           />
           {kind === 'none' && inBinder ? <AddToPicklistProvider>{listArea}</AddToPicklistProvider> : listArea}
         </div>
+        {rolledUp && openRailRow && <RollupCardRail key={openRailRow.oracleId} row={openRailRow} onClose={() => setRailRow(null)} />}
       </div>
     </div>
   )

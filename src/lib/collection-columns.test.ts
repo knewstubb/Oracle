@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { COLUMNS, defaultColumnIds, parseColumnIds, resolveMobileColumn, cellText } from './collection-columns'
+import { COLUMNS, columnsFor, defaultColumnIds, parseColumnIds, resolveMobileColumn, cellText } from './collection-columns'
 import { PRINTING_SORT_FIELDS } from './collection-filters'
-import { sortPrintingRows, type PrintingRowResponse } from './collection-printing-utils'
+import { shortfallOf, sortPrintingRows, type PrintingRowResponse } from './collection-printing-utils'
 import { buildCardLine, destinationForBinder } from '@/components/collection/CollectionAddButton'
 
 describe('collection columns', () => {
@@ -29,12 +29,39 @@ describe('collection columns', () => {
   })
 })
 
+describe('roll up columns', () => {
+  it('hides single-printing columns and adds Owned, Proxy, Allocated and Short', () => {
+    const ids = columnsFor(true).map((c) => c.id)
+    for (const gone of ['quantity', 'rarity', 'edition', 'editionDate', 'finish', 'condition', 'collectorNumber']) expect(ids).not.toContain(gone)
+    expect(defaultColumnIds(true)).toEqual(expect.arrayContaining(['owned', 'proxy', 'allocated', 'short']))
+    expect(columnsFor(false).map((c) => c.id)).not.toContain('short')
+  })
+  it('keeps its own saved choice and defaults the phone column to Short', () => {
+    expect(parseColumnIds('["price","rarity","short"]', true)).toEqual(['name', 'short', 'price', 'rowOptions'])
+    expect(resolveMobileColumn(null, defaultColumnIds(true), true)).toBe('short')
+  })
+})
+
 describe('sorting the new columns', () => {
   const row = (name: string, extra: Partial<PrintingRowResponse>) => ({ cardName: name, quantity: 1, ...extra }) as PrintingRowResponse
   it('sorts by mana value and puts empty values last in both directions', () => {
     const rows = [row('A', { manaValue: null }), row('B', { manaValue: 5 }), row('C', { manaValue: 1 })]
     expect(sortPrintingRows(rows, 'manaValue', 'asc').map((r) => r.cardName)).toEqual(['C', 'B', 'A'])
     expect(sortPrintingRows(rows, 'manaValue', 'desc').map((r) => r.cardName)).toEqual(['B', 'C', 'A'])
+  })
+})
+
+describe('sorting roll up counts', () => {
+  const row = (name: string, extra: Partial<PrintingRowResponse>) => ({ cardName: name, quantity: 1, ...extra }) as PrintingRowResponse
+  it('sorts by short, owned and proxies', () => {
+    const rows = [row('A', { shortfall: 0, originalQty: 3, proxyQty: 0 }), row('B', { shortfall: 2, originalQty: 1, proxyQty: 2 })]
+    expect(sortPrintingRows(rows, 'shortfall', 'desc').map((r) => r.cardName)).toEqual(['B', 'A'])
+    expect(sortPrintingRows(rows, 'ownedCount', 'desc').map((r) => r.cardName)).toEqual(['A', 'B'])
+    expect(sortPrintingRows(rows, 'proxyCount', 'desc').map((r) => r.cardName)).toEqual(['B', 'A'])
+  })
+  it('counts proxies as short: demand minus real copies only', () => {
+    expect(shortfallOf(3, 1)).toBe(2)
+    expect(shortfallOf(1, 4)).toBe(0)
   })
 })
 

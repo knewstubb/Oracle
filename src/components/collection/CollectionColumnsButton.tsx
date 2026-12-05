@@ -3,15 +3,16 @@
 import { Columns3 } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { BAR_CONTROL_CLASS } from '@/components/collection/CollectionToolbar'
-import { COLUMNS, defaultColumnIds, type ColumnId } from '@/lib/collection-columns'
+import { columnsFor, defaultColumnIds, type ColumnId } from '@/lib/collection-columns'
 
 /** Pick which columns the list shows (a checkbox per column, like Archidekt). Name and Row options stay on. */
-export function CollectionColumnsButton({ selected, onChange }: { selected: readonly ColumnId[]; onChange: (ids: ColumnId[]) => void }) {
+export function CollectionColumnsButton({ selected, onChange, rollup = false }: { selected: readonly ColumnId[]; onChange: (ids: ColumnId[]) => void; rollup?: boolean }) {
+  const available = columnsFor(rollup)
   const toggle = (id: ColumnId) => {
     const next = new Set(selected)
     if (next.has(id)) next.delete(id)
     else next.add(id)
-    onChange(COLUMNS.filter((c) => c.required || next.has(c.id)).map((c) => c.id))
+    onChange(available.filter((c) => c.required || next.has(c.id)).map((c) => c.id))
   }
 
   return (
@@ -22,7 +23,7 @@ export function CollectionColumnsButton({ selected, onChange }: { selected: read
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-[70vh] w-64 gap-2 overflow-y-auto p-3">
         <ul className="flex flex-col" aria-label="Columns to show">
-          {COLUMNS.map((c) => (
+          {available.map((c) => (
             <li key={c.id}>
               <label className="flex min-h-7 cursor-pointer items-center gap-2 text-[length:var(--fs-sm)]">
                 <input
@@ -40,7 +41,7 @@ export function CollectionColumnsButton({ selected, onChange }: { selected: read
         </ul>
         <button
           type="button"
-          onClick={() => onChange(defaultColumnIds())}
+          onClick={() => onChange(defaultColumnIds(rollup))}
           className="self-start rounded-md px-1 text-[length:var(--fs-xs)] text-[var(--accent-primary-text)] hover:underline"
         >
           Reset to default

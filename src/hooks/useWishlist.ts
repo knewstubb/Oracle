@@ -4,7 +4,7 @@ import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-interface WishItem { id: number; card_name: string }
+export interface WishItem { id: number; card_name: string; deck_id?: number | null; deck_name?: string | null }
 
 /** Which cards are on the wishlist (by name), with add / remove. Shares the wishlist page's cache. */
 export function useWishlist() {
@@ -21,7 +21,7 @@ export function useWishlist() {
   }
   const done = () => qc.invalidateQueries({ queryKey: ['wishlist'] })
   const add = useMutation({
-    mutationFn: ({ cardName, deckId }: { cardName: string; deckId: number }) =>
+    mutationFn: ({ cardName, deckId }: { cardName: string; deckId: number | null }) =>
       fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ card_name: cardName, deck_id: deckId }] }) }),
     onSuccess: done,
   })
@@ -30,7 +30,7 @@ export function useWishlist() {
     onSuccess: done,
   })
   const has = useCallback((name: string) => byName.has(name.toLowerCase()), [byName])
-  const toggle = (cardName: string, deckId: number) => {
+  const toggle = (cardName: string, deckId: number | null) => {
     const ids = byName.get(cardName.toLowerCase())
     if (ids?.length) {
       remove.mutate(ids, { onSuccess: () => toast.success(`Removed ${cardName} from your wishlist`) })
@@ -38,5 +38,6 @@ export function useWishlist() {
       add.mutate({ cardName, deckId }, { onSuccess: () => toast.success(`Added ${cardName} to your wishlist`) })
     }
   }
-  return { has, toggle }
+  const entriesFor = (name: string) => (data?.items ?? []).filter((i) => i.card_name.toLowerCase() === name.toLowerCase())
+  return { has, toggle, entriesFor }
 }

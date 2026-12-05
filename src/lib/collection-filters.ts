@@ -19,6 +19,7 @@ export type PrintingSortField =
   | 'priceEur' | 'purchasePrice' | 'dateAdded' | 'castingCost' | 'manaValue' | 'types'
   | 'power' | 'toughness' | 'scryfallId'
   | 'artist' | 'loyalty' | 'dateUpdated' | 'labels'
+  | 'ownedCount' | 'proxyCount' | 'allocatedCount' | 'shortfall'
 
 /** Every printing sort key the API accepts (the column headers send these). */
 export const PRINTING_SORT_FIELDS: readonly PrintingSortField[] = [
@@ -26,6 +27,7 @@ export const PRINTING_SORT_FIELDS: readonly PrintingSortField[] = [
   'finish', 'editionCode', 'editionDate', 'collectorNumber', 'language', 'condition',
   'priceEur', 'purchasePrice', 'dateAdded', 'castingCost', 'manaValue', 'types',
   'power', 'toughness', 'scryfallId', 'artist', 'loyalty', 'dateUpdated', 'labels',
+  'ownedCount', 'proxyCount', 'allocatedCount', 'shortfall',
 ]
 
 /** Every status, in toolbar order. */
@@ -70,6 +72,10 @@ export const DEFAULT_PRINTING_SORT_DIRECTIONS: Record<PrintingSortField, SortDir
   loyalty: 'desc',
   dateUpdated: 'desc',
   labels: 'asc',
+  ownedCount: 'desc',
+  proxyCount: 'desc',
+  allocatedCount: 'desc',
+  shortfall: 'desc',
 }
 
 /* ─── Status ────────────────────────────────────────────────────────── */

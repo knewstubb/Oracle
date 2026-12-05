@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { PageHeaderProvider } from '@/contexts/PageHeaderContext'
+import { NewDeckProvider } from '@/contexts/NewDeckContext'
 import { useState } from 'react'
 import { useRefreshOnTabReturn } from '@/hooks/useRefreshOnTabReturn'
 
@@ -31,7 +32,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <RefreshOnTabReturn />
       <TooltipProvider>
         <PageHeaderProvider>
-          {children}
+          <NewDeckProvider>{children}</NewDeckProvider>
         </PageHeaderProvider>
       </TooltipProvider>
     </QueryClientProvider>

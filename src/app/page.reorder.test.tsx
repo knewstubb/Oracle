@@ -10,6 +10,7 @@ vi.mock('@/hooks/useLiveRefresh', async (orig) => {
   const actual = await orig<typeof import('@/hooks/useLiveRefresh')>()
   return { ...actual, useLiveUserRefresh: vi.fn(actual.useLiveUserRefresh) }
 })
+vi.mock('@/contexts/NewDeckContext', () => ({ useNewDeck: () => ({ openNewDeck: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 // Mock next/image

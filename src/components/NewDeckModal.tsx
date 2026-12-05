@@ -1,272 +1,37 @@
 'use client'
 
-import { useState, useRef } from 'react'
+/**
+ * The one New Deck dialog: name, format, commander (only for formats with a commander) and an optional bracket.
+ * Centred dialog on desktop, bottom sheet on phone. Opened from anywhere through useNewDeck().
+ */
+import { useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Loader2, PenLine, Crown, Search } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import { FORMAT_DEFINITIONS, getFormatConfig, type DeckFormat } from '@/lib/format-config'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { BottomSheet } from '@/components/layout/BottomSheet'
+import { FORMAT_OPTIONS, getFormatConfig, type DeckFormat } from '@/lib/format-config'
+import { BRACKETS, bracketLabel } from '@/lib/deck-bracket'
+import { cn } from '@/lib/utils'
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
+const FIELD_CLASS =
+  'h-9 w-full rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] px-2.5 text-[length:var(--fs-md)] text-foreground outline-none transition-colors placeholder:text-[var(--text-tertiary)] hover:bg-[rgba(255,255,255,0.06)] focus-visible:border-[var(--accent-primary)] focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)] md:text-[length:var(--fs-sm)]'
 
-interface NewDeckModalProps {
-  variant?: 'default' | 'primary'
+export interface CommanderPick {
+  name: string
+  scryfallId: string
+  colourIdentity: string
 }
 
-export function NewDeckModal({ variant = 'default' }: NewDeckModalProps) {
-  const [open, setOpen] = useState(false)
-  const [step, setStep] = useState<'format' | 'method' | 'details'>('format')
-  const [selectedFormat, setSelectedFormat] = useState<DeckFormat>('commander')
-  const [deckName, setDeckName] = useState('')
-  const [commanderName, setCommanderName] = useState('')
-  const [commanderScryfallId, setCommanderScryfallId] = useState('')
-  const [commanderCI, setCommanderCI] = useState('')
-
-  const router = useRouter()
-  const queryClient = useQueryClient()
-
-  const formatConfig = getFormatConfig(selectedFormat)
-
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/decks/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: deckName.trim(),
-          format: selectedFormat,
-          commanderName: formatConfig.hasCommander ? commanderName.trim() : undefined,
-          commanderScryfallId: formatConfig.hasCommander ? commanderScryfallId : undefined,
-          colourIdentity: formatConfig.hasCommander ? commanderCI : undefined,
-        }),
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err.error || 'Failed to create deck')
-      }
-      return res.json() as Promise<{ deckId: number }>
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['decks'] })
-      toast.success(`Created "${deckName}"`)
-      setOpen(false)
-      resetState()
-      router.push(`/decks/${data.deckId}`)
-    },
-    onError: (err) => toast.error(err.message),
-  })
-
-  function resetState() {
-    setStep('format')
-    setSelectedFormat('commander')
-    setDeckName('')
-    setCommanderName('')
-    setCommanderScryfallId('')
-    setCommanderCI('')
-  }
-
-  function handleFormatSelect(format: DeckFormat) {
-    setSelectedFormat(format)
-    setStep('method')
-  }
-
-  function handleCreate() {
-    if (!deckName.trim()) {
-      toast.error('Please enter a deck name')
-      return
-    }
-    if (formatConfig.hasCommander && !commanderName.trim()) {
-      toast.error('Please enter a commander name')
-      return
-    }
-    createMutation.mutate()
-  }
-
-  return (
-    <>
-      <Button 
-        onClick={() => setOpen(true)} 
-        className="gap-2"
-        variant={variant === 'primary' ? 'default' : 'outline'}
-        style={variant === 'primary' ? { backgroundColor: 'var(--accent-primary)' } : undefined}
-      >
-        <Plus className="size-4" aria-hidden="true" />
-        New Deck
-      </Button>
-
-      <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) { setOpen(false); resetState() } else { setOpen(true) } }}>
-        <DialogContent className="sm:max-w-md">
-          {/* ─── Step 1: Format Selection ─── */}
-          {step === 'format' && (
-            <>
-              <DialogHeader>
-                <DialogTitle>New deck</DialogTitle>
-                <DialogDescription>What format is this deck?</DialogDescription>
-              </DialogHeader>
-
-              <div className="flex flex-col gap-4 py-2">
-                {/* Commander — Primary/Featured Option */}
-                <button
-                  type="button"
-                  onClick={() => handleFormatSelect('commander')}
-                  className="flex items-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary-bg)]"
-                >
-                  <Crown className="size-5 text-[var(--text-tertiary)]" aria-hidden="true" />
-                  <div>
-                    <span className="block text-[length:var(--fs-md)] font-medium text-[var(--text-primary)]">
-                      Commander
-                    </span>
-                    <span className="text-[length:var(--fs-sm)] text-[var(--text-tertiary)]">
-                      100 cards · singleton
-                    </span>
-                  </div>
-                </button>
-
-                {/* Other Formats — Secondary List */}
-                <div>
-                  <span className="block text-[length:var(--fs-xs)] font-medium uppercase tracking-wide text-[var(--text-tertiary)] mb-2">
-                    Other formats
-                  </span>
-                  <div className="flex flex-col divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)]">
-                    {(['standard', 'modern', 'legacy', 'vintage', 'pioneer', 'pauper', 'cube', 'casual'] as DeckFormat[]).map(formatId => {
-                      const config = FORMAT_DEFINITIONS[formatId]
-                      return (
-                        <button
-                          key={formatId}
-                          type="button"
-                          onClick={() => handleFormatSelect(formatId)}
-                          className="flex items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-[rgba(255,255,255,0.03)] first:rounded-t-lg last:rounded-b-lg"
-                        >
-                          <span className="text-[length:var(--fs-md)] text-[var(--text-primary)]">
-                            {config.label}
-                          </span>
-                          <span className="text-[length:var(--fs-sm)] text-[var(--text-tertiary)]">
-                            {config.deckSize ? `${config.deckSize} cards` : 'no size limit'}
-                            {config.singleton ? ' · singleton' : ''}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* ─── Step 2: Method Selection (Commander) ─── */}
-          {step === 'method' && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{formatConfig.label} deck</DialogTitle>
-                <DialogDescription>How do you want to build it?</DialogDescription>
-              </DialogHeader>
-
-              <div className="flex flex-col gap-3 py-2">
-                {/* I know my commander — with embedded search */}
-                <div className="rounded-lg border border-[var(--border-default)] px-4 py-4">
-                  <div className="flex items-center gap-3 mb-3">
-                    <PenLine className="size-5 shrink-0 text-[var(--text-secondary)]" />
-                    <span className="text-[length:var(--fs-md)] font-medium text-[var(--text-primary)]">
-                      I know my commander
-                    </span>
-                  </div>
-                  <MethodCommanderSearch
-                    onSelect={(name, scryfallId, colorIdentity) => {
-                      setCommanderName(name)
-                      setCommanderScryfallId(scryfallId)
-                      setCommanderCI(colorIdentity)
-                      setStep('details')
-                    }}
-                  />
-                </div>
-
-              </div>
-
-              <DialogFooter>
-                <Button variant="outline" size="sm" onClick={() => setStep('format')}>
-                  Back
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-
-          {/* ─── Step 3: Deck Details (Manual) ─── */}
-          {step === 'details' && (
-            <>
-              <DialogHeader>
-                <DialogTitle>Deck details</DialogTitle>
-                <DialogDescription>
-                  {formatConfig.label} · Manual
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="flex flex-col gap-4 py-2">
-                <div>
-                  <label className="block text-[length:var(--fs-sm)] text-[var(--text-secondary)] mb-1">
-                    Deck name
-                  </label>
-                  <Input
-                    value={deckName}
-                    onChange={(e) => setDeckName(e.target.value)}
-                    placeholder="e.g. Muldrotha Graveyard Value"
-                    autoFocus
-                    onKeyDown={(e) => { if (e.key === 'Enter') handleCreate() }}
-                  />
-                </div>
-
-                {formatConfig.hasCommander && (
-                  <div>
-                    <label className="block text-[length:var(--fs-sm)] text-[var(--text-secondary)] mb-1">
-                      Commander
-                    </label>
-                    <CommanderAutocomplete
-                      value={commanderName}
-                      onChange={(name, scryfallId, colorIdentity) => {
-                        setCommanderName(name)
-                        setCommanderScryfallId(scryfallId)
-                        setCommanderCI(colorIdentity)
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <DialogFooter>
-                <Button variant="outline" size="sm" onClick={() => setStep('method')}>
-                  Back
-                </Button>
-                <Button
-                  onClick={handleCreate}
-                  disabled={createMutation.isPending}
-                >
-                  {createMutation.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-                  {createMutation.isPending ? 'Creating...' : 'Create Deck'}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
-  )
+export interface NewDeckValues {
+  name: string
+  format: DeckFormat
+  commander: CommanderPick | null
+  bracket: number | null
 }
-
-
-// ---------------------------------------------------------------------------
-// MethodCommanderSearch — Search input with dropdown for step 2
-// ---------------------------------------------------------------------------
 
 interface CommanderResult {
   name: string
@@ -275,281 +40,281 @@ interface CommanderResult {
   imageUri: string | null
 }
 
-function MethodCommanderSearch({
-  onSelect,
-}: {
-  onSelect: (name: string, scryfallId: string, colorIdentity: string) => void
-}) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<CommanderResult[]>([])
-  const [isOpen, setIsOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
-  const [selectedIndex, setSelectedIndex] = useState(-1)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  function handleInputChange(input: string) {
-    setQuery(input)
-    setSelectedIndex(-1)
-
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-
-    if (input.trim().length < 2) {
-      setResults([])
-      setIsOpen(false)
-      return
-    }
-
-    debounceRef.current = setTimeout(async () => {
-      setIsLoading(true)
-      try {
-        const res = await fetch(`/api/scryfall/commanders?q=${encodeURIComponent(input.trim())}`)
-        if (res.ok) {
-          const data: CommanderResult[] = await res.json()
-          setResults(data)
-          setIsOpen(data.length > 0)
-        }
-      } catch {
-        setResults([])
-      }
-      setIsLoading(false)
-    }, 250)
+/** Creates the deck, then saves the bracket on it when one was chosen. Returns the new deck's id. */
+export async function createDeck(values: NewDeckValues): Promise<{ deckId: number; bracketError: string | null }> {
+  const hasCommander = getFormatConfig(values.format).hasCommander
+  const res = await fetch('/api/decks/create', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: values.name.trim(),
+      format: values.format,
+      commanderName: hasCommander ? values.commander?.name : undefined,
+      commanderScryfallId: hasCommander ? values.commander?.scryfallId : undefined,
+      colourIdentity: hasCommander ? values.commander?.colourIdentity : undefined,
+    }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.error || 'Failed to create deck')
   }
-
-  function handleSelect(result: CommanderResult) {
-    onSelect(result.name, result.scryfallId, result.colorIdentity.join(','))
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (!isOpen || results.length === 0) return
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setSelectedIndex(prev => Math.min(prev + 1, results.length - 1))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setSelectedIndex(prev => Math.max(prev - 1, 0))
-    } else if (e.key === 'Enter' && selectedIndex >= 0) {
-      e.preventDefault()
-      handleSelect(results[selectedIndex])
-    } else if (e.key === 'Escape') {
-      setIsOpen(false)
+  const { deckId } = (await res.json()) as { deckId: number }
+  let bracketError: string | null = null
+  if (hasCommander && values.bracket !== null) {
+    try {
+      const r = await fetch(`/api/decks/${deckId}/strategy-window`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bracket: values.bracket }),
+      })
+      if (!r.ok) bracketError = (await r.json().catch(() => ({}))).error || "The bracket couldn't be saved."
+    } catch {
+      bracketError = "The bracket couldn't be saved."
     }
   }
+  return { deckId, bracketError }
+}
 
+function subscribeDesktop(cb: () => void) {
+  const mq = window.matchMedia('(min-width: 768px)')
+  mq.addEventListener('change', cb)
+  return () => mq.removeEventListener('change', cb)
+}
+
+export function NewDeckModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia('(min-width: 768px)').matches,
+    () => true
+  )
+  const formId = useId()
+
+  const mutation = useMutation({
+    mutationFn: createDeck,
+    onSuccess: ({ deckId, bracketError }, values) => {
+      queryClient.invalidateQueries({ queryKey: ['decks'] })
+      toast.success(`Created "${values.name.trim()}"`)
+      if (bracketError) toast.warning(`Deck created, but ${bracketError}`)
+      onOpenChange(false)
+      router.push(`/decks/${deckId}`)
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  const footer = (
+    <div className="flex justify-end gap-2">
+      <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => onOpenChange(false)}>
+        Cancel
+      </Button>
+      <Button type="submit" form={formId} disabled={mutation.isPending} className="max-md:min-h-11">
+        {mutation.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+        Create deck
+      </Button>
+    </div>
+  )
+  const form = <NewDeckForm formId={formId} pending={mutation.isPending} onCreate={(v) => mutation.mutate(v)} />
+
+  if (!isDesktop) {
+    return (
+      <BottomSheet open={open} onOpenChange={onOpenChange} title="New deck" footer={footer}>
+        {form}
+      </BottomSheet>
+    )
+  }
   return (
-    <div className="relative">
-      <div className="relative">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-tertiary)]" />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => handleInputChange(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onFocus={() => { if (results.length > 0) setIsOpen(true) }}
-          onBlur={() => { setTimeout(() => setIsOpen(false), 200) }}
-          placeholder="Search commanders"
-          className="h-9 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] pl-9 pr-3 py-1 text-[length:var(--fs-md)] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-primary)] focus:ring-1 focus:ring-[var(--accent-primary)]"
-          role="combobox"
-          aria-expanded={isOpen}
-          aria-autocomplete="list"
-          aria-controls="method-commander-results"
-        />
-        {isLoading && (
-          <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
-            <Loader2 className="size-3.5 animate-spin text-[var(--text-tertiary)]" />
-          </div>
-        )}
-      </div>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>New deck</DialogTitle>
+        </DialogHeader>
+        {form}
+        <DialogFooter className="!mx-0 !mb-0 !rounded-b-xl">{footer}</DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
-      {/* Dropdown results */}
-      {isOpen && results.length > 0 && (
-        <div
-          id="method-commander-results"
-          role="listbox"
-          className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[240px] overflow-y-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-lg"
-        >
-          {results.map((result, idx) => (
-            <button
-              key={result.scryfallId}
-              type="button"
-              role="option"
-              aria-selected={idx === selectedIndex}
-              onClick={() => handleSelect(result)}
-              className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${
-                idx === selectedIndex ? 'bg-[var(--accent-primary-bg)]' : 'hover:bg-[rgba(255,255,255,0.03)]'
-              }`}
-            >
-              {/* Card art thumbnail */}
-              {result.imageUri && (
-                <img
-                  src={result.imageUri}
-                  alt=""
-                  className="size-8 rounded object-cover"
-                  loading="lazy"
-                />
-              )}
-              <div className="min-w-0 flex-1">
-                <span className="block truncate text-[length:var(--fs-sm)] font-medium text-[var(--text-primary)]">
-                  {result.name}
-                </span>
-                <span className="text-[length:var(--fs-xs)] text-[var(--text-tertiary)]">
-                  {result.colorIdentity.length > 0 ? result.colorIdentity.join('') : 'Colorless'}
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
+function Field({ label, htmlFor, optional, children }: { label: string; htmlFor: string; optional?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="text-[length:var(--fs-xs)] font-medium text-muted-foreground">
+        {label}
+        {optional && <span className="font-normal text-[var(--text-tertiary)]"> (optional)</span>}
+      </label>
+      {children}
     </div>
   )
 }
 
+function NewDeckForm({ formId, pending, onCreate }: { formId: string; pending: boolean; onCreate: (v: NewDeckValues) => void }) {
+  const [name, setName] = useState('')
+  const [format, setFormat] = useState<DeckFormat>('commander')
+  const [commander, setCommander] = useState<CommanderPick | null>(null)
+  const [bracket, setBracket] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const uid = useId()
+  const hasCommander = getFormatConfig(format).hasCommander
 
-// ---------------------------------------------------------------------------
-// CommanderAutocomplete — debounced Scryfall search for valid commanders
-// ---------------------------------------------------------------------------
-
-interface CommanderResult {
-  name: string
-  scryfallId: string
-  colorIdentity: string[]
-  imageUri: string | null
-}
-
-function CommanderAutocomplete({
-  value,
-  onChange,
-}: {
-  value: string
-  onChange: (name: string, scryfallId: string, colorIdentity: string) => void
-}) {
-  const [query, setQuery] = useState(value)
-  const [results, setResults] = useState<CommanderResult[]>([])
-  const [isOpen, setIsOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
-  const [selectedIndex, setSelectedIndex] = useState(-1)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  // Sync external value changes (adjust state during render rather than in an effect)
-  const [prevValue, setPrevValue] = useState(value)
-  if (value !== prevValue) {
-    setPrevValue(value)
-    setQuery(value)
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (pending) return
+    if (!name.trim()) return setError('Enter a deck name.')
+    if (hasCommander && !commander) return setError('Pick a commander from the list.')
+    setError(null)
+    onCreate({ name, format, commander: hasCommander ? commander : null, bracket: hasCommander ? bracket : null })
   }
 
-  function handleInputChange(input: string) {
+  return (
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-3 py-1" noValidate>
+      <Field label="Name" htmlFor={`${uid}-name`}>
+        <Input
+          id={`${uid}-name`}
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Deck name"
+          maxLength={120}
+          autoComplete="off"
+          aria-required="true"
+          className={cn(FIELD_CLASS, 'dark:bg-[rgba(255,255,255,0.04)]')}
+        />
+      </Field>
+      <Field label="Format" htmlFor={`${uid}-format`}>
+        <select id={`${uid}-format`} value={format} onChange={(e) => setFormat(e.target.value as DeckFormat)} className={FIELD_CLASS}>
+          {FORMAT_OPTIONS.map((f) => (
+            <option key={f.value} value={f.value}>{f.label}</option>
+          ))}
+        </select>
+      </Field>
+      {hasCommander && (
+        <>
+          <Field label="Commander" htmlFor={`${uid}-commander`}>
+            <CommanderSearch id={`${uid}-commander`} picked={commander} onPick={setCommander} />
+          </Field>
+          <Field label="Bracket" htmlFor={`${uid}-bracket`} optional>
+            <select
+              id={`${uid}-bracket`}
+              value={bracket ?? ''}
+              onChange={(e) => setBracket(e.target.value === '' ? null : Number(e.target.value))}
+              className={FIELD_CLASS}
+            >
+              <option value="">None</option>
+              {BRACKETS.map((b) => (
+                <option key={b.number} value={b.number}>{bracketLabel(b.number)}</option>
+              ))}
+            </select>
+          </Field>
+        </>
+      )}
+      {error && <p role="alert" className="text-[length:var(--fs-sm)] text-destructive">{error}</p>}
+    </form>
+  )
+}
+
+/** Searchable commander name box (legal commanders only). Keyboard: arrows move, Enter picks, Esc closes the list. */
+function CommanderSearch({ id, picked, onPick }: { id: string; picked: CommanderPick | null; onPick: (c: CommanderPick | null) => void }) {
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<CommanderResult[]>([])
+  const [loading, setLoading] = useState(false)
+  const [active, setActive] = useState(-1)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const latest = useRef('')
+  const listId = `${id}-list`
+  const open = results.length > 0
+
+  function change(input: string) {
     setQuery(input)
-    setSelectedIndex(-1)
-
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-
+    setActive(-1)
+    if (picked) onPick(null)
+    if (timer.current) clearTimeout(timer.current)
+    latest.current = input.trim()
     if (input.trim().length < 2) {
       setResults([])
-      setIsOpen(false)
+      setLoading(false)
       return
     }
-
-    debounceRef.current = setTimeout(async () => {
-      setIsLoading(true)
+    setLoading(true)
+    timer.current = setTimeout(async () => {
+      const q = input.trim()
       try {
-        const res = await fetch(`/api/scryfall/commanders?q=${encodeURIComponent(input.trim())}`)
-        if (res.ok) {
-          const data: CommanderResult[] = await res.json()
-          setResults(data)
-          setIsOpen(data.length > 0)
-        }
+        const res = await fetch(`/api/scryfall/commanders?q=${encodeURIComponent(q)}`)
+        const data: CommanderResult[] = res.ok ? await res.json() : []
+        if (latest.current === q) setResults(data)
       } catch {
-        setResults([])
+        if (latest.current === q) setResults([])
       }
-      setIsLoading(false)
+      if (latest.current === q) setLoading(false)
     }, 250)
   }
 
-  function handleSelect(result: CommanderResult) {
-    setQuery(result.name)
-    setIsOpen(false)
+  function choose(r: CommanderResult) {
+    setQuery(r.name)
     setResults([])
-    onChange(result.name, result.scryfallId, result.colorIdentity.join(','))
+    setActive(-1)
+    latest.current = ''
+    onPick({ name: r.name, scryfallId: r.scryfallId, colourIdentity: r.colorIdentity.join('') })
   }
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (!isOpen || results.length === 0) return
-
+  function keyDown(e: React.KeyboardEvent) {
+    if (!open) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setSelectedIndex(prev => Math.min(prev + 1, results.length - 1))
+      setActive((i) => Math.min(i + 1, results.length - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setSelectedIndex(prev => Math.max(prev - 1, 0))
-    } else if (e.key === 'Enter' && selectedIndex >= 0) {
+      setActive((i) => Math.max(i - 1, 0))
+    } else if (e.key === 'Enter' && active >= 0) {
       e.preventDefault()
-      handleSelect(results[selectedIndex])
+      choose(results[active])
     } else if (e.key === 'Escape') {
-      setIsOpen(false)
+      e.stopPropagation()
+      setResults([])
     }
   }
 
   return (
-    <div ref={containerRef} className="relative">
-      <input
-        type="text"
-        value={query}
-        onChange={(e) => handleInputChange(e.target.value)}
-        onKeyDown={handleKeyDown}
-        onFocus={() => { if (results.length > 0) setIsOpen(true) }}
-        onBlur={() => { setTimeout(() => setIsOpen(false), 200) }}
-        placeholder="Search for a commander..."
-        className="h-8 w-full rounded-lg border border-[var(--border-default)] bg-transparent px-2.5 py-1 text-[length:var(--fs-md)] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-primary)] focus:ring-1 focus:ring-[var(--accent-primary)]"
-        role="combobox"
-        aria-expanded={isOpen}
-        aria-autocomplete="list"
-        aria-controls="commander-results"
-      />
-      {isLoading && (
-        <div className="absolute right-2 top-1/2 -translate-y-1/2">
-          <Loader2 className="size-3.5 animate-spin text-[var(--text-tertiary)]" />
-        </div>
-      )}
-
-      {/* Dropdown results */}
-      {isOpen && results.length > 0 && (
-        <div
-          id="commander-results"
-          role="listbox"
-          className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[240px] overflow-y-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-lg"
-        >
-          {results.map((result, idx) => (
-            <button
-              key={result.scryfallId}
-              type="button"
+    <div className="flex flex-col gap-1">
+      <div className="relative">
+        <input
+          id={id}
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={active >= 0 ? `${id}-opt-${active}` : undefined}
+          aria-required="true"
+          autoComplete="off"
+          value={query}
+          onChange={(e) => change(e.target.value)}
+          onKeyDown={keyDown}
+          placeholder="Search for a commander"
+          className={FIELD_CLASS}
+        />
+        {loading && <Loader2 className="absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 animate-spin text-[var(--text-tertiary)]" aria-hidden="true" />}
+      </div>
+      {open && (
+        <ul id={listId} role="listbox" className="max-h-48 overflow-y-auto rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[var(--bg-surface)]">
+          {results.map((r, i) => (
+            <li
+              key={r.scryfallId}
+              id={`${id}-opt-${i}`}
               role="option"
-              aria-selected={idx === selectedIndex}
-              onClick={() => handleSelect(result)}
-              className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${
-                idx === selectedIndex ? 'bg-[var(--accent-primary-bg)]' : 'hover:bg-[rgba(255,255,255,0.03)]'
-              }`}
-            >
-              {/* Card art thumbnail */}
-              {result.imageUri && (
-                <img
-                  src={result.imageUri}
-                  alt=""
-                  className="size-8 rounded object-cover"
-                  loading="lazy"
-                />
+              aria-selected={i === active}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => choose(r)}
+              className={cn(
+                'flex min-h-9 cursor-pointer items-center justify-between gap-3 px-2.5 py-1.5 text-[length:var(--fs-sm)] max-md:min-h-11',
+                i === active ? 'bg-[var(--accent-primary-bg)]' : 'hover:bg-[rgba(255,255,255,0.05)]'
               )}
-              <div className="min-w-0 flex-1">
-                <span className="block truncate text-[length:var(--fs-sm)] font-medium text-[var(--text-primary)]">
-                  {result.name}
-                </span>
-                <span className="text-[length:var(--fs-xs)] text-[var(--text-tertiary)]">
-                  {result.colorIdentity.length > 0 ? result.colorIdentity.join('') : 'Colorless'}
-                </span>
-              </div>
-            </button>
+            >
+              <span className="min-w-0 truncate text-foreground">{r.name}</span>
+              <span className="shrink-0 text-[length:var(--fs-xs)] text-[var(--text-tertiary)]">{r.colorIdentity.join('') || 'Colorless'}</span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   )

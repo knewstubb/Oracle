@@ -6,20 +6,28 @@ let mockPath = '/'
 vi.mock('next/navigation', () => ({ usePathname: () => mockPath }))
 vi.mock('@/app/actions/auth', () => ({ logout: vi.fn() }))
 vi.mock('@/components/CardDataLastUpdate', () => ({ CardDataLastUpdate: () => null }))
+const openNewDeck = vi.fn()
+vi.mock('@/contexts/NewDeckContext', () => ({ useNewDeck: () => ({ openNewDeck }) }))
 
 import { AppNav, AppTabBar, isNavItemActive } from './AppNav'
 
 describe('isNavItemActive', () => {
-  it('treats deck pages as Decks but New Deck as its own item', () => {
+  it('treats deck pages as Decks', () => {
     expect(isNavItemActive('/decks/abc', '/')).toBe(true)
-    expect(isNavItemActive('/decks/new', '/')).toBe(false)
-    expect(isNavItemActive('/decks/new', '/decks/new')).toBe(true)
     expect(isNavItemActive('/collection/x', '/collection')).toBe(true)
     expect(isNavItemActive('/storage', '/')).toBe(false)
   })
 })
 
 describe('AppNav', () => {
+  it('the rail + opens the New Deck modal instead of navigating', async () => {
+    mockPath = '/'
+    openNewDeck.mockClear()
+    render(<AppNav />)
+    await userEvent.click(screen.getByRole('button', { name: 'New Deck' }))
+    expect(openNewDeck).toHaveBeenCalledTimes(1)
+  })
+
   it('labels every destination and marks the active one', () => {
     mockPath = '/collection'
     render(<AppNav />)
@@ -62,10 +70,12 @@ describe('phone top bar', () => {
 })
 
 describe('AppTabBar', () => {
-  it('shows the phone bar with More', () => {
+  it('shows the phone bar with More; the + opens the New Deck modal', async () => {
     mockPath = '/'
+    openNewDeck.mockClear()
     render(<AppTabBar />)
     expect(screen.getByLabelText('More')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'New Deck', hidden: true })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'New Deck', hidden: true }))
+    expect(openNewDeck).toHaveBeenCalledTimes(1)
   })
 })

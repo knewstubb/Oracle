@@ -27,6 +27,7 @@ import {
 import { logout } from '@/app/actions/auth'
 import { CardDataLastUpdate } from '@/components/CardDataLastUpdate'
 import { OVERLAY_BACKDROP } from '@/lib/overlay-classes'
+import { useNewDeck } from '@/contexts/NewDeckContext'
 
 interface NavItem {
   label: string
@@ -40,7 +41,6 @@ const WISHLIST: NavItem = { label: 'Wishlist', href: '/wishlist', icon: Heart }
 const CARD_MANAGEMENT: NavItem = { label: 'Card Management', href: '/allocation', icon: Target }
 const PICKLIST: NavItem = { label: 'Picklist', href: '/picklist', icon: ListChecks }
 const RECONCILE: NavItem = { label: 'Reconcile', href: '/reconcile', icon: ArrowLeftRight }
-const NEW_DECK: NavItem = { label: 'New Deck', href: '/decks/new', icon: Plus }
 const SETTINGS: NavItem = { label: 'Settings', href: '/settings', icon: Settings }
 
 const primaryItems = [DECKS, COLLECTION, WISHLIST]
@@ -53,7 +53,7 @@ function isAuthPath(pathname: string) {
 }
 
 export function isNavItemActive(pathname: string, href: string) {
-  if (href === '/') return pathname === '/' || (pathname.startsWith('/decks/') && !pathname.startsWith('/decks/new'))
+  if (href === '/') return pathname === '/' || pathname.startsWith('/decks/')
   return pathname === href || pathname.startsWith(href + '/')
 }
 
@@ -77,7 +77,7 @@ function Tip({ children }: { children: React.ReactNode }) {
   )
 }
 
-function RailLink({ item, pathname, accent }: { item: NavItem; pathname: string; accent?: boolean }) {
+function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const active = isNavItemActive(pathname, item.href)
   const Icon = item.icon
   return (
@@ -87,9 +87,7 @@ function RailLink({ item, pathname, accent }: { item: NavItem; pathname: string;
       aria-current={active ? 'page' : undefined}
       className={cn(
         iconBtn,
-        active && activeBtn,
-        accent && 'mt-1 bg-primary text-primary-foreground hover:bg-primary/85 hover:text-primary-foreground',
-        accent && active && 'before:hidden ring-2 ring-primary/50'
+        active && activeBtn
       )}
     >
       <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} aria-hidden="true" />
@@ -101,6 +99,7 @@ function RailLink({ item, pathname, accent }: { item: NavItem; pathname: string;
 /** Desktop: slim icon bar on the left. Phone: only a safe-area spacer (navigation is in AppTabBar). */
 export function AppNav() {
   const pathname = usePathname()
+  const { openNewDeck } = useNewDeck()
   if (isAuthPath(pathname)) return null
 
   return (
@@ -123,7 +122,16 @@ export function AppNav() {
         {toolItems.map((item) => (
           <RailLink key={item.href} item={item} pathname={pathname} />
         ))}
-        <RailLink item={NEW_DECK} pathname={pathname} accent />
+        <button
+          type="button"
+          onClick={openNewDeck}
+          aria-label="New Deck"
+          aria-haspopup="dialog"
+          className={cn(iconBtn, 'mt-1 bg-primary text-primary-foreground hover:bg-primary/85 hover:text-primary-foreground')}
+        >
+          <Plus className="h-[22px] w-[22px]" strokeWidth={1.6} aria-hidden="true" />
+          <Tip>New Deck</Tip>
+        </button>
         <div className="flex-1" />
         <button type="button" onClick={openSearch} aria-label="Search" className={iconBtn}>
           <Search className="h-[22px] w-[22px]" strokeWidth={1.6} aria-hidden="true" />
@@ -165,7 +173,7 @@ export function AppNav() {
   )
 }
 
-function TabLink({ item, pathname, accent }: { item: NavItem; pathname: string; accent?: boolean }) {
+function TabLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const active = isNavItemActive(pathname, item.href)
   const Icon = item.icon
   return (
@@ -175,9 +183,7 @@ function TabLink({ item, pathname, accent }: { item: NavItem; pathname: string; 
       aria-current={active ? 'page' : undefined}
       className={cn(
         'relative flex h-11 w-14 items-center justify-center rounded-lg text-muted-foreground transition-colors focus-visible:outline-2 focus-visible:outline-primary',
-        active && !accent && 'bg-primary/15 text-primary before:absolute before:inset-x-3.5 before:-top-[9px] before:h-[3px] before:rounded-b-[3px] before:bg-primary',
-        accent && 'w-11 rounded-full bg-primary text-primary-foreground',
-        accent && active && 'ring-2 ring-primary/50'
+        active && 'bg-primary/15 text-primary before:absolute before:inset-x-3.5 before:-top-[9px] before:h-[3px] before:rounded-b-[3px] before:bg-primary',
       )}
     >
       <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} aria-hidden="true" />
@@ -188,6 +194,7 @@ function TabLink({ item, pathname, accent }: { item: NavItem; pathname: string; 
 /** Phone only: bottom icon bar plus a "More" sheet for the remaining destinations. */
 export function AppTabBar() {
   const pathname = usePathname()
+  const { openNewDeck } = useNewDeck()
   const [moreOpen, setMoreOpen] = useState(false)
 
   // Close the sheet on navigation (adjusted during render, same commit).
@@ -222,7 +229,15 @@ export function AppTabBar() {
       >
         <TabLink item={DECKS} pathname={pathname} />
         <TabLink item={COLLECTION} pathname={pathname} />
-        <TabLink item={NEW_DECK} pathname={pathname} accent />
+        <button
+          type="button"
+          onClick={openNewDeck}
+          aria-label="New Deck"
+          aria-haspopup="dialog"
+          className="relative flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          <Plus className="h-[22px] w-[22px]" strokeWidth={1.6} aria-hidden="true" />
+        </button>
         <TabLink item={WISHLIST} pathname={pathname} />
         <button
           type="button"

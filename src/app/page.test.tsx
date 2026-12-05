@@ -10,6 +10,8 @@ vi.mock('@/hooks/useLiveRefresh', async (orig) => {
   const actual = await orig<typeof import('@/hooks/useLiveRefresh')>()
   return { ...actual, useLiveUserRefresh: vi.fn(actual.useLiveUserRefresh) }
 })
+const openNewDeck = vi.fn()
+vi.mock('@/contexts/NewDeckContext', () => ({ useNewDeck: () => ({ openNewDeck }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 // Mock next/image
@@ -237,13 +239,14 @@ describe('DashboardPage', () => {
     })
   })
 
-  it('puts New deck (link) and Import deck in the desktop top bar, not the rail', async () => {
+  it('puts New deck (opens the modal) and Import deck in the desktop top bar, not the rail', async () => {
     mockDecks(makeDecks(1))
 
     render(<DashboardPage />, { wrapper: createWrapper() })
 
     const bar = await screen.findByTestId('decks-bar-actions')
-    expect(within(bar).getByRole('button', { name: /New deck/ })).toHaveAttribute('href', '/decks/new')
+    fireEvent.click(within(bar).getByRole('button', { name: /New deck/ }))
+    expect(openNewDeck).toHaveBeenCalledTimes(1)
     expect(within(bar).getByRole('button', { name: /Import deck/ })).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Deck groups' })).queryByRole('button', { name: /Import deck/ })).toBeNull()
   })

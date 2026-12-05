@@ -3,13 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveUserRefresh } from '@/hooks/useLiveRefresh'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import Link from 'next/link'
 import { AlertCircle, ChevronDown, ChevronRight, Loader2, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DeckImportButton } from '@/components/DeckImportButton'
-import { NewDeckModal } from '@/components/NewDeckModal'
+import { useNewDeck } from '@/contexts/NewDeckContext'
 import { CollectionImportButton, CollectionImportDialogHost } from '@/components/collection/CollectionImportButton'
 import { DeckTile, StatusIcon, STATUS_BADGE } from '@/components/DeckTile'
 import { DecksRail } from '@/components/decks/DecksRail'
@@ -181,7 +180,7 @@ export default function DashboardPage() {
                   Start building your first deck
                 </p>
                 <div className="flex flex-col sm:flex-row items-center gap-4">
-                  <NewDeckModal variant="primary" />
+                  <NewDeckButton variant="primary" />
                   <DeckImportButton variant="secondary" />
                 </div>
               </>
@@ -202,7 +201,7 @@ export default function DashboardPage() {
                   Import from Archidekt, Moxfield or ManaBox
                 </p>
                 <div className="mt-6 flex items-center gap-4 text-[length:var(--fs-sm)] text-muted-foreground">
-                  <NewDeckModal />
+                  <NewDeckButton />
                 </div>
               </>
             )}
@@ -240,7 +239,7 @@ export default function DashboardPage() {
           actions={(
             <>
               <DeckImportButton />
-              <NewDeckModal />
+              <NewDeckButton />
               <CollectionImportDialogHost />
             </>
           )}
@@ -253,6 +252,17 @@ export default function DashboardPage() {
 // ═══════════════════════════════════════════════════════════════════════════════
 // Decks Section (grouped grid)
 // ═══════════════════════════════════════════════════════════════════════════════
+
+/** Opens the shared New Deck modal (mounted in the app layout). */
+function NewDeckButton({ variant = 'default', size, label = 'New Deck' }: { variant?: 'default' | 'primary'; size?: 'sm'; label?: string }) {
+  const { openNewDeck } = useNewDeck()
+  return (
+    <Button type="button" size={size} variant={variant === 'primary' ? 'default' : 'outline'} className="gap-2" onClick={openNewDeck} aria-haspopup="dialog">
+      <Plus className="size-4" aria-hidden="true" />
+      {label}
+    </Button>
+  )
+}
 
 function DecksSection({ decks, folders, actions }: { decks: Deck[]; folders: DeckFolder[]; actions?: React.ReactNode }) {
   const [savedGroup, setSavedGroup] = useState<DeckGroup>(() => {
@@ -511,10 +521,7 @@ function DecksSection({ decks, folders, actions }: { decks: Deck[]; folders: Dec
           <option value="status">Group: Status</option>
         </select>
         <div className="flex shrink-0 items-center gap-2 whitespace-nowrap" data-testid="decks-bar-actions">
-          <Button size="sm" nativeButton={false} render={<Link href="/decks/new" />}>
-            <Plus className="size-4" aria-hidden="true" />
-            New deck
-          </Button>
+          <NewDeckButton size="sm" label="New deck" variant="primary" />
           <DeckImportButton variant="secondary" className="h-7 px-2.5 text-[length:var(--fs-sm)]" />
           <CollectionImportDialogHost />
         </div>

@@ -7,6 +7,7 @@ import { avgManaValue, curvePanel, manaCurveBuckets, type RailCard } from '@/lib
 import { FOCUS_RING } from '@/components/deck-strategy/focus'
 import { cn } from '@/lib/utils'
 import { RailSection } from './RailSection'
+import { RailViewLink } from './RailNavLinks'
 
 const MVS = [1, 2, 3, 4, 5, 6, 7]
 const mvLabel = (mv: number) => (mv === 7 ? '7+' : String(mv))
@@ -17,7 +18,7 @@ export const CURVE_MIN_BAR_PX = 2
 export const curveBarHeight = (count: number, tallest: number) => (count <= 0 || tallest <= 0 ? 0 : Math.max(CURVE_MIN_BAR_PX, (count / tallest) * CURVE_MAX_BAR_PX))
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-export function RailCurve({ cards }: { cards: RailCard[] }) {
+export function RailCurve({ cards, deckId, analysisActive }: { cards: RailCard[]; deckId?: number; analysisActive?: boolean }) {
   const [selected, setSelected] = useState<number | null>(null)
   const { buckets } = manaCurveBuckets(cards)
   const avg = avgManaValue(cards)
@@ -80,6 +81,11 @@ export function RailCurve({ cards }: { cards: RailCard[] }) {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {deckId !== undefined && (
+        <div className="flex justify-end" data-testid="curve-analysis-link">
+          <RailViewLink deckId={deckId} view="analysis" active={analysisActive}>Full analysis</RailViewLink>
         </div>
       )}
     </RailSection>

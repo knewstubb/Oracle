@@ -1,6 +1,6 @@
 'use client'
 // Deck health in the rail: amber warning rows ("Light on ramp  11 / 35–38") in the same box as the Cards problems;
-// See all adds the healthy, total and no-target rows. Rows open the cards-in-category panel; Edit opens Deck settings on the Deck health tab.
+// See all adds the healthy, total and no-target rows. Rows open the cards-in-category panel; View opens Deck settings on the Deck health tab.
 // The info notes (mana sources, template, uncategorised, overlap) are not in the rail; the cards-in-category panel shows them.
 // Confirm and Decline for Claude's proposals are not here, only in the Deck settings window.
 import { useRef, useState } from 'react'
@@ -42,7 +42,7 @@ export function RailHealth({ deckId, cards = [] }: { deckId: number; cards?: Arr
       id="rail-health-h"
       title="Deck health"
       testId="rail-health"
-      action={<RailEditLink ref={editRef} label="Edit deck health" onClick={() => openSettings('health', editRef.current)} />}
+      action={<RailEditLink ref={editRef} label="View deck health" onClick={() => openSettings('health', editRef.current)} />}
     >
       {isLoading && (
         <p role="status" className="flex items-center gap-1 text-[length:var(--fs-sm)] text-[var(--text-muted)]">

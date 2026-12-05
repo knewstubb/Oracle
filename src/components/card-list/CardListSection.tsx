@@ -26,6 +26,8 @@ export interface CardListSectionProps {
   defaultCollapsed?: boolean
   /** Extra controls on the right of the header, shown only while the section is open. */
   headerActions?: React.ReactNode
+  /** Controls shown just left of the collapse caret (always visible, e.g. a switch). */
+  headerControls?: React.ReactNode
   children: React.ReactNode
 }
 
@@ -35,11 +37,17 @@ export function CardListSection({
   idPrefix = 'category',
   defaultCollapsed = false,
   headerActions,
+  headerControls,
   children,
 }: CardListSectionProps) {
   const [collapsed, setCollapsed] = useState(defaultCollapsed)
   const slug = slugifyGroup(title)
   const contentId = `${idPrefix}-content-${slug}`
+  const caret = collapsed ? (
+    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+  ) : (
+    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+  )
 
   return (
     <section id={`${idPrefix}-${slug}`} className={CARD_SURFACE_CLASS} style={CARD_SURFACE_STYLE}>
@@ -58,12 +66,22 @@ export function CardListSection({
             {title} ({count})
           </span>
           <span className="flex-1" />
-          {collapsed ? (
-            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          )}
+          {!headerControls && caret}
         </button>
+        {headerControls && (
+          <>
+            {headerControls}
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => setCollapsed((v) => !v)}
+              className="flex items-center self-stretch hover:opacity-80"
+            >
+              {caret}
+            </button>
+          </>
+        )}
         {!collapsed && headerActions}
       </div>
 

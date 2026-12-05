@@ -48,6 +48,8 @@ import { parseLandCount } from '@/lib/generic-land-count'
 import { ManaCost } from '@/components/ManaCost'
 import { formatPrice } from '@/lib/collection-printing-utils'
 import { CardListSection, CARD_LIST_ROW_CLASS } from '@/components/card-list/CardListSection'
+import { Switch } from '@/components/ui/switch'
+import { useRollUpBasics } from '@/hooks/useRollUpBasics'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -124,22 +126,69 @@ export function CardGroupSection({
   }
 
   const isLandGroup = groupName.toLowerCase() === 'land' || groupName.toLowerCase() === 'lands'
+  const hasBasics = genericLandCounts.size > 0 || specificLandGroups.size > 0
+  const [rollUpBasics, setRollUpBasics] = useRollUpBasics()
+  const rolledUp = isLandGroup && rollUpBasics
+
+  // Roll up basics: every printing (and the generic line) of one basic land name becomes one row.
+  const rolledBasics = useMemo(() => {
+    if (!rolledUp) return []
+    const byName = new Map<string, { count: number; cards: DeckCard[]; printings: Set<string>; generic: number }>()
+    const add = (name: string) => {
+      const row = byName.get(name) ?? { count: 0, cards: [], printings: new Set<string>(), generic: 0 }
+      byName.set(name, row)
+      return row
+    }
+    for (const [name, g] of genericLandCounts) {
+      const row = add(name)
+      row.count += g.count
+      row.generic += g.count
+      row.cards.push(...g.cards)
+    }
+    for (const [scryfallId, g] of specificLandGroups) {
+      const row = add(g.card.card_name)
+      row.count += g.count
+      row.printings.add(scryfallId)
+      row.cards.push(...g.cards)
+    }
+    return Array.from(byName.entries())
+    // genericLandCounts/specificLandGroups are rebuilt from groupCards every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rolledUp, groupCards])
 
   return (
     <CardListSection
       title={groupName}
       count={count}
       defaultCollapsed={defaultCollapsed}
-      headerActions={isLandGroup ? (
-        /* Add a generic basic — generics are permanent and unlimited; no swap */
-        <AddGenericBasicButton
-          deckId={deckId}
-          genericCounts={new Map(Array.from(genericLandCounts.entries()).map(([n, g]) => [n, g.count]))}
-        />
+      headerControls={isLandGroup && hasBasics ? (
+        <label
+          className={`flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] transition-colors ${
+            rollUpBasics ? 'text-[var(--accent-primary-text)]' : 'text-[rgba(255,255,255,0.35)]'
+          }`}
+          title={rollUpBasics ? 'Show each printing on its own row' : 'One row per basic land name'}
+        >
+          <Switch size="sm" checked={rollUpBasics} onCheckedChange={setRollUpBasics} />
+          Roll up basics
+        </label>
       ) : undefined}
     >
+          {rolledUp && rolledBasics.map(([landName, row]) => (
+            <RolledUpBasicRow
+              key={`basic-${landName}`}
+              landName={landName}
+              count={row.count}
+              printings={row.printings.size}
+              generic={row.generic}
+              cardIds={row.cards.map((c) => c.id)}
+              scryfallId={row.cards.find((c) => c.scryfall_id)?.scryfall_id ?? null}
+              selectedIds={selectedIds}
+              onSelectionChange={onSelectionChange}
+            />
+          ))}
+
           {/* Generic land rows */}
-          {Array.from(genericLandCounts.entries()).map(([landName, { count, cards: landCards }]) => (
+          {!rolledUp && Array.from(genericLandCounts.entries()).map(([landName, { count, cards: landCards }]) => (
             <GenericLandRow
               key={`generic-${landName}`}
               landName={landName}
@@ -153,7 +202,7 @@ export function CardGroupSection({
           ))}
 
           {/* Specific-printing land rows (grouped by printing) */}
-          {Array.from(specificLandGroups.entries()).map(([scryfallId, { count, cards: landCards, card }]) => {
+          {!rolledUp && Array.from(specificLandGroups.entries()).map(([scryfallId, { count, cards: landCards, card }]) => {
             const displayName = card.set_code
               ? `${card.card_name} (${card.set_code.toUpperCase()})`
               : card.card_name
@@ -1396,73 +1445,55 @@ function PrintingPickerWithOwned({
 }
 
 // ---------------------------------------------------------------------------
-// AddGenericBasicButton — add one generic basic of a chosen type (no swap, no copy used)
+// RolledUpBasicRow — one row per basic land name when "Roll up basics" is on (read-only summary)
 // ---------------------------------------------------------------------------
 
-const ADDABLE_BASICS = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes'] as const
-
-function AddGenericBasicButton({
-  deckId,
-  genericCounts,
+function RolledUpBasicRow({
+  landName,
+  count,
+  printings,
+  generic,
+  cardIds,
+  scryfallId,
+  selectedIds,
+  onSelectionChange,
 }: {
-  deckId: number
-  genericCounts: Map<string, number>
+  landName: string
+  count: number
+  printings: number
+  generic: number
+  cardIds: number[]
+  scryfallId: string | null
+  selectedIds?: Set<number>
+  onSelectionChange?: (cardId: number, selected: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const [isPending, setIsPending] = useState(false)
-  const queryClient = useQueryClient()
-
-  const add = async (name: string) => {
-    setOpen(false)
-    setIsPending(true)
-    patchStatusCounts(queryClient, deckId, { size: 1, generic: 1, sleeved: true })
-    try {
-      const res = await fetch(`/api/decks/${deckId}/generic-basics`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cardName: name, count: (genericCounts.get(name) ?? 0) + 1 }),
-      })
-      if (!res.ok) throw new Error('Failed to add')
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: deckKeys.detail(deckId), exact: true }),
-        queryClient.invalidateQueries({ queryKey: deckKeys.cardStatuses(deckId), exact: true }),
-        queryClient.invalidateQueries({ queryKey: deckKeys.picklist(deckId), exact: true }),
-      ])
-    } catch {
-      toast.error(`Couldn't add a generic ${name}`)
-      queryClient.invalidateQueries({ queryKey: deckKeys.cardStatuses(deckId), exact: true })
-    } finally {
-      setIsPending(false)
-    }
-  }
+  const { triggerProps: hover } = useCardHoverPreview({
+    scryfallId: scryfallId || getBasicLandDefaultScryfallId(landName),
+    cardName: landName,
+  })
+  const allSelected = cardIds.length > 0 && cardIds.every((id) => selectedIds?.has(id))
+  const someSelected = cardIds.some((id) => selectedIds?.has(id))
+  const detail = [
+    printings > 0 ? `${printings} printing${printings === 1 ? '' : 's'}` : null,
+    generic > 0 ? `${generic} generic` : null,
+  ].filter(Boolean).join(' · ')
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className="shrink-0 rounded px-2 py-0.5 text-[length:var(--fs-xs)] font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-40"
-        aria-label="Add generic basic"
-        disabled={isPending}
-      >
-        + Add generic basic
-      </PopoverTrigger>
-      <PopoverContent className="w-44 p-1" align="end">
-        <ul role="menu" aria-label="Add generic basic">
-          {ADDABLE_BASICS.map((name) => (
-            <li key={name} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => add(name)}
-                disabled={isPending}
-                className="w-full rounded px-2 py-1.5 text-left text-[length:var(--fs-sm)] hover:bg-white/[0.06] disabled:opacity-40"
-              >
-                {name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
+    <div role="listitem" data-testid="rolled-up-basic" className={CARD_LIST_ROW_CLASS}>
+      <input
+        type="checkbox"
+        checked={allSelected}
+        ref={(el) => { if (el) el.indeterminate = someSelected && !allSelected }}
+        onChange={(e) => cardIds.forEach((id) => onSelectionChange?.(id, e.target.checked))}
+        className="size-3.5 shrink-0 rounded border-[rgba(255,255,255,0.1)] bg-transparent opacity-30 checked:opacity-100 hover:opacity-60 transition-opacity accent-[var(--accent-primary)]"
+        aria-label={`Select all ${landName}`}
+      />
+      <span className="w-4 shrink-0 text-right text-[length:var(--fs-xs)] text-muted-foreground tabular-nums">{count}</span>
+      <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)]" {...hover}>{landName}</span>
+      <span className="shrink-0 text-[length:var(--fs-xs)] text-muted-foreground" title="Turn off Roll up basics to change these">
+        {detail}
+      </span>
+    </div>
   )
 }
 

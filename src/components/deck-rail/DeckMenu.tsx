@@ -1,11 +1,12 @@
 'use client'
-import { useState } from 'react'
-import { ClipboardCopy, History, MoreHorizontal, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ClipboardCopy, History, MoreHorizontal, Settings2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DeleteDeckDialog } from '@/components/DeleteDeckButton'
 import { exportDeckAsText } from '@/lib/deck-export'
 import { FOCUS_RING } from '@/components/deck-strategy/focus'
+import { useOpenDeckSettings } from '@/components/deck-strategy/DeckSettingsHost'
 
 type ExportCards = Parameters<typeof exportDeckAsText>[0]
 
@@ -18,17 +19,24 @@ export interface DeckMenuProps {
 
 export function DeckMenu({ deckId, deckName, cards, onOpenHistory }: DeckMenuProps) {
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const openSettings = useOpenDeckSettings()
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
   const item = 'min-h-11 px-2'
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
+          ref={triggerRef}
           aria-label="More deck actions"
-          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-[var(--bg-surface-hover)] ${FOCUS_RING}`}
+          className={`inline-flex h-11 w-11 shrink-0 sm:h-8 sm:w-8 items-center justify-center rounded-md hover:bg-[var(--bg-surface-hover)] ${FOCUS_RING}`}
         >
           <MoreHorizontal className="size-5" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem className={item} onClick={() => openSettings('strategy', triggerRef.current)}>
+            <Settings2 aria-hidden="true" />
+            Deck settings
+          </DropdownMenuItem>
           <DropdownMenuItem
             className={item}
             onClick={() => {

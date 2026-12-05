@@ -4,9 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { buildDeckHealth } from '@/lib/deck-health'
 
+const search = vi.hoisted(() => ({ value: '' }))
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '7' }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(search.value),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -19,9 +20,16 @@ vi.mock('@/components/VersionHistoryPanel', () => ({
     open ? <div role="dialog" aria-label="Version history" data-hide-trigger={String(!!hideTrigger)} /> : null,
 }))
 vi.mock('@/components/CardsTab', () => ({ CardsTab: () => <div><label>Add card<input aria-label="Add card" /></label></div> }))
-vi.mock('@/components/PicklistV2', () => ({ PicklistV2: () => <div>Picklist panel</div> }))
+vi.mock('@/components/PicklistV2', () => ({
+  PicklistV2: () => <div>Picklist panel</div>,
+  picklistQueryOptions: (id: number) => ({ queryKey: ['picklist', id], queryFn: async () => picklist.value }),
+}))
 vi.mock('@/components/AnalysisTab', () => ({ AnalysisTab: () => <div>Analysis panel</div> }))
-vi.mock('@/components/CombosPanel', () => ({ CombosPanel: () => <div>Combos panel</div> }))
+vi.mock('@/components/CombosPanel', () => ({
+  CombosPanel: () => <div>Combos panel</div>,
+  combosQueryOptions: (id: number) => ({ queryKey: ['combos', id], queryFn: async () => ({ status: 'fresh', inDeck: { total: 1, items: [{ cardCount: 2 }] }, oneAway: { total: 2, items: [{ cardCount: 2 }, { cardCount: 3 }] } }) }),
+}))
+const picklist = vi.hoisted(() => ({ value: { progress: { total: 0, resolved: 0 } } as unknown }))
 
 import DeckViewPage from './page'
 
@@ -52,6 +60,8 @@ const WINDOW = { configured: false, bracket: null, summary: '', strategy: '', pl
 let windowData: unknown
 beforeEach(() => {
   windowData = WINDOW
+  search.value = ''
+  picklist.value = { progress: { total: 0, resolved: 0 } }
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url.endsWith('/health')) return json(200, HEALTH)
     if (url.endsWith('/card-statuses')) return json(200, STATUSES)
@@ -77,7 +87,7 @@ describe('Deck page with the left rail', () => {
     const { aside } = await renderPage()
     await within(aside).findByRole('heading', { name: 'Strategy & bracket' })
     const headings = within(aside).getAllByRole('heading').map((h) => h.textContent)
-    expect(headings).toEqual(['Yedora, the Explorer', 'Cards', 'Strategy & bracket', 'Deck health', 'Mana curve', 'Mana production', 'Mana by turn'])
+    expect(headings).toEqual(['Yedora, the Explorer', 'Cards', 'Strategy & bracket', 'Deck health', 'Combos', 'Mana curve', 'Mana production', 'Mana by turn'])
     expect(within(aside).getByTestId('rail-count')).toHaveTextContent('102')
     expect(await within(aside).findByText('2 cards over')).toBeInTheDocument()
     expect(await within(aside).findByTestId('health-rows')).toBeInTheDocument()
@@ -90,7 +100,7 @@ describe('Deck page with the left rail', () => {
     const { user, aside } = await renderPage()
     const block = await within(aside).findByTestId('strategy-block')
     expect(within(block).getByTestId('bracket-box')).toHaveTextContent('–')
-    await user.click(within(block).getByRole('button', { name: 'Edit strategy' }))
+    await user.click(within(block).getByRole('button', { name: 'View strategy' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
@@ -99,16 +109,16 @@ describe('Deck page with the left rail', () => {
     const { user, aside } = await renderPage()
     const block = await within(aside).findByTestId('strategy-block')
     expect(within(block).getByTestId('bracket-box')).toHaveTextContent('4')
-    await user.click(within(block).getByRole('button', { name: 'Edit strategy' }))
+    await user.click(within(block).getByRole('button', { name: 'View strategy' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
-  it('offers Export, History, Delete deck in the menu; Delete asks first; History opens the history window', async () => {
+  it('offers Deck settings, Export, History, Delete deck in the menu; Delete asks first; History opens the history window', async () => {
     const { user } = await renderPage()
     await user.click(screen.getByRole('button', { name: 'More deck actions' }))
     const items = await screen.findAllByRole('menuitem')
-    expect(items.map((i) => i.textContent)).toEqual(['Export', 'History', 'Delete deck'])
-    await user.click(items[2])
+    expect(items.map((i) => i.textContent)).toEqual(['Deck settings', 'Export', 'History', 'Delete deck'])
+    await user.click(items[3])
     const dialog = await screen.findByRole('alertdialog').catch(() => screen.findByRole('dialog'))
     expect(dialog).toBeInTheDocument()
     expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'DELETE')).toBe(false)
@@ -139,16 +149,42 @@ describe('Deck page with the left rail', () => {
     expect(screen.getByRole('button', { name: /Hide deck summary/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('keeps the build picker and switches between all four tabs, with Add card on the Cards tab', async () => {
-    const { user } = await renderPage()
-    expect(screen.getByRole('button', { name: 'Build picker' })).toBeInTheDocument()
+  it('has no tab menu or build picker above the cards; Add card is on the Cards view', async () => {
+    await renderPage()
     expect(screen.getByRole('textbox', { name: 'Add card' })).toBeInTheDocument()
-    const tabs = ['Cards', 'Picklist', 'Analysis', 'Combos']
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(tabs)
-    for (const name of tabs.slice(1)) {
-      await user.click(screen.getByRole('tab', { name }))
-      await waitFor(() => expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'))
-      expect(screen.getByText(`${name} panel`)).toBeInTheDocument()
-    }
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Build picker' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Back to deck/ })).toBeNull()
+  })
+
+  it('links to Combos and Analysis from the rail, and to the Picklist only when there are cards to pick', async () => {
+    const { aside } = await renderPage()
+    expect(within(aside).getByRole('link', { name: 'View combos' })).toHaveAttribute('href', '/decks/7?view=combos')
+    expect(within(aside).getByRole('link', { name: /Full analysis/ })).toHaveAttribute('href', '/decks/7?view=analysis')
+    expect(within(aside).queryByTestId('rail-picklist-button')).toBeNull()
+  })
+
+  it('shows the Picklist button when cards are waiting to be picked', async () => {
+    picklist.value = { progress: { total: 5, resolved: 1 } }
+    const { aside } = await renderPage()
+    expect(await within(aside).findByTestId('rail-picklist-button')).toHaveAttribute('href', '/decks/7?view=picklist')
+  })
+
+  it.each([
+    ['picklist', 'Picklist'],
+    ['analysis', 'Analysis'],
+    ['combos', 'Combos'],
+  ])('?view=%s shows that page with a Back to deck link', async (view, name) => {
+    search.value = `view=${view}`
+    await renderPage()
+    expect(screen.getByText(`${name} panel`)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Back to deck/ })).toHaveAttribute('href', '/decks/7')
+    expect(screen.queryByRole('textbox', { name: 'Add card' })).toBeNull()
+  })
+
+  it('still opens the Picklist from the old ?tab=picklist address', async () => {
+    search.value = 'tab=picklist'
+    await renderPage()
+    expect(screen.getByText('Picklist panel')).toBeInTheDocument()
   })
 })

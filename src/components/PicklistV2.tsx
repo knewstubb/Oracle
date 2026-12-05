@@ -50,18 +50,21 @@ type TickFn = (action: PicklistTickAction, card: { deckCardsId: number; cardName
 
 type GroupKey = 'available' | 'needsMoving' | 'unowned'
 
+/** The deck's Picklist. Shared by this page and the rail's Picklist button (same cache entry). */
+export const picklistQueryOptions = (deckId: number) => ({
+  queryKey: deckKeys.picklist(deckId),
+  queryFn: (): Promise<PicklistResponse> => fetch(`/api/decks/${deckId}/picklist`).then(r => {
+    if (!r.ok) throw new Error('Failed to load picklist')
+    return r.json()
+  }),
+  staleTime: 30 * 1000,
+})
+
 export function PicklistV2({ deckId }: PicklistV2Props) {
   const queryClient = useQueryClient()
   const [collapsed, setCollapsed] = useState<Record<GroupKey, boolean>>({ available: false, needsMoving: false, unowned: false })
 
-  const { data: serverPicklist, isLoading, isError, refetch } = useQuery<PicklistResponse>({
-    queryKey: deckKeys.picklist(deckId),
-    queryFn: () => fetch(`/api/decks/${deckId}/picklist`).then(r => {
-      if (!r.ok) throw new Error('Failed to load picklist')
-      return r.json()
-    }),
-    staleTime: 30 * 1000,
-  })
+  const { data: serverPicklist, isLoading, isError, refetch } = useQuery<PicklistResponse>(picklistQueryOptions(deckId))
 
   // Clicks show their result at once (pending), on top of whatever the server last said. A re-read cannot undo them.
   const pending = usePendingSaves<OptimisticTick>()

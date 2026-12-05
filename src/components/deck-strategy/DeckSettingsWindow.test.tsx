@@ -80,13 +80,13 @@ function setup() {
 describe('Deck settings window', () => {
   it('Edit on Strategy & bracket opens it on the Strategy tab; Edit on Deck health opens it on the Deck health tab', async () => {
     const user = setup()
-    await user.click(await screen.findByRole('button', { name: 'Edit strategy' }))
+    await user.click(await screen.findByRole('button', { name: 'View strategy' }))
     const dlg = await screen.findByRole('dialog', { name: 'Deck settings' })
     expect(within(dlg).getByRole('tab', { name: 'Strategy' })).toHaveAttribute('aria-selected', 'true')
     expect(within(dlg).getByLabelText('One-line summary')).toBeVisible()
     await user.click(within(dlg).getAllByRole('button', { name: 'Close' })[1])
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Deck settings' })).toBeNull())
-    await user.click(await screen.findByRole('button', { name: 'Edit deck health' }))
+    await user.click(await screen.findByRole('button', { name: 'View deck health' }))
     const again = await screen.findByRole('dialog', { name: 'Deck settings' })
     expect(within(again).getByRole('tab', { name: 'Deck health' })).toHaveAttribute('aria-selected', 'true')
     expect(await within(again).findByRole('radio', { name: /Default values/ })).toBeVisible()
@@ -94,7 +94,7 @@ describe('Deck settings window', () => {
   })
   it('switches tabs and keeps one dialog; Escape closes and focus returns to the Edit link', async () => {
     const user = setup()
-    const edit = await screen.findByRole('button', { name: 'Edit deck health' })
+    const edit = await screen.findByRole('button', { name: 'View deck health' })
     await user.click(edit)
     const dlg = await screen.findByRole('dialog', { name: 'Deck settings' })
     await user.click(within(dlg).getByRole('tab', { name: 'Strategy' }))
@@ -109,7 +109,7 @@ describe('Deck settings window', () => {
 describe('Deck health tab', () => {
   async function openTab() {
     const user = setup()
-    await user.click(await screen.findByRole('button', { name: 'Edit deck health' }))
+    await user.click(await screen.findByRole('button', { name: 'View deck health' }))
     const dlg = await screen.findByRole('dialog', { name: 'Deck settings' })
     await within(dlg).findByRole('radio', { name: /Default values/ })
     return { user, dlg }

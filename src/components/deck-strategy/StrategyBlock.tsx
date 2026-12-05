@@ -68,7 +68,7 @@ export function StrategyBlock({ deckId }: StrategyBlockProps) {
               Offline · showing saved copy
             </span>
           )}
-          <RailEditLink ref={blockRef} label="Edit strategy" onClick={openWindow} />
+          <RailEditLink ref={blockRef} label="View strategy" onClick={openWindow} />
         </div>
       </div>
       <div className="flex items-start gap-2">

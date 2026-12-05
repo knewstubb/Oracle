@@ -21,11 +21,11 @@ function setup(onOpenHistory = vi.fn()) {
 }
 
 describe('DeckMenu', () => {
-  it('lists Export, History, Delete deck in that order, Delete last', async () => {
+  it('lists Deck settings, Export, History, Delete deck in that order, Delete last', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'More deck actions' }))
     const items = await screen.findAllByRole('menuitem')
-    expect(items.map((i) => i.textContent)).toEqual(['Export', 'History', 'Delete deck'])
+    expect(items.map((i) => i.textContent)).toEqual(['Deck settings', 'Export', 'History', 'Delete deck'])
   })
 
   it('History calls the callback', async () => {

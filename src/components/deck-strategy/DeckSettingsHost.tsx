@@ -9,6 +9,7 @@ import type { SaveResult, WindowValues } from './StrategyWindow'
 import { DeckSettingsWindow, type SettingsTab } from './DeckSettingsWindow'
 import type { HealthCardInput } from './DeckHealthTab'
 import { useOnlineStatus } from './useOnlineStatus'
+import { BuildSelector } from '@/components/BuildSelector'
 
 export const strategyKey = (deckId: number) => [...deckKeys.detail(deckId), 'strategy-window'] as const
 const SAVE_FAILED = "Couldn't save. Your changes are still here and nothing was lost. Check your connection. It will try again by itself."
@@ -28,12 +29,14 @@ export interface DeckSettingsHostProps {
   deckId: number
   deckName: string
   cards: HealthCardInput[]
+  /** Commander decks pick a build type (from EDHREC) at the top of the Strategy tab. */
+  showBuild?: boolean
   /** Opens wherever History opens today (the deck's Version History window). */
   onSeeHistory: () => void
   children: React.ReactNode
 }
 
-export function DeckSettingsHost({ deckId, deckName, cards, onSeeHistory, children }: DeckSettingsHostProps) {
+export function DeckSettingsHost({ deckId, deckName, cards, showBuild = false, onSeeHistory, children }: DeckSettingsHostProps) {
   const queryClient = useQueryClient()
   const online = useOnlineStatus()
   const [tab, setTab] = useState<SettingsTab | null>(null)
@@ -98,6 +101,7 @@ export function DeckSettingsHost({ deckId, deckName, cards, onSeeHistory, childr
         deckId={deckId}
         initialTab={tab ?? lastTab}
         cards={cards}
+        build={showBuild ? <BuildSelector deckId={deckId} layout="field" /> : undefined}
         deckName={deckName}
         data={data}
         online={online}

@@ -14,6 +14,8 @@ import { RailProduction } from './RailProduction'
 import { RailManaByTurn } from './RailManaByTurn'
 import { InlineNameField } from '@/components/InlineNameField'
 import { useRenameDeck } from '@/hooks/useRenameDeck'
+import { RailCombos } from './RailCombos'
+import type { DeckView } from '@/lib/deck-view'
 
 export interface DeckRailProps {
   deck: {
@@ -37,9 +39,13 @@ export interface DeckRailProps {
   totalValue?: number
   /** The Strategy block, mounted by the page. */
   strategySlot: React.ReactNode
+  /** The deck's ⋯ menu (Deck settings, Export, History, Delete), shown beside the name. */
+  menuSlot?: React.ReactNode
+  /** Which deck page is open, so its rail link shows as current. */
+  activeView?: DeckView
 }
 
-export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCards, secondCommanderScryfallId, totalValue, strategySlot }: DeckRailProps) {
+export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCards, secondCommanderScryfallId, totalValue, strategySlot, menuSlot, activeView = 'cards' }: DeckRailProps) {
   const [expanded, setExpanded] = useState(false)
   const renameDeck = useRenameDeck(deck.id)
   const { label, over } = cardCountView(totalCards, deckSize)
@@ -87,14 +93,17 @@ export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCar
             </div>
           ) : null}
           <div className="space-y-2 p-4">
-            <h1>
-              <InlineNameField
-                name={deck.name}
-                onSave={renameDeck}
-                reach="page"
-                textClassName="text-[length:var(--fs-xl)] font-semibold leading-tight"
-              />
-            </h1>
+            <div className="flex items-start gap-1">
+              <h1 className="min-w-0 flex-1">
+                <InlineNameField
+                  name={deck.name}
+                  onSave={renameDeck}
+                  reach="page"
+                  textClassName="text-[length:var(--fs-xl)] font-semibold leading-tight"
+                />
+              </h1>
+              {menuSlot && <div className="-mr-2 -mt-1 shrink-0">{menuSlot}</div>}
+            </div>
             {isPrecon && (
               <span
                 className="mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[length:var(--fs-sm)] font-medium"
@@ -105,10 +114,11 @@ export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCar
             )}
             <RailCommander commanders={commanders} companion={companion} />
           </div>
-          <RailCards deckId={deck.id} totalCards={totalCards} deckSize={deckSize} totalValue={totalValue} />
+          <RailCards deckId={deck.id} totalCards={totalCards} deckSize={deckSize} totalValue={totalValue} picklistActive={activeView === 'picklist'} />
           <div className="border-t border-[var(--border-subtle)] p-4">{strategySlot}</div>
           <RailHealth deckId={deck.id} cards={cards} />
-          <RailCurve cards={cards} />
+          <RailCombos deckId={deck.id} active={activeView === 'combos'} />
+          <RailCurve cards={cards} deckId={deck.id} analysisActive={activeView === 'analysis'} />
           <RailProduction cards={cards} colourIdentity={deck.colour_identity} library={Math.max(0, totalCards - commanders.length)} />
           <RailManaByTurn cards={cards} commanders={commanderNames} />
         </div>

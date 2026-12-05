@@ -35,9 +35,9 @@ export interface DeckHealthTabProps {
   flushRef: React.MutableRefObject<(() => Promise<boolean>) | null>
 }
 
-const BTN = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-4 text-[length:var(--fs-md)] font-medium'
-const INPUT = 'min-h-11 w-16 rounded-md border border-[#8A8A93] bg-transparent px-2 text-center text-[length:var(--fs-md)] tabular-nums'
-const OUTLINE = 'border border-[#8A8A93]'
+const BTN = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-[length:var(--fs-xs)] font-medium sm:min-h-7 sm:min-w-7'
+const INPUT = 'min-h-11 w-14 rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-2 text-center text-[length:var(--fs-sm)] tabular-nums sm:min-h-7'
+const OUTLINE = 'border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.06)]'
 const DEFAULT_ORDER: RangedKind[] = ['ramp', 'card_advantage', 'targeted_removal', 'board_wipes', 'lands']
 
 /** Draft values are "min,max" text so one field can hold a half-typed range. */
@@ -61,7 +61,7 @@ function initialDraft(s: HealthSettings): Draft {
 export function DeckHealthTab({ deckId, cards, online, flushRef }: DeckHealthTabProps) {
   const { settings, isLoading } = useHealthSettings(deckId)
   const health = useDeckHealth(deckId)
-  if (isLoading) return <p className="text-[length:var(--fs-md)] text-muted-foreground">Loading targets…</p>
+  if (isLoading) return <p className="text-[length:var(--fs-sm)] text-muted-foreground">Loading targets…</p>
   return <HealthForm deckId={deckId} cards={cards} online={online} flushRef={flushRef} settings={settings} reference={health.data?.reference ? referenceLine(health.data) : null} have={(k) => health.data?.rows?.find((r) => r.kind === k)?.have ?? null} />
 }
 
@@ -170,14 +170,14 @@ function HealthForm({
       aria-checked={mode === m}
       disabled={readOnly}
       onClick={() => pickMode(m)}
-      className={cn('flex min-h-11 flex-1 items-start gap-2 rounded-lg border p-3 text-left', mode === m ? 'border-[var(--accent-primary)] bg-white/[0.06]' : 'border-[#8A8A93]', FOCUS_RING)}
+      className={cn('flex min-h-11 flex-1 items-start gap-2 rounded-md border p-2 text-left', mode === m ? 'border-[var(--accent-primary)] bg-[rgba(113,56,204,0.15)]' : 'border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)]', FOCUS_RING)}
     >
-      <span aria-hidden="true" className={cn('mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border', mode === m ? 'border-[var(--accent-primary)]' : 'border-[#8A8A93]')}>
+      <span aria-hidden="true" className={cn('mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border', mode === m ? 'border-[var(--accent-primary)]' : 'border-[rgba(255,255,255,0.3)]')}>
         {mode === m && <span className="size-2 rounded-full bg-[var(--accent-primary)]" />}
       </span>
       <span>
-        <span className="block text-[length:var(--fs-md)] font-medium">{title}</span>
-        <span className="block text-[length:var(--fs-sm)] text-muted-foreground">{text}</span>
+        <span className="block text-[length:var(--fs-sm)] font-medium">{title}</span>
+        <span className="block text-[length:var(--fs-xs)] text-muted-foreground">{text}</span>
       </span>
     </button>
   )
@@ -191,7 +191,7 @@ function HealthForm({
   const SECTION = 'text-[10px] font-medium uppercase tracking-[0.8px] text-[var(--text-secondary)]'
 
   return (
-    <div className="space-y-4" data-testid="deck-health-tab">
+    <div className="space-y-3" data-testid="deck-health-tab">
       <section className="space-y-2">
         <h3 className={SECTION}>Health targets</h3>
         <div role="radiogroup" aria-label="Health targets" className="flex flex-col gap-2 sm:flex-row">
@@ -199,7 +199,7 @@ function HealthForm({
           {modeCard('custom', 'Custom categories', 'Use your own categories and set a target for each.')}
         </div>
         {readOnly && (
-          <p className="text-[length:var(--fs-sm)] text-muted-foreground" data-testid="health-unavailable">
+          <p className="text-[length:var(--fs-xs)] text-muted-foreground" data-testid="health-unavailable">
             Saving targets isn&apos;t available yet.
           </p>
         )}
@@ -214,26 +214,26 @@ function HealthForm({
               const [a, b] = parsePair(draft[k])
               const err = rangeError(a, b)
               return (
-                <li key={k} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                  <span className="min-w-0 flex-1 text-[length:var(--fs-md)]">{label}</span>
-                  <span className="text-[length:var(--fs-sm)] text-muted-foreground tabular-nums">{have(k) ?? '–'} now</span>
+                <li key={k} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+                  <span className="min-w-0 flex-1 text-[length:var(--fs-sm)]">{label}</span>
+                  <span className="text-[length:var(--fs-xs)] text-muted-foreground tabular-nums">{have(k) ?? '–'} now</span>
                   {rangeInputs(label, a, b, (v) => setDefault(k, 0, v), (v) => setDefault(k, 1, v), `${uid}-${k}`)}
-                  {err && <p role="alert" className="basis-full text-[length:var(--fs-sm)] text-amber-300">{err}</p>}
+                  {err && <p role="alert" className="basis-full text-[length:var(--fs-xs)] text-amber-300">{err}</p>}
                 </li>
               )
             })}
-            <li className="flex flex-wrap items-center gap-x-3 py-2">
-              <span className="min-w-0 flex-1 text-[length:var(--fs-md)]">Game Plan &amp; Win Conditions</span>
-              <span className="text-[length:var(--fs-sm)] text-muted-foreground tabular-nums">{have('game_plan') ?? '–'} now</span>
-              <span className="text-[length:var(--fs-sm)] text-muted-foreground">Total only, no target</span>
+            <li className="flex flex-wrap items-center gap-x-3 py-1.5">
+              <span className="min-w-0 flex-1 text-[length:var(--fs-sm)]">Game Plan &amp; Win Conditions</span>
+              <span className="text-[length:var(--fs-xs)] text-muted-foreground tabular-nums">{have('game_plan') ?? '–'} now</span>
+              <span className="text-[length:var(--fs-xs)] text-muted-foreground">Total only, no target</span>
             </li>
           </ul>
-          <p className="text-[length:var(--fs-sm)] text-muted-foreground">You can change a range for this deck. The other decks keep the defaults.</p>
+          <p className="text-[length:var(--fs-xs)] text-muted-foreground">You can change a range for this deck. The other decks keep the defaults.</p>
         </section>
       ) : (
         <section className="space-y-2" data-testid="health-custom-pane">
           <h3 className={SECTION}>Categories</h3>
-          {rows.length === 0 && <p className="text-[length:var(--fs-sm)] text-muted-foreground">No categories yet. Add one below.</p>}
+          {rows.length === 0 && <p className="text-[length:var(--fs-xs)] text-muted-foreground">No categories yet. Add one below.</p>}
           <ul className="divide-y divide-[var(--border-default)]">
             {rows.map((r) => (
               <CategoryRow
@@ -268,7 +268,7 @@ function HealthForm({
                   void addCategory()
                 }
               }}
-              className={cn('min-h-11 min-w-0 flex-1 rounded-md border border-[#8A8A93] bg-transparent px-3 text-[length:var(--fs-md)]', FOCUS_RING)}
+              className={cn('min-h-11 min-w-0 flex-1 rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-2.5 text-[length:var(--fs-sm)] sm:min-h-7', FOCUS_RING)}
             />
             <button type="button" onClick={() => void addCategory()} className={cn(BTN, OUTLINE, 'gap-1', FOCUS_RING)}>
               <Plus className="size-4" aria-hidden="true" />
@@ -279,7 +279,7 @@ function HealthForm({
       )}
 
       {message && (
-        <p role="alert" className="text-[length:var(--fs-sm)] text-amber-300" data-testid="health-message">
+        <p role="alert" className="text-[length:var(--fs-xs)] text-amber-300" data-testid="health-message">
           {message}
         </p>
       )}
@@ -328,14 +328,14 @@ function CategoryRow(props: {
   const removeLabel = r.onCards ? `Clear target for ${r.name}` : `Remove ${r.name}`
   const canRemove = !!c && (!r.onCards || hasRange)
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-testid={`health-cat-${r.key}`}>
-      <span className="min-w-0 flex-1 break-words text-[length:var(--fs-md)]">{r.name}</span>
-      <span className="text-[length:var(--fs-sm)] text-muted-foreground tabular-nums">{r.count} now</span>
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5" data-testid={`health-cat-${r.key}`}>
+      <span className="min-w-0 flex-1 break-words text-[length:var(--fs-sm)]">{r.name}</span>
+      <span className="text-[length:var(--fs-xs)] text-muted-foreground tabular-nums">{r.count} now</span>
       {hasRange || typed ? (
         rangeInputs(r.name, a, b, (v) => setCat(r.key, 0, v), (v) => setCat(r.key, 1, v), idPrefix)
       ) : c?.proposed ? (
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-[length:var(--fs-sm)]">Claude proposes {c.proposed.min} to {c.proposed.max}</span>
+          <span className="text-[length:var(--fs-xs)]">Claude proposes {c.proposed.min} to {c.proposed.max}</span>
           <button type="button" aria-label={`Confirm ${r.name} proposal`} onClick={props.onConfirm} className={cn(BTN, 'gap-1 bg-[var(--accent-primary)] text-white', FOCUS_RING)}>
             <Check className="size-4" aria-hidden="true" />
             Confirm
@@ -346,8 +346,8 @@ function CategoryRow(props: {
         </span>
       ) : (
         <span className="flex items-center gap-2">
-          <span className="text-[length:var(--fs-sm)] text-muted-foreground">No target</span>
-          <button type="button" aria-label={`Set target for ${r.name}`} onClick={props.onSetTarget} className={cn(BTN, 'px-2 text-[length:var(--fs-sm)]', FOCUS_RING)} style={{ color: 'var(--accent-primary-text)' }}>
+          <span className="text-[length:var(--fs-xs)] text-muted-foreground">No target</span>
+          <button type="button" aria-label={`Set target for ${r.name}`} onClick={props.onSetTarget} className={cn(BTN, 'px-2 text-[length:var(--fs-xs)]', FOCUS_RING)} style={{ color: 'var(--accent-primary-text)' }}>
             Set target
           </button>
         </span>
@@ -358,7 +358,7 @@ function CategoryRow(props: {
         </button>
       )}
       {!r.onCards && <p className="basis-full text-[length:var(--fs-xs)] text-muted-foreground">No cards in this category right now.</p>}
-      {err && <p role="alert" className="basis-full text-[length:var(--fs-sm)] text-amber-300">{err}</p>}
+      {err && <p role="alert" className="basis-full text-[length:var(--fs-xs)] text-amber-300">{err}</p>}
     </li>
   )
 }

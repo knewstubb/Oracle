@@ -13,9 +13,11 @@ export interface DeckSettingsWindowProps extends Omit<StrategyWindowProps, 'sett
   initialTab: SettingsTab
   /** The deck's main-deck cards, for the "N now" counts of custom categories and the Add category suggestions. */
   cards: HealthCardInput[]
+  /** The build type row shown at the top of the Strategy tab (commander decks only). */
+  build?: React.ReactNode
 }
 
-export function DeckSettingsWindow({ deckId, initialTab, cards, ...rest }: DeckSettingsWindowProps) {
+export function DeckSettingsWindow({ deckId, initialTab, cards, build, ...rest }: DeckSettingsWindowProps) {
   // The tab the window opened on is the starting tab each time it opens (adjusting state during render).
   const [tab, setTab] = useState<SettingsTab>(initialTab)
   const [wasOpen, setWasOpen] = useState(rest.open)
@@ -27,7 +29,7 @@ export function DeckSettingsWindow({ deckId, initialTab, cards, ...rest }: DeckS
   return (
     <StrategyWindow
       {...rest}
-      settings={{ tab, onTabChange: setTab, flushHealth, health: <DeckHealthTab deckId={deckId} cards={cards} online={rest.online} flushRef={flushHealth} /> }}
+      settings={{ tab, onTabChange: setTab, flushHealth, build, health: <DeckHealthTab deckId={deckId} cards={cards} online={rest.online} flushRef={flushHealth} /> }}
     />
   )
 }

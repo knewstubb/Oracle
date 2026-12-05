@@ -16,7 +16,7 @@ describe('deck rail switch point', () => {
     const rail = read('src/components/deck-rail/DeckRail.tsx')
     for (const c of ['@[800px]:w-[292px]', '@[800px]:min-w-[292px]', '@[800px]:overflow-y-scroll', 'deck-hover-scrollbar', '@[800px]:pr-1', '@[800px]:hidden']) expect(rail).toContain(c)
     const page = read('src/app/decks/[id]/page.tsx')
-    for (const c of ['@[800px]:gap-3', '@[800px]:pl-6', '@[800px]:pr-3', '@[800px]:pt-6', '@[800px]:h-[71px]']) expect(page).toContain(c)
+    for (const c of ['@[800px]:gap-3', '@[800px]:pl-6', '@[800px]:pr-3', '@[800px]:pt-6']) expect(page).toContain(c)
   })
   it('tab row scrolls sideways instead of running under the build picker', () => {
     expect(read('src/app/decks/[id]/page.tsx')).not.toContain('sm:overflow-visible')

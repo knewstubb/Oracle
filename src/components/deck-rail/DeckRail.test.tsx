@@ -63,7 +63,7 @@ describe('DeckRail', () => {
     const aside = screen.getByRole('complementary', { name: 'Deck summary' })
     expect(screen.getByRole('heading', { level: 1, name: 'Yedora, the Explorer' })).toBeInTheDocument()
     const headings = within(aside).getAllByRole('heading').map((h) => h.textContent)
-    expect(headings).toEqual(['Yedora, the Explorer', 'Cards', 'Deck health', 'Mana curve', 'Mana production', 'Mana by turn'])
+    expect(headings).toEqual(['Yedora, the Explorer', 'Cards', 'Deck health', 'Combos', 'Mana curve', 'Mana production', 'Mana by turn'])
     const slot = screen.getByTestId('strategy-slot')
     expect(screen.getByTestId('rail-commander').compareDocumentPosition(screen.getByRole('heading', { name: 'Cards' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Cards' }).compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

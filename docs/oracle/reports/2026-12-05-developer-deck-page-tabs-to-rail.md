@@ -1,0 +1,62 @@
+# Report: deck-page-tabs-to-rail
+Role: Developer
+Status: DONE
+Task as received:
+1. "Now i want to try to remove the top tab menu from the card details page: Move the picklist to a button in the deck card count section of the side rail. This will only appear if there are cards to be picked. Combos needs its own section in the side rail with a count of combos at each card qty. Analysis needs to be somewhere around the mana curve section. Put the build type inside the deck settings menu. Make the deck settings modal look more like the new designs we have for the dropdowns on the collection page. More dense. Each of these pages needs a <- Back to deck link at the top"
+2. "the card lists are not filling the screen. I feel in this scenario there should be three columns."
+3. "Replace the + add generic basic button with a roll up basics switch. Have it to the left of the caret."
+4. "Replace the edit buttons in the side bar with View >"
+
+## Summary for the owner
+The deck page no longer has a tab bar. Picklist, Combos and Analysis now open from the side panel, and each has a "← Back to deck" link at the top. Build type has moved into a tighter Deck settings window. Card lists now fill the screen with three columns on wide screens. The Land section has a "Roll up basics" switch. The side panel "Edit" buttons now say "View >".
+
+## Changed files
+- src/app/decks/[id]/page.tsx — tab bar removed; the page shows a view chosen by `?view=` (old `?tab=` links still work), with Back to deck and a title
+- src/lib/deck-view.ts (+ test) — view helpers, "cards to pick" count, combo-size table rows
+- src/components/deck-rail/RailNavLinks.tsx (new) — Picklist button and view links
+- src/components/deck-rail/RailCombos.tsx (new) — Combos rail section with a counts table
+- src/components/deck-rail/DeckRail.tsx, RailCards.tsx, RailCurve.tsx — wiring: Picklist button, "Full analysis >" under the curve, ⋯ menu beside the deck name
+- src/components/deck-rail/DeckMenu.tsx — "Deck settings" menu item
+- src/components/deck-rail/RailEditLink.tsx, RailHealth.tsx, deck-strategy/StrategyBlock.tsx — "View >" label
+- src/components/BuildSelector.tsx — compact "Build type" field for the settings window
+- src/components/deck-strategy/DeckSettingsHost.tsx, DeckSettingsWindow.tsx, StrategyWindow.tsx, DeckHealthTab.tsx — build field in settings; denser styling to match the Collection popovers
+- src/components/CombosPanel.tsx, PicklistV2.tsx — shared data queries so the rail can show counts
+- src/components/CardsTab.tsx — columns fill the width (up to 3)
+- src/components/card-list/CardListSection.tsx — header controls slot to the left of the caret
+- src/components/CardGroupSection.tsx (+ rollup test), src/hooks/useRollUpBasics.ts — Roll up basics switch and rolled-up rows
+- src/components/AddCardSearch.tsx (+ test) — generic basics can be added from Add card
+- Tests updated: page.test.tsx, DeckMenu.test, DeckRail.test, railBreakpoint.test, StrategyBlock.test, DeckSettingsWindow.test, VersionHistoryPanel.test
+
+## New decisions made (need owner confirmation)
+- Combos rail table: one row per combo size (2, 3, 4+ cards). The columns are "In deck" (complete) and "1 card away".
+- The Picklist button counts cards you own that still need picking: available, needs moving, or in hand. Cards you don't own are not counted.
+- Analysis is a "Full analysis >" link under the mana curve.
+- The ⋯ deck menu moved into the side panel beside the deck name, with a new "Deck settings" item. On a phone you expand the summary first.
+- The build suggestion pop-up no longer appears when the page loads. Build type is only shown in Deck settings.
+- Three columns on wide screens replaces the earlier "2 columns" layout decision (commit a76bd75).
+- Roll up basics: rolled rows are read-only (switch it off to edit single printings). The setting is remembered on this device for all decks.
+- "+ Add generic basic" is gone. To add a generic basic, type a basic land's name in Add card and pick the "Generic basic" option.
+- "View >" on Strategy and Deck health still opens the Deck settings editor, because there is no read-only view.
+
+## Assumptions
+- "Card details page" means the deck detail page.
+
+## Challenges to locked decisions
+- none (the 2-column layout was a recent change, not a locked decision)
+
+## Open questions
+- See decisions above.
+
+## Verification
+- `npx tsc --noEmit` — clean
+- eslint on changed files — 0 errors (warnings were already there)
+- vitest related suites (excluding .worktrees) — all passed (final run: 12 files, 151 tests; earlier wider run: 22 files, 247 tests)
+- Browser checks with Playwright against localhost:3000, deck 792901206:
+  - no tabs
+  - 3 columns at 1920px and 2 at 1280px
+  - rail shows the View links, Full analysis and the Picklist button
+  - Roll up rows show (for example) "15 Swamp, 4 printings"
+  - Deck settings shows Build type ("Aristocrats")
+  - Picklist, Combos and Analysis each show Back to deck
+  - at 390px the phone summary works
+  - no page errors

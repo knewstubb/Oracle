@@ -27,19 +27,22 @@ interface CheckFailure {
   quiet: boolean
 }
 const TOAST_MS = 10_000
+export const combosKey = (deckId: number) => ['decks', deckId, 'combos'] as const
+/** The saved combo list (never asks Spellbook). Shared by this panel and the rail's Combos section. */
+export const combosQueryOptions = (deckId: number) => ({
+  queryKey: combosKey(deckId),
+  queryFn: async (): Promise<DeckCombosView> => {
+    const r = await fetch(`/api/decks/${deckId}/combos`)
+    const body = await r.json().catch(() => null)
+    if (!r.ok || !body?.ok) throw new Error('Failed to load combos')
+    return body.combos as DeckCombosView
+  },
+  staleTime: 30_000,
+})
 export function CombosPanel({ deckId }: CombosPanelProps) {
   const queryClient = useQueryClient()
-  const key = ['decks', deckId, 'combos'] as const
-  const { data, isPending, isError, refetch } = useQuery<DeckCombosView>({
-    queryKey: key,
-    queryFn: async () => {
-      const r = await fetch(`/api/decks/${deckId}/combos`)
-      const body = await r.json().catch(() => null)
-      if (!r.ok || !body?.ok) throw new Error('Failed to load combos')
-      return body.combos as DeckCombosView
-    },
-    staleTime: 30_000,
-  })
+  const key = combosKey(deckId)
+  const { data, isPending, isError, refetch } = useQuery<DeckCombosView>(combosQueryOptions(deckId))
   const [checking, setChecking] = useState<CheckKind | null>(null)
   const [failure, setFailure] = useState<CheckFailure | null>(null)
   const [adding, setAdding] = useState<string | null>(null)

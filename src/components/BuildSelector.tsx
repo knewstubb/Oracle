@@ -44,6 +44,8 @@ interface BuildSelectorProps {
   deckId: number
   /** Called after build is changed */
   onBuildChange?: (buildId: string | null) => void
+  /** 'field': a labelled row for the Deck settings window (no suggestion toast; says so when there are no builds). */
+  layout?: 'button' | 'field'
 }
 
 function formatBuildName(archetype: string | null, theme: string | null): string {
@@ -66,7 +68,8 @@ function capitalize(str: string): string {
     .join(' ')
 }
 
-export function BuildSelector({ deckId, onBuildChange }: BuildSelectorProps) {
+export function BuildSelector({ deckId, onBuildChange, layout = 'button' }: BuildSelectorProps) {
+  const field = layout === 'field'
   const queryClient = useQueryClient()
   const hasShownSuggestionRef = useRef(false)
 
@@ -112,6 +115,7 @@ export function BuildSelector({ deckId, onBuildChange }: BuildSelectorProps) {
   // Show suggestion toast when detected build differs from current
   useEffect(() => {
     if (
+      !field &&
       !hasShownSuggestionRef.current &&
       data?.detectedBuild &&
       !data.currentBuildId &&
@@ -133,19 +137,27 @@ export function BuildSelector({ deckId, onBuildChange }: BuildSelectorProps) {
         }
       )
     }
-  }, [data, setBuildMutation])
+  }, [data, setBuildMutation, field])
+
+  const asField = (control: React.ReactNode) => (
+    <div className="flex items-center justify-between gap-3" data-testid="build-field">
+      <span className="text-[10px] font-medium uppercase tracking-wide text-[rgba(255,255,255,0.4)]">Build type</span>
+      {control}
+    </div>
+  )
 
   if (isLoading) {
-    return <Skeleton className="h-8 w-32" />
+    return field ? asField(<Skeleton className="h-7 w-32" />) : <Skeleton className="h-8 w-32" />
   }
 
   if (error || !data) {
-    return null // Silent fail — build selector is optional
+    // Silent fail on the page — build selector is optional
+    return field ? asField(<span className="text-[length:var(--fs-sm)] text-muted-foreground">Couldn&apos;t load builds</span>) : null
   }
 
   // No builds available for this commander
   if (data.availableBuilds.length === 0) {
-    return null
+    return field ? asField(<span className="text-[length:var(--fs-sm)] text-muted-foreground">No builds known for this commander</span>) : null
   }
 
   const currentBuild = data.currentBuildId
@@ -156,13 +168,14 @@ export function BuildSelector({ deckId, onBuildChange }: BuildSelectorProps) {
     ? formatBuildName(currentBuild.archetype, currentBuild.theme)
     : 'Set Build'
 
-  return (
+  const menu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
           size="sm"
-          className="gap-1.5 text-[length:var(--fs-md)]"
+          aria-label={field ? `Build type: ${displayName}` : undefined}
+          className={field ? 'h-7 gap-1.5 text-[length:var(--fs-sm)]' : 'gap-1.5 text-[length:var(--fs-md)]'}
         >
           {currentBuild ? (
             <>
@@ -239,4 +252,5 @@ export function BuildSelector({ deckId, onBuildChange }: BuildSelectorProps) {
       </DropdownMenuContent>
     </DropdownMenu>
   )
+  return field ? asField(menu) : menu
 }

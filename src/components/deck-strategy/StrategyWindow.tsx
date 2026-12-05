@@ -45,6 +45,8 @@ export interface SettingsTabs {
   health: React.ReactNode
   /** The Deck health tab puts its "save everything now" here; closing waits for it. Resolves false when a save failed. */
   flushHealth: React.MutableRefObject<(() => Promise<boolean>) | null>
+  /** Optional build type row at the top of the Strategy tab. */
+  build?: React.ReactNode
 }
 const NOT_SAVED_YET = 'Not saved yet. Nothing in History.'
 function fromData(d: StrategyWindowData | undefined): WindowValues {
@@ -53,10 +55,12 @@ function fromData(d: StrategyWindowData | undefined): WindowValues {
 /** The server tidies the one-line fields (spaces, line breaks), so those compare after the same tidying. */
 const tidy = (v: unknown) => (typeof v === 'string' ? v.replace(/\s*[\r\n]+\s*/g, ' ').trim() : v)
 const sameValue = (key: keyof WindowValues, a: unknown, b: unknown) => (key === 'summary' || key === 'playgroup' ? tidy(a) === tidy(b) : a === b)
-const BTN = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-4 text-[length:var(--fs-md)] font-medium'
-const FIELD = 'w-full rounded-md border border-[#8A8A93] bg-transparent px-3 py-2 text-[length:var(--fs-md)] text-foreground placeholder:text-muted-foreground'
+const BTN = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-[length:var(--fs-xs)] font-medium sm:min-h-7 sm:min-w-7'
+const OUTLINE = 'border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.06)]'
+const LABEL = 'block text-[10px] font-medium uppercase tracking-wide text-[rgba(255,255,255,0.4)]'
+const FIELD = 'w-full rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-2.5 py-1.5 text-[length:var(--fs-sm)] text-foreground placeholder:text-[rgba(255,255,255,0.3)]'
 const UPDATED_BY_CLAUDE = (
-  <span className="flex items-center gap-1.5 text-[length:var(--fs-sm)] text-muted-foreground" data-testid="updated-by-claude">
+  <span className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-muted-foreground" data-testid="updated-by-claude">
     <Sparkles className="size-4 shrink-0" aria-hidden="true" />
     Updated by Claude
   </span>
@@ -195,20 +199,20 @@ export function StrategyWindow(props: StrategyWindowProps) {
         aria-describedby={descId}
         initialFocus={() => (settings && showHealth ? true : radioRefs.current[tabbable] ?? true)}
         finalFocus={finalFocusRef ?? true}
-        className="max-h-[92vh] gap-4 overflow-y-auto p-5 sm:max-w-[560px] max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none"
+        className="max-h-[92vh] gap-3 overflow-y-auto p-4 sm:max-w-[520px] max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none"
         data-testid="strategy-window"
         data-live-refresh="allow"
         aria-busy={loading || undefined}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <DialogTitle id={titleId} className="text-xl font-semibold leading-tight">{settings ? 'Deck settings' : 'Strategy'}</DialogTitle>
-            <DialogDescription id={descId} className="mt-1 text-[length:var(--fs-md)] text-muted-foreground">
+            <DialogTitle id={titleId} className="text-[length:var(--fs-lg)] font-semibold leading-tight">{settings ? 'Deck settings' : 'Strategy'}</DialogTitle>
+            <DialogDescription id={descId} className="mt-0.5 text-[length:var(--fs-sm)] text-muted-foreground">
               {settings ? deckName : `${deckName}. Claude reads this when it advises you.`}
             </DialogDescription>
           </div>
-          <button type="button" aria-label="Close" onClick={() => void requestClose('close')} className={cn(BTN, 'shrink-0 border border-[#8A8A93] px-0', FOCUS_RING)}>
-            <X className="size-5" aria-hidden="true" />
+          <button type="button" aria-label="Close" onClick={() => void requestClose('close')} className={cn(BTN, OUTLINE, 'shrink-0 px-0', FOCUS_RING)}>
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
         {settings && (
@@ -232,7 +236,7 @@ export function StrategyWindow(props: StrategyWindowProps) {
                   }
                 }}
                 className={cn(
-                  'inline-flex min-h-11 items-center border-b-2 px-4 text-[length:var(--fs-md)] font-medium',
+                  'inline-flex min-h-11 items-center border-b-2 px-3 text-[length:var(--fs-sm)] font-medium sm:min-h-8',
                   settings.tab === id ? 'border-[var(--accent-primary)] text-foreground' : 'border-transparent text-muted-foreground',
                   FOCUS_RING,
                 )}
@@ -248,34 +252,35 @@ export function StrategyWindow(props: StrategyWindowProps) {
           </div>
         )}
         {status === 'error' && error && (
-          <div role="alert" className="flex gap-2 rounded-md border border-red-400 p-3 text-[length:var(--fs-md)] text-red-300">
-            <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <div role="alert" className="flex gap-2 rounded-md border-[0.5px] border-red-400 p-2.5 text-[length:var(--fs-sm)] text-red-300">
+            <XCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
         {notSaved.includes('summary') && (
-          <div role="status" className="flex gap-2 rounded-md border border-amber-400 p-3 text-[length:var(--fs-md)] text-amber-300">
-            <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <div role="status" className="flex gap-2 rounded-md border-[0.5px] border-amber-400 p-2.5 text-[length:var(--fs-sm)] text-amber-300">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>Your other changes were saved. The one-line summary was not: Oracle can&apos;t store it yet. It stays in this window until the stored-data update.</span>
           </div>
         )}
         {!online && (
-          <div className="flex gap-2 rounded-md border border-amber-400 p-3 text-[length:var(--fs-md)] text-amber-300">
-            <WifiOff className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <div className="flex gap-2 rounded-md border-[0.5px] border-amber-400 p-2.5 text-[length:var(--fs-sm)] text-amber-300">
+            <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>You&apos;re offline. You can keep typing. Your changes will save when you&apos;re back online. Your text stays in this window.</span>
           </div>
         )}
+        {!showHealth && settings?.build}
         {showHealth ? null : loading ? (
           <div className="space-y-3" data-testid="strategy-window-loading">
-            <p className="text-[length:var(--fs-md)] text-muted-foreground">Loading strategy…</p>
+            <p className="text-[length:var(--fs-sm)] text-muted-foreground">Loading strategy…</p>
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-11 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+              <div key={i} className="h-8 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
             ))}
           </div>
         ) : (
           <>
             <fieldset className="space-y-2">
-              <legend className="text-[length:var(--fs-md)] font-medium">Target bracket</legend>
+              <legend className={cn(LABEL, 'mb-1.5')}>Target bracket</legend>
               <div role="radiogroup" aria-label="Target bracket" className="grid grid-cols-5 gap-2">
                 {BRACKETS.map((b, i) => {
                   const selected = draft.bracket === b.number
@@ -300,40 +305,40 @@ export function StrategyWindow(props: StrategyWindowProps) {
                         }
                       }}
                       className={cn(
-                        'relative flex min-h-14 flex-col items-center justify-center rounded-md border px-1 py-1.5',
-                        selected ? 'border-[3px] border-white bg-white/10' : 'border-[#8A8A93]',
+                        'relative flex min-h-14 flex-col items-center justify-center rounded-md border px-1 py-1 sm:min-h-11',
+                        selected ? 'border-2 border-[var(--accent-primary)] bg-[rgba(113,56,204,0.15)]' : 'border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.06)]',
                         FOCUS_RING,
                       )}
                     >
                       {selected && <Check className="absolute top-0.5 right-0.5 size-3.5" aria-hidden="true" />}
-                      <span className="text-xl leading-none font-semibold">{b.number}</span>
-                      <span className="mt-1 text-[11px] leading-tight">{b.name}</span>
+                      <span className="text-[length:var(--fs-lg)] leading-none font-semibold">{b.number}</span>
+                      <span className="mt-0.5 text-[10px] leading-tight">{b.name}</span>
                     </button>
                   )
                 })}
               </div>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[length:var(--fs-sm)] text-muted-foreground">The bracket you are aiming for.</p>
-                <button type="button" onClick={() => pickBracket(null)} className={cn(BTN, 'px-2 text-[length:var(--fs-sm)] underline', FOCUS_RING)}>
+                <p className="text-[length:var(--fs-xs)] text-muted-foreground">The bracket you are aiming for.</p>
+                <button type="button" onClick={() => pickBracket(null)} className={cn(BTN, 'px-2 text-[length:var(--fs-xs)] underline', FOCUS_RING)}>
                   Clear target
                 </button>
               </div>
               {updated('bracket')}
-              {!online && <p className="text-[length:var(--fs-sm)] text-muted-foreground">The card check can&apos;t update while you&apos;re offline.</p>}
+              {!online && <p className="text-[length:var(--fs-xs)] text-muted-foreground">The card check can&apos;t update while you&apos;re offline.</p>}
             </fieldset>
             <div role="status" aria-live="polite" data-testid="bracket-warning-region">
               {warning && (
-                <div className="flex gap-2 rounded-md border border-amber-400 p-3 text-[length:var(--fs-md)] text-amber-300">
-                  <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+                <div className="flex gap-2 rounded-md border-[0.5px] border-amber-400 p-2.5 text-[length:var(--fs-sm)] text-amber-300">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <div>
                     <p>{warning.text}</p>
-                    <p className="mt-1 text-[length:var(--fs-sm)] text-muted-foreground">Based on: {warning.basedOn}.</p>
+                    <p className="mt-1 text-[length:var(--fs-xs)] text-muted-foreground">Based on: {warning.basedOn}.</p>
                   </div>
                 </div>
               )}
             </div>
             <div className="space-y-1.5">
-              <label htmlFor={`${uid}-summary`} className="text-[length:var(--fs-md)] font-medium">One-line summary</label>
+              <label htmlFor={`${uid}-summary`} className={LABEL}>One-line summary</label>
               <input
                 id={`${uid}-summary`}
                 type="text"
@@ -342,43 +347,43 @@ export function StrategyWindow(props: StrategyWindowProps) {
                 onChange={(e) => edit('summary', e.target.value.replace(/[\r\n]+/g, ' '))}
                 onBlur={() => void saveNow()}
                 aria-describedby={`${uid}-summary-help`}
-                className={cn(FIELD, 'min-h-11', FOCUS_RING)}
+                className={cn(FIELD, 'min-h-11 sm:min-h-8', FOCUS_RING)}
               />
-              <div id={`${uid}-summary-help`} className="flex justify-between gap-2 text-[length:var(--fs-sm)] text-muted-foreground">
+              <div id={`${uid}-summary-help`} className="flex justify-between gap-2 text-[length:var(--fs-xs)] text-muted-foreground">
                 <span>Shown on the deck page.</span>
                 <span data-testid="summary-counter">{summaryCount >= SUMMARY_MAX ? `${SUMMARY_MAX} / ${SUMMARY_MAX} · limit reached` : `${summaryCount} / ${SUMMARY_MAX}`}</span>
               </div>
               {updated('summary')}
               {data && !data.canStoreNewFields && (
-                <p className="text-[length:var(--fs-sm)] text-amber-300" data-testid="summary-not-yet">
+                <p className="text-[length:var(--fs-xs)] text-amber-300" data-testid="summary-not-yet">
                   The summary can&apos;t be saved yet. Oracle&apos;s stored data needs an update first. Everything else in this window saves normally.
                 </p>
               )}
             </div>
             <div className="space-y-1.5">
-              <label htmlFor={`${uid}-strategy`} className="text-[length:var(--fs-md)] font-medium">Strategy</label>
+              <label htmlFor={`${uid}-strategy`} className={LABEL}>Strategy</label>
               <textarea
                 id={`${uid}-strategy`}
                 value={draft.strategy}
                 maxLength={STRATEGY_MAX}
-                rows={7}
+                rows={6}
                 onChange={(e) => edit('strategy', e.target.value)}
                 onBlur={() => void saveNow()}
                 placeholder="How the deck wins, what your commander does for it, and any cards Claude should never suggest cutting. Plain sentences are fine."
-                className={cn(FIELD, 'min-h-32 resize-y', FOCUS_RING)}
+                className={cn(FIELD, 'min-h-28 resize-y', FOCUS_RING)}
               />
               {draft.strategy.length >= STRATEGY_MAX - 500 && (
-                <p className="text-right text-[length:var(--fs-sm)] text-muted-foreground">{draft.strategy.length} / {STRATEGY_MAX}</p>
+                <p className="text-right text-[length:var(--fs-xs)] text-muted-foreground">{draft.strategy.length} / {STRATEGY_MAX}</p>
               )}
               {updated('strategy')}
               {rewrite !== null && (
-                <div role="status" data-testid="strategy-claude-rewrote" className="space-y-2 rounded-md border border-amber-400 p-3 text-[length:var(--fs-md)]">
+                <div role="status" data-testid="strategy-claude-rewrote" className="space-y-2 rounded-md border-[0.5px] border-amber-400 p-2.5 text-[length:var(--fs-sm)]">
                   <p className="flex items-center gap-2 font-medium text-amber-300">
                     <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
                     Claude rewrote this
                   </p>
                   <p className="text-muted-foreground">Claude replaced the Strategy while you were typing. Your typing is still above. Neither version is lost until you choose.</p>
-                  <p className="max-h-32 overflow-y-auto rounded-md border border-[#8A8A93] p-2 whitespace-pre-wrap" data-testid="claude-version" tabIndex={0}>
+                  <p className="max-h-32 overflow-y-auto rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] p-2 whitespace-pre-wrap" data-testid="claude-version" tabIndex={0}>
                     {rewrite || 'Claude cleared the Strategy.'}
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -389,7 +394,7 @@ export function StrategyWindow(props: StrategyWindowProps) {
                         setRewrite(null)
                         setClaudeFields((f) => [...new Set([...f, 'strategy' as const])])
                       }}
-                      className={cn(BTN, 'border border-[#8A8A93]', FOCUS_RING)}
+                      className={cn(BTN, OUTLINE, FOCUS_RING)}
                     >
                       Use Claude&apos;s
                     </button>
@@ -399,7 +404,7 @@ export function StrategyWindow(props: StrategyWindowProps) {
                         keepMine('strategy', rewrite)
                         setRewrite(null)
                       }}
-                      className={cn(BTN, 'border border-[#8A8A93]', FOCUS_RING)}
+                      className={cn(BTN, OUTLINE, FOCUS_RING)}
                     >
                       Keep mine
                     </button>
@@ -408,7 +413,7 @@ export function StrategyWindow(props: StrategyWindowProps) {
               )}
             </div>
             <div className="space-y-1.5">
-              <label htmlFor={`${uid}-playgroup`} className="text-[length:var(--fs-md)] font-medium">Playgroup (optional)</label>
+              <label htmlFor={`${uid}-playgroup`} className={LABEL}>Playgroup (optional)</label>
               <input
                 id={`${uid}-playgroup`}
                 type="text"
@@ -417,32 +422,32 @@ export function StrategyWindow(props: StrategyWindowProps) {
                 onChange={(e) => edit('playgroup', e.target.value.replace(/[\r\n]+/g, ' '))}
                 onBlur={() => void saveNow()}
                 placeholder="Who you usually play against"
-                className={cn(FIELD, 'min-h-11', FOCUS_RING)}
+                className={cn(FIELD, 'min-h-11 sm:min-h-8', FOCUS_RING)}
               />
               {updated('playgroup')}
             </div>
           </>
         )}
         {choosing && rewrite !== null && (
-          <div role="alertdialog" aria-label="Which Strategy do you want to keep?" data-live-refresh="allow" className="space-y-2 rounded-md border border-amber-400 p-3" data-testid="strategy-choose-on-close">
-            <p className="text-[length:var(--fs-md)]">Claude rewrote the Strategy while you were typing. Choose which version to keep. Claude&apos;s version stays in History if you keep yours.</p>
+          <div role="alertdialog" aria-label="Which Strategy do you want to keep?" data-live-refresh="allow" className="space-y-2 rounded-md border-[0.5px] border-amber-400 p-2.5" data-testid="strategy-choose-on-close">
+            <p className="text-[length:var(--fs-sm)]">Claude rewrote the Strategy while you were typing. Choose which version to keep. Claude&apos;s version stays in History if you keep yours.</p>
             <div className="flex flex-wrap gap-2">
-              <button ref={chooseRef} type="button" onClick={() => setChoosing(null)} className={cn(BTN, 'border border-[#8A8A93]', FOCUS_RING)}>
+              <button ref={chooseRef} type="button" onClick={() => setChoosing(null)} className={cn(BTN, OUTLINE, FOCUS_RING)}>
                 Keep editing
               </button>
-              <button type="button" onClick={() => void resolveAndClose(false)} className={cn(BTN, 'border border-[#8A8A93]', FOCUS_RING)}>
+              <button type="button" onClick={() => void resolveAndClose(false)} className={cn(BTN, OUTLINE, FOCUS_RING)}>
                 Use Claude&apos;s
               </button>
-              <button type="button" onClick={() => void resolveAndClose(true)} className={cn(BTN, 'border border-[#8A8A93]', FOCUS_RING)}>
+              <button type="button" onClick={() => void resolveAndClose(true)} className={cn(BTN, OUTLINE, FOCUS_RING)}>
                 Keep mine
               </button>
             </div>
           </div>
         )}
         {unsaved && (
-          <div role="alertdialog" aria-label="This didn't save." data-live-refresh="allow" className="flex flex-wrap items-center gap-2 rounded-md border border-amber-400 p-3">
-            <p className="mr-auto text-[length:var(--fs-md)]">This didn&apos;t save. Closing now loses what you typed since the last save.</p>
-            <button ref={keepEditingRef} type="button" onClick={() => setUnsaved(null)} className={cn(BTN, 'border border-[#8A8A93]', FOCUS_RING)}>
+          <div role="alertdialog" aria-label="This didn't save." data-live-refresh="allow" className="flex flex-wrap items-center gap-2 rounded-md border-[0.5px] border-amber-400 p-2.5">
+            <p className="mr-auto text-[length:var(--fs-sm)]">This didn&apos;t save. Closing now loses what you typed since the last save.</p>
+            <button ref={keepEditingRef} type="button" onClick={() => setUnsaved(null)} className={cn(BTN, OUTLINE, FOCUS_RING)}>
               Keep editing
             </button>
             <button
@@ -460,8 +465,8 @@ export function StrategyWindow(props: StrategyWindowProps) {
             </button>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <p className="text-[length:var(--fs-sm)] text-muted-foreground" data-testid="strategy-footer" hidden={showHealth}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+          <p className="text-[length:var(--fs-xs)] text-muted-foreground" data-testid="strategy-footer" hidden={showHealth}>
             {lastChanged ? (
               <>
                 {lastChanged} ·{' '}
@@ -475,7 +480,7 @@ export function StrategyWindow(props: StrategyWindowProps) {
           </p>
           <div className="ml-auto flex flex-wrap items-center gap-3">
             {!loading && !showHealth && <SaveStatus status={status} lastSavedAt={lastSavedAt} onRetry={() => void saveNow()} />}
-            <button type="button" onClick={() => void requestClose('close')} className={cn(BTN, 'border border-[#8A8A93]', FOCUS_RING)}>
+            <button type="button" onClick={() => void requestClose('close')} className={cn(BTN, OUTLINE, FOCUS_RING)}>
               Close
             </button>
           </div>

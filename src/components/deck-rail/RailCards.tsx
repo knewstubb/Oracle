@@ -8,6 +8,7 @@ import { legalityQueryOptions } from '@/lib/deck-legality-query'
 import { cardsSectionView, railBuildStatus, type CardsSectionView, type CardsStatus, type StatusCountsInput } from '@/lib/deck-rail-stats'
 import { PROBLEM_ROW_CLASS, ProblemList, ProblemRowContent } from './RailProblemList'
 import { formatPrice } from '@/lib/collection-printing-utils'
+import { RailPicklistButton } from './RailNavLinks'
 
 interface StatusesResponse {
   counts: StatusCountsInput
@@ -20,6 +21,8 @@ export interface RailCardsProps {
   /** Format's deck size; null when the format has none. */
   deckSize: number | null
   totalValue?: number
+  /** The Picklist page is open (its button shows as current). */
+  picklistActive?: boolean
 }
 
 const STATUS_WORDS: Record<CardsStatus, string> = { playable: 'Playable', assembling: 'Assembling', brewing: 'Brewing' }
@@ -92,7 +95,7 @@ export function RailCardsView({ view, totalValue, details = true }: { view: Card
   )
 }
 
-export function RailCards({ deckId, totalCards, deckSize, totalValue }: RailCardsProps) {
+export function RailCards({ deckId, totalCards, deckSize, totalValue, picklistActive }: RailCardsProps) {
   const statuses = useQuery<StatusesResponse>(cardStatusesQueryOptions(deckId))
   const legality = useQuery(legalityQueryOptions(deckId))
   const counts = statuses.data?.counts
@@ -133,6 +136,7 @@ export function RailCards({ deckId, totalCards, deckSize, totalValue }: RailCard
           })}
         />
       )}
+      <RailPicklistButton deckId={deckId} active={picklistActive} />
     </section>
   )
 }

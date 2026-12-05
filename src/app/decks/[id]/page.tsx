@@ -2,17 +2,17 @@
 
 import { useState, useCallback, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams, useSearchParams, useRouter } from 'next/navigation'
-import { AlertCircle, RefreshCw } from 'lucide-react'
+import Link from 'next/link'
+import { useParams, useSearchParams } from 'next/navigation'
+import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DeckViewSkeleton } from '@/components/DeckViewSkeleton'
 import { cardStatusesQueryOptions } from '@/lib/deck-card-statuses-query'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { findCommanderCards } from '@/lib/commander-card-flag'
 import { LegalityBanner } from '@/components/LegalityBanner'
-import { BuildSelector } from '@/components/BuildSelector'
 import { DeckRail } from '@/components/deck-rail/DeckRail'
 import { DeckMenu } from '@/components/deck-rail/DeckMenu'
+import { deckView, VIEW_TITLES } from '@/lib/deck-view'
 import { CardsTab } from '@/components/CardsTab'
 import { AnalysisTab } from '@/components/AnalysisTab'
 import { CombosPanel } from '@/components/CombosPanel'
@@ -70,10 +70,8 @@ function parsePrimaryCategory(raw: string | null | undefined): string {
 export default function DeckViewPage() {
   const params = useParams<{ id: string }>()
   const searchParams = useSearchParams()
-  const router = useRouter()
   const deckId = params.id
 
-  const [activeTab, setActiveTab] = useState<string>('cards')
   // The Strategy window's "See in History" opens the same Version History window the History button opens.
   const [historyOpen, setHistoryOpen] = useState(false)
 
@@ -82,26 +80,21 @@ export default function DeckViewPage() {
 
   // Handle scroll on any tab content for parallax
   const handleContentScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    const target = e.target as HTMLElement
-    // Only track scroll on tab content panels (have overflow-y-auto)
-    if (target.getAttribute('data-slot') === 'tabs-content' || target.classList.contains('overflow-y-auto')) {
-      // Move background at 8% of scroll speed for very subtle continuous parallax
-      // With scale(1.5), we have ~25% extra on each side = ~200px max shift
-      const rawOffset = target.scrollTop * 0.08
-      const maxOffset = 150 // Safe limit within the scaled image bounds
-      setParallaxOffset(Math.min(rawOffset, maxOffset))
-    }
+    // Move background at 8% of scroll speed for very subtle continuous parallax
+    // With scale(1.5), we have ~25% extra on each side = ~200px max shift
+    const rawOffset = e.currentTarget.scrollTop * 0.08
+    const maxOffset = 150 // Safe limit within the scaled image bounds
+    setParallaxOffset(Math.min(rawOffset, maxOffset))
   }, [])
 
-  // Open pull list tab if ?tab=picklist query param present. Adjust during
-  // render (React's recommended alternative to a state-setting effect).
-  const tabParam = searchParams.get('tab')
-  const [prevTabParam, setPrevTabParam] = useState(tabParam)
-  if (tabParam !== prevTabParam) {
-    setPrevTabParam(tabParam)
-    if (tabParam === 'picklist') {
-      setActiveTab('picklist')
-    }
+  // Picklist, Combos and Analysis are their own pages of the deck, opened from the rail (?view=...).
+  // The old ?tab=picklist address still opens the Picklist.
+  const view = deckView(searchParams.get('view') ?? searchParams.get('tab'))
+  // Each view starts at the top with the art unshifted.
+  const [prevView, setPrevView] = useState(view)
+  if (view !== prevView) {
+    setPrevView(view)
+    setParallaxOffset(0)
   }
 
   const queryClient = useQueryClient()
@@ -246,7 +239,7 @@ export default function DeckViewPage() {
 
       {/* All page content — sits above the art layer. Narrow: one scrolling column. Wide: rail beside the workspace. */}
       <div className="relative z-10 flex min-h-full flex-col @[800px]:h-full @[800px]:flex-row @[800px]:gap-3 @[800px]:pl-6 @[800px]:pr-3 @[800px]:pt-6">
-      <DeckSettingsHost deckId={deck.id} deckName={deck.name} cards={activeCards} onSeeHistory={() => setHistoryOpen(true)}>
+      <DeckSettingsHost deckId={deck.id} deckName={deck.name} cards={activeCards} showBuild={!deck.format || deck.format === 'commander'} onSeeHistory={() => setHistoryOpen(true)}>
       <DeckRail
         deck={{
           id: deck.id,
@@ -264,6 +257,8 @@ export default function DeckViewPage() {
         secondCommanderScryfallId={commanderCards.find((c) => c.scryfall_id && c.scryfall_id !== deck.commander_scryfall_id)?.scryfall_id}
         totalValue={totalValue}
         strategySlot={<StrategyBlock deckId={deck.id} />}
+        menuSlot={<DeckMenu deckId={deck.id} deckName={deck.name} cards={cards} onOpenHistory={() => setHistoryOpen(true)} />}
+        activeView={view}
       />
       </DeckSettingsHost>
       <div className="flex min-w-0 flex-1 flex-col @[800px]:min-h-0">
@@ -286,38 +281,28 @@ export default function DeckViewPage() {
       <LegalityBanner deckId={deck.id} />
 
 
-      {/* Tabs + Content — scrolls independently beside the rail */}
-      <Tabs
-        defaultValue="cards"
-        value={activeTab}
-        onValueChange={(val) => {
-          setActiveTab(val as string)
-          setParallaxOffset(0) // Reset parallax when switching tabs
-        }}
-        className="flex min-h-0 flex-1 flex-col"
-        onScrollCapture={handleContentScroll}
+      {/* Cards, or one of the deck's other pages (Picklist, Combos, Analysis) reached from the rail */}
+      <div
+        className="min-h-0 flex-1 px-6 py-6 @[800px]:overflow-y-scroll @[800px]:px-0 @[800px]:pr-1 @[800px]:pt-0 deck-hover-scrollbar"
+        onScroll={handleContentScroll}
+        data-testid="deck-workspace"
+        data-view={view}
       >
-        <div className="shrink-0 border-b border-border px-6 @[800px]:h-[71px] @[800px]:px-0 @[800px]:pr-3">
-          <div className="mx-auto flex max-w-[var(--content-max-width)] items-center gap-2 @[800px]:h-full">
-            {/* Tab list with horizontally scrollable wrapper on mobile. The active-tab underline
-                sits 5px below the list, so the wrapper pads/offsets 8px to contain it (otherwise
-                overflow-x-auto forces a vertical scrollbar). */}
-            <div className="-mb-2 min-w-0 flex-1 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <TabsList variant="line" className="w-max">
-                <TabsTrigger value="cards">Cards</TabsTrigger>
-                <TabsTrigger value="picklist">Picklist</TabsTrigger>
-                {/* Non-essential tabs hidden on mobile */}
-                <TabsTrigger value="analysis" className="hidden sm:inline-flex">Analysis</TabsTrigger>
-                <TabsTrigger value="combos" className="hidden sm:inline-flex">Combos</TabsTrigger>
-              </TabsList>
+        <div className="mx-auto max-w-[var(--content-max-width)]">
+          {view !== 'cards' && (
+            <div className="mb-4 @[800px]:pt-4">
+              <Link
+                href={`/decks/${deck.id}`}
+                scroll={false}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-[length:var(--fs-sm)] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white sm:min-h-8"
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Back to deck
+              </Link>
+              <h2 className="mt-1 text-[length:var(--fs-lg)] font-semibold">{VIEW_TITLES[view]}</h2>
             </div>
-            {(!deck.format || deck.format === 'commander') && <BuildSelector deckId={deck.id} />}
-            <DeckMenu deckId={deck.id} deckName={deck.name} cards={cards} onOpenHistory={() => setHistoryOpen(true)} />
-          </div>
-        </div>
-
-        <TabsContent value="cards" className="min-h-0 flex-1 px-6 py-6 @[800px]:overflow-y-scroll @[800px]:px-0 @[800px]:pr-1 @[800px]:pt-0 deck-hover-scrollbar">
-          <div className="mx-auto max-w-[var(--content-max-width)]">
+          )}
+          {view === 'cards' && (
             <CardsTab
               cards={cards}
               deckId={deck.id}
@@ -326,28 +311,12 @@ export default function DeckViewPage() {
               showCommandZone={getFormatConfig(deck.format).hasCommander}
               deckTarget={getFormatConfig(deck.format).deckSize}
             />
-          </div>
-        </TabsContent>
-
-        <TabsContent value="analysis" className="min-h-0 flex-1 px-6 py-6 @[800px]:overflow-y-scroll @[800px]:px-0 @[800px]:pr-1 @[800px]:pt-0 deck-hover-scrollbar">
-          <div className="mx-auto max-w-[var(--content-max-width)]">
-            <AnalysisTab
-              cards={cards}
-              deckId={deck.id}
-            />
-          </div>
-        </TabsContent>
-
-        <TabsContent value="combos" className="min-h-0 flex-1 px-6 py-6 @[800px]:overflow-y-scroll @[800px]:px-0 @[800px]:pr-1 @[800px]:pt-0 deck-hover-scrollbar">
-          <CombosPanel deckId={deck.id} />
-        </TabsContent>
-
-        <TabsContent value="picklist" className="min-h-0 flex-1 px-6 py-6 @[800px]:overflow-y-scroll @[800px]:px-0 @[800px]:pr-1 @[800px]:pt-0 deck-hover-scrollbar">
-          <div className="mx-auto max-w-[var(--content-max-width)]">
-            <PicklistV2 deckId={deck.id} />
-          </div>
-        </TabsContent>
-      </Tabs>
+          )}
+          {view === 'picklist' && <PicklistV2 deckId={deck.id} />}
+          {view === 'analysis' && <AnalysisTab cards={cards} deckId={deck.id} />}
+          {view === 'combos' && <CombosPanel deckId={deck.id} />}
+        </div>
+      </div>
 
       </div>{/* end workspace */}
       <VersionHistoryPanel hideTrigger deckId={deck.id} deckName={deck.name} open={historyOpen} onOpenChange={setHistoryOpen} />

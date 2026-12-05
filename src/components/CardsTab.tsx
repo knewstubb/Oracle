@@ -542,6 +542,13 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
     return [...nonLands, ...rolledLands]
   }, [activeCards, statusMap])
 
+  // Generic basics already in the deck (Add card offers "add one more generic Island")
+  const genericBasicCounts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const c of activeCards) if (isGenericSlot(c)) m.set(c.card_name, (m.get(c.card_name) ?? 0) + (c.quantity || 1))
+    return m
+  }, [activeCards])
+
   // ── Filtered & Sorted Cards ──────────────────────────────────────────────────
 
   const filteredCards = useMemo(() => {
@@ -672,7 +679,7 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
           <AutoCategorizeButton cards={cards} deckId={deckId} />
 
           {/* Add card search */}
-          <AddCardSearch deckId={deckId} />
+          <AddCardSearch deckId={deckId} genericBasicCounts={genericBasicCounts} />
 
           {/* View toggle */}
           <div
@@ -1071,8 +1078,7 @@ function UnifiedListLayout({
 // Narrowest a category section may get before the layout drops a column (px)
 const MIN_SECTION_WIDTH = 390
 const SECTION_GAP = 16
-const MAX_SECTION_COLUMNS = 2
-const MAX_SECTION_COLUMN_WIDTH = 592
+const MAX_SECTION_COLUMNS = 3
 
 function UnifiedGroupsLayout({
   groupedCards,
@@ -1133,7 +1139,7 @@ function UnifiedGroupsLayout({
   }, [groupedCards, columnCount])
 
   return (
-    <div ref={containerRef} className="grid gap-[var(--card-list-section-gap)]" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, ${MAX_SECTION_COLUMN_WIDTH}px))` }}>
+    <div ref={containerRef} className="grid gap-[var(--card-list-section-gap)]" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}>
       {columns.map((column, colIdx) => (
         <div key={colIdx} className="flex flex-col gap-[var(--card-list-section-gap)]">
           {column.map(([groupName, groupCards]) => {

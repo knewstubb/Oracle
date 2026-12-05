@@ -38,7 +38,7 @@ describe('Strategy block', () => {
     const block = await screen.findByTestId('strategy-block')
     expect(block.tagName).toBe('DIV')
     expect(screen.getByRole('heading', { name: 'Strategy & bracket' })).toBeInTheDocument()
-    const edit = screen.getByRole('button', { name: 'Edit strategy' })
+    const edit = screen.getByRole('button', { name: 'View strategy' })
     expect(edit).toHaveAttribute('aria-haspopup', 'dialog')
     expect(screen.getByTestId('bracket-box')).toHaveTextContent('–')
     expect(block.querySelector('[class*="amber"]')).toBeNull()
@@ -50,7 +50,7 @@ describe('Strategy block', () => {
   it('there is no whole-block button: only Edit opens the window', async () => {
     renderBlock()
     await screen.findByTestId('strategy-block')
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Edit'])
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['View'])
   })
   it('set: the bracket number in the box and the summary, with no salt chip', async () => {
     getResponse = async () => json(200, SET)
@@ -97,7 +97,7 @@ describe('Strategy block', () => {
     })
     expect(block).toHaveTextContent('Offline · showing saved copy')
     expect(block).toHaveTextContent('Plants and recursion')
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Edit strategy' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'View strategy' }))
     const dlg = await screen.findByRole('dialog', { name: 'Deck settings' })
     expect(dlg).toHaveTextContent("Your changes will save when you're back online")
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
@@ -107,7 +107,7 @@ describe('Strategy block', () => {
     putResponse = async (b) => json(200, { ...(stored = { ...stored, ...(b as object) }), configured: true, notSaved: [] })
     const { user } = renderBlock()
     await screen.findByTestId('strategy-block')
-    await user.click(screen.getByRole('button', { name: 'Edit strategy' }))
+    await user.click(screen.getByRole('button', { name: 'View strategy' }))
     await screen.findByRole('dialog', { name: 'Deck settings' })
     await waitFor(() => expect(screen.getByRole('radio', { name: /1Exhibition/ })).toHaveFocus())
     await user.click(screen.getByRole('radio', { name: /4Optimized/ }))
@@ -119,12 +119,12 @@ describe('Strategy block', () => {
     expect(puts()).toEqual([{ bracket: 4 }, { summary: 'Plants and recursion' }])
     expect(screen.getByTestId('strategy-block')).toHaveTextContent('Plants and recursion')
     expect(screen.getByText('Strategy saved')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit strategy' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'View strategy' })).toHaveFocus())
   })
   it('a failed save keeps the window open with everything typed and offers Keep editing', async () => {
     putResponse = async () => json(500, { error: 'db down' })
     const { user } = renderBlock()
-    await user.click(await screen.findByRole('button', { name: 'Edit strategy' }))
+    await user.click(await screen.findByRole('button', { name: 'View strategy' }))
     await screen.findByRole('dialog')
     await waitFor(() => expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true))
     await user.type(screen.getByLabelText('One-line summary'), 'Keep me')
@@ -137,7 +137,7 @@ describe('Strategy block', () => {
   it('bracket 5 before the stored-data update: the window says so plainly and keeps the pick', async () => {
     putResponse = async () => json(422, { code: 'bracket_5_not_stored_yet', error: "Bracket 5 can't be saved yet. Oracle's stored data still stops at 4. Pick 1 to 4 for now." })
     const { user } = renderBlock()
-    await user.click(await screen.findByRole('button', { name: 'Edit strategy' }))
+    await user.click(await screen.findByRole('button', { name: 'View strategy' }))
     await screen.findByRole('dialog')
     await user.click(screen.getByRole('radio', { name: /5cEDH/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Bracket 5 can't be saved yet.")
@@ -146,7 +146,7 @@ describe('Strategy block', () => {
   it('Claude changing the Strategy while the window is open shows up in the window without a Refresh button', async () => {
     getResponse = async () => json(200, { ...SET, strategy: 'Old plan.' })
     const { user, qc } = renderBlock()
-    await user.click(await screen.findByRole('button', { name: 'Edit strategy' }))
+    await user.click(await screen.findByRole('button', { name: 'View strategy' }))
     await screen.findByRole('dialog')
     await act(async () => {
       getResponse = async () => json(200, { ...SET, strategy: 'Claude plan.', updatedBy: 'claude' })
@@ -159,7 +159,7 @@ describe('Strategy block', () => {
   it('See in History closes the window and opens History', async () => {
     getResponse = async () => json(200, SET)
     const { user, onSeeHistory } = renderBlock()
-    await user.click(await screen.findByRole('button', { name: 'Edit strategy' }))
+    await user.click(await screen.findByRole('button', { name: 'View strategy' }))
     await user.click(await screen.findByRole('button', { name: 'See in History' }))
     expect(onSeeHistory).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

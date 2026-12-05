@@ -15,7 +15,21 @@ const CheckIcon = Check as IconWithTitle
 
 interface AddCardSearchProps {
   deckId: number
+  /** Generic basics already in the deck, by name. Typing a basic's name offers "add a generic one". */
+  genericBasicCounts?: Map<string, number>
 }
+
+/** Basic lands that can be added as a generic (untracked) slot. */
+export const ADDABLE_GENERIC_BASICS = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes'] as const
+
+/** The generic basics whose name starts with what was typed (none in maybeboard mode or under 2 letters). */
+export function matchGenericBasics(query: string): string[] {
+  const q = query.trim().toLowerCase()
+  if (q.length < 2) return []
+  return ADDABLE_GENERIC_BASICS.filter((n) => n.toLowerCase().startsWith(q))
+}
+
+type Option = { kind: 'generic'; name: string } | { kind: 'card'; card: CardSuggestion }
 
 interface CardSuggestion {
   name: string
@@ -33,7 +47,7 @@ interface CardSuggestion {
  * - Shows ownership and commander indicators
  * - Supports adding cards directly to Maybeboard via toggle
  */
-export function AddCardSearch({ deckId }: AddCardSearchProps) {
+export function AddCardSearch({ deckId, genericBasicCounts }: AddCardSearchProps) {
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<CardSuggestion[]>([])
   const [showDropdown, setShowDropdown] = useState(false)
@@ -77,7 +91,7 @@ export function AddCardSearch({ deckId }: AddCardSearchProps) {
       if (!controller.signal.aborted) {
         const data: CardSuggestion[] = json.data ?? []
         setSuggestions(data)
-        setShowDropdown(data.length > 0)
+        setShowDropdown(data.length > 0 || matchGenericBasics(q).length > 0)
         setHighlightedIndex(-1)
         setIsLoading(false)
       }
@@ -104,6 +118,7 @@ export function AddCardSearch({ deckId }: AddCardSearchProps) {
     // Show loading state immediately for better feedback
     if (value.length >= 2) {
       setIsLoading(true)
+      if (matchGenericBasics(value).length > 0) setShowDropdown(true)
     } else {
       setIsLoading(false)
       setSuggestions([])
@@ -162,31 +177,63 @@ export function AddCardSearch({ deckId }: AddCardSearchProps) {
     },
   })
 
+  const addGenericMutation = useMutation({
+    mutationFn: async (name: string) => {
+      const res = await fetch(`/api/decks/${deckId}/generic-basics`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardName: name, count: (genericBasicCounts?.get(name) ?? 0) + 1 }),
+      })
+      if (!res.ok) throw new Error(`Couldn't add a generic ${name}`)
+      return res.json()
+    },
+    onMutate: (name) => {
+      setQuery('')
+      setSuggestions([])
+      setShowDropdown(false)
+      return { name }
+    },
+    onSuccess: (_d, name) => {
+      toast.success(`Added a generic ${name}`)
+      const { invalidateDeck } = createDeckInvalidators(queryClient)
+      invalidateDeck(deckId)
+    },
+    onError: (err) => toast.error(err.message),
+  })
+
+  const genericMatches = addToMaybeboard ? [] : matchGenericBasics(query)
+  const options: Option[] = [
+    ...genericMatches.map((name) => ({ kind: 'generic' as const, name })),
+    ...suggestions.map((card) => ({ kind: 'card' as const, card })),
+  ]
+  const dropdownOpen = showDropdown && options.length > 0
+
   // Select a suggestion
-  const selectCard = useCallback((suggestion: CardSuggestion) => {
-    addCardMutation.mutate(suggestion.name)
-  }, [addCardMutation])
+  const selectOption = useCallback((option: Option) => {
+    if (option.kind === 'generic') addGenericMutation.mutate(option.name)
+    else addCardMutation.mutate(option.card.name)
+  }, [addCardMutation, addGenericMutation])
 
   // Keyboard navigation
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (!showDropdown) return
+    if (!dropdownOpen) return
 
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setHighlightedIndex((prev) => Math.min(prev + 1, suggestions.length - 1))
+      setHighlightedIndex((prev) => Math.min(prev + 1, options.length - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setHighlightedIndex((prev) => Math.max(prev - 1, 0))
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      if (highlightedIndex >= 0 && highlightedIndex < suggestions.length) {
-        selectCard(suggestions[highlightedIndex])
+      if (highlightedIndex >= 0 && highlightedIndex < options.length) {
+        selectOption(options[highlightedIndex])
       }
     } else if (e.key === 'Escape') {
       setShowDropdown(false)
       setHighlightedIndex(-1)
     }
-  }, [showDropdown, suggestions, highlightedIndex, selectCard])
+  }, [dropdownOpen, options, highlightedIndex, selectOption])
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -223,7 +270,7 @@ export function AddCardSearch({ deckId }: AddCardSearchProps) {
       <div className="relative">
         {/* Search/loading icon inside the field */}
         <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
-          {addCardMutation.isPending || isLoading ? (
+          {addCardMutation.isPending || addGenericMutation.isPending || isLoading ? (
             <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
           ) : (
             <Plus className="size-3.5 text-muted-foreground" />
@@ -235,35 +282,53 @@ export function AddCardSearch({ deckId }: AddCardSearchProps) {
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          onFocus={() => { if (suggestions.length > 0) setShowDropdown(true) }}
+          onFocus={() => { if (options.length > 0) setShowDropdown(true) }}
           placeholder={addToMaybeboard ? 'Add to maybeboard...' : 'Add card...'}
-          disabled={addCardMutation.isPending}
+          disabled={addCardMutation.isPending || addGenericMutation.isPending}
           className={`h-8 w-48 rounded-lg border bg-[var(--bg-surface)] pl-8 pr-3 text-[length:var(--fs-sm)] text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50 ${
             addToMaybeboard
               ? 'border-amber-500/50 focus:border-amber-500'
               : 'border-[var(--border-default)] focus:border-[var(--accent-primary)]'
           }`}
           aria-label={addToMaybeboard ? 'Search for a card to add to maybeboard' : 'Search for a card to add'}
-          aria-expanded={showDropdown}
+          aria-expanded={dropdownOpen}
           aria-autocomplete="list"
           role="combobox"
         />
       </div>
 
       {/* Autocomplete dropdown */}
-      {showDropdown && suggestions.length > 0 && (
+      {dropdownOpen && (
         <div
           ref={dropdownRef}
           className="absolute left-0 top-full z-50 mt-1 max-h-[240px] w-72 overflow-y-auto rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-lg"
           role="listbox"
         >
-          {suggestions.map((suggestion, idx) => (
+          {options.map((option, idx) => option.kind === 'generic' ? (
+            <button
+              key={`generic-${option.name}`}
+              type="button"
+              role="option"
+              aria-selected={idx === highlightedIndex}
+              onClick={() => selectOption(option)}
+              className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[length:var(--fs-sm)] transition-colors ${
+                idx === highlightedIndex
+                  ? 'bg-[var(--accent-primary)] text-white'
+                  : 'text-foreground hover:bg-white/[0.05]'
+              }`}
+            >
+              <span className="flex-1 truncate">{option.name}</span>
+              <span className={`shrink-0 text-[length:var(--fs-xs)] ${idx === highlightedIndex ? 'text-white/80' : 'text-muted-foreground'}`}>
+                Generic basic
+              </span>
+            </button>
+          ) : (() => { const suggestion = option.card; return (
             <button
               key={suggestion.name}
               type="button"
               role="option"
               aria-selected={idx === highlightedIndex}
-              onClick={() => selectCard(suggestion)}
+              onClick={() => selectOption(option)}
               className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[length:var(--fs-sm)] transition-colors ${
                 idx === highlightedIndex
                   ? 'bg-[var(--accent-primary)] text-white'
@@ -287,7 +352,7 @@ export function AddCardSearch({ deckId }: AddCardSearchProps) {
                 )}
               </span>
             </button>
-          ))}
+          ) })())}
         </div>
       )}
     </div>

@@ -1,6 +1,6 @@
 # Brief: Card details on a phone (swipeable overlay)
 
-Status: READY for Gate 1 approval. Owner answered all six questions on 2026-12-07; waiting for formal approval. Date: 2026-12-07. Task size: medium-large.
+Status: APPROVED (Gate 1) by the owner on 2026-12-07, including the under-768px width rule. Gate 2 audit: `docs/oracle/reports/2026-12-07-architect-phone-card-details-audit.md`. Gate 3 mockup: `docs/oracle/mockups/phone-card-details.html`. Date: 2026-12-07. Task size: medium-large.
 Behaviour below was approved by the owner in chat on 2026-12-07 (reference: a ManaBox screenshot the owner shared; not stored in the repo). Desktop is unchanged.
 Audit notes are included at the end because the owner asked for the technical points to be checked now; a separate Gate 2 audit report is still expected before design.
 
@@ -87,6 +87,4 @@ Risks
 - No separate test account yet (process Gate 4): saving Why or categories from the overlay must be flagged untested until one exists.
 
 ## Next step
-Still to confirm with the formal approval (no question open): the overlay applies to screens under 768px wide, the same width at which tapping a row opens today's sheet (see audit notes).
-
-Owner gives formal Gate 1 approval. Then Gate 2 audit (Architect, read-only) confirms the notes above and lists what will be deleted (the phone row-tap sheet as a separate surface), then Gate 3 mockup (Designer).
+Approved 2026-12-07, including: the overlay applies to screens under 768px wide, the same width at which tapping a row opens today's sheet. Next: Gate 2 audit (Architect, read-only) confirms the notes above and lists what will be deleted (the phone row-tap sheet as a separate surface), then Gate 3 mockup (Designer).

@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle · Card details on a phone (Gate 3 mockup)</title>
+<style>
+:root{
+  --bg-canvas:#131316;--bg-surface:#1A1A1E;--bg-hover:#212126;--bg-raised:#1E1E23;
+  --border-subtle:#262629;--border:#35353A;
+  --text:#E8E8EA;--text2:#9C9CA3;
+  --accent:#1D9E75;--warn:#EF9F27;--proxy:#4A93A0;--unowned:#F0339E;--crit:#E24B4A;
+  --fs-xs:11px;--fs-sm:12px;--fs-base:13px;--fs-md:14px;--fs-lg:16px;--fs-xl:20px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0d;color:var(--text);font:var(--fs-md)/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* ===== Mockup controls (not part of the app) ===== */
+.ctl{position:sticky;top:0;z-index:100;background:#000;border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.ctl h1{font-size:var(--fs-md);margin:0;font-weight:600}
+.ctl .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ctl .lbl{color:var(--text2);font-size:var(--fs-sm)}
+.seg{border:1px solid var(--border);background:var(--bg-surface);border-radius:6px;padding:6px 10px;font-size:var(--fs-sm);min-height:32px}
+.seg[aria-pressed=true]{background:var(--text);color:#111;border-color:var(--text)}
+.note{max-width:860px;margin:12px auto 0;padding:0 16px;color:var(--text2);font-size:var(--fs-sm)}
+.note b{color:var(--text)}
+.note ol{padding-left:18px;margin:6px 0}
+.stagewrap{padding:16px;display:flex;justify-content:center}
+/* ===== Phone frame ===== */
+.frame{width:390px;height:800px;flex:none;background:var(--bg-canvas);border:6px solid #2a2a2e;border-radius:28px;overflow:hidden;position:relative;display:flex;flex-direction:column;container-type:inline-size}
+.statusbar{height:28px;flex:none}
+/* Deck page behind */
+.pagehdr{padding:6px 16px 0;border-bottom:1px solid var(--border-subtle);flex:none}
+.pagehdr .crumb{color:var(--text2);font-size:var(--fs-sm)}
+.pagehdr h2{margin:0 0 6px;font-size:var(--fs-lg);font-weight:600}
+.tools{display:flex;gap:6px;padding:8px 16px;border-bottom:1px solid var(--border-subtle);flex:none;font-size:var(--fs-sm);color:var(--text2)}
+.tools span{border:1px solid var(--border);border-radius:6px;padding:4px 8px}
+.list{flex:1;overflow:auto;padding:4px 12px 16px}
+.sec{margin-top:10px}
+.sec h3{display:flex;align-items:center;gap:6px;margin:0;padding:6px 4px;font-size:var(--fs-sm);font-weight:600;text-transform:uppercase;color:var(--text2);border-bottom:1px solid var(--border-subtle)}
+.sec h3 .n{font-weight:400}
+.sec h3 .caret{width:14px;text-align:center}
+.sec.mb{border-top:1px dashed var(--border);margin-top:18px;padding-top:6px}
+.row{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 4px;background:none;border:0;border-bottom:1px solid var(--border-subtle);text-align:left}
+.row:hover{background:var(--bg-hover)}
+.row .q{width:14px;text-align:right;color:var(--text2);font-size:var(--fs-xs)}
+.row .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-sm)}
+.row.land{cursor:default}
+.row.land:hover{background:none}
+.row .tag{font-size:10px;color:var(--text2)}
+.nav{flex:none;display:flex;justify-content:space-around;border-top:1px solid var(--border);background:var(--bg-canvas);padding:6px 0 14px}
+.nav span{display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--text2);min-width:56px}
+.nav span i{font-style:normal;font-size:18px}
+.nav span.on{color:var(--text)}
+/* ===== Overlay ===== */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.62);z-index:20;opacity:0;pointer-events:none;transition:opacity .15s}
+.scrim.on{opacity:1;pointer-events:auto}
+.panel{position:absolute;left:0;right:0;top:64px;bottom:66px;z-index:30;background:var(--bg-canvas);border:1px solid var(--border);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;transform:translateY(16px);opacity:0;pointer-events:none;transition:transform .18s,opacity .18s;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.panel.on{transform:none;opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){.panel,.scrim{transition:none}.carousel{scroll-behavior:auto!important}}
+.ohdr{flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--border-subtle)}
+.ibtn{width:44px;height:44px;border-radius:22px;border:0;background:none;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--text)}
+.ibtn:hover{background:var(--bg-hover)}
+.pos{text-align:center;font-size:var(--fs-sm);color:var(--text2);font-variant-numeric:tabular-nums}
+.pos b{color:var(--text);font-weight:600}
+.pos .mbtag{display:inline-block;margin-left:6px;padding:1px 6px;border:1px dashed var(--border);border-radius:10px;font-size:10px;color:var(--text2)}
+.oscroll{flex:1;overflow-y:auto;overscroll-behavior:contain}
+/* Carousel: horizontal scroll-snap, ~48px peeks */
+.carousel{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:12px 48px 10px;scroll-padding-inline:48px;overscroll-behavior-x:contain;scrollbar-width:none}
+.carousel::-webkit-scrollbar{display:none}
+.slide{flex:0 0 calc(100cqw - 96px);scroll-snap-align:center;scroll-snap-stop:always;aspect-ratio:5/7;border-radius:4.5%/3.2%;overflow:hidden;background:var(--bg-surface);border:1px solid var(--border-subtle);position:relative;transition:opacity .15s}
+.slide:not(.cur){opacity:.55}
+.slide.edge{visibility:hidden}
+.slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.slide .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;color:var(--text2);font-size:var(--fs-sm)}
+.slide .unloaded{position:absolute;inset:0;background:repeating-linear-gradient(135deg,#1a1a1e 0 10px,#1d1d22 10px 20px)}
+/* Details */
+.det{padding:4px 16px 8px}
+.nameline{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.nameline h2{margin:0;font-size:var(--fs-xl);font-weight:600}
+.nameline .qty{font-size:var(--fs-lg);color:var(--text2);font-variant-numeric:tabular-nums}
+.mana{display:inline-flex;gap:2px;margin-left:auto}
+.pip{width:16px;height:16px;border-radius:8px;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;color:#111}
+.pip.c{background:#cbc6c0}.pip.b{background:#a89c97}.pip.r{background:#e7957a}.pip.g{background:#8fc19a}.pip.u{background:#9ccbe6}.pip.w{background:#f1ecd2}
+.sub{color:var(--text2);font-size:var(--fs-sm);margin-top:2px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:12px;font-size:var(--fs-sm)}
+.facts dt{color:var(--text2)}
+.facts dd{margin:0;display:flex;align-items:center;gap:6px;min-width:0}
+.setsym{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid currentColor}
+.setsym.common{color:#cfcfcf}.setsym.uncommon{color:#9fb6c8}.setsym.rare{color:#d9b65b}.setsym.mythic{color:#e06c32}
+.shim{display:inline-block;width:42px;height:12px;border-radius:4px;background:linear-gradient(90deg,#222 0,#2e2e33 50%,#222 100%);background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.shim{animation:none}}
+.badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:var(--fs-xs);font-weight:500;border:1px solid}
+.badge.proxy{border-color:var(--proxy);background:var(--proxy);color:#fff}
+.badge.planned{background:transparent}
+.badge.planned.avail{border-color:var(--text);color:var(--text)}
+.badge.planned.unavail{border-color:var(--warn);color:var(--warn)}
+.badge.planned.unowned{border-color:var(--unowned);color:var(--unowned)}
+.badge.fail{border-color:var(--crit);color:var(--text)}
+.badge.fail .ic{color:var(--crit)}
+.badge .reason{color:var(--text2);font-weight:400}
+.retry{background:none;border:0;color:var(--text);text-decoration:underline;font-size:var(--fs-xs);min-height:32px;padding:0 4px}
+.field{margin-top:14px}
+.field label,.field .lab{display:block;font-size:var(--fs-xs);color:var(--text2);margin-bottom:4px}
+.field textarea{width:100%;min-height:64px;resize:vertical;background:var(--bg-surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:var(--fs-base)}
+.field .meta{display:flex;justify-content:space-between;font-size:var(--fs-xs);color:var(--text2);margin-top:3px}
+.cat{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cat .prim{font-weight:600;font-size:var(--fs-base)}
+.chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--border);border-radius:999px;padding:1px 4px 1px 9px;font-size:var(--fs-xs);color:var(--text2);min-height:24px}
+.chip.ro{padding-right:9px}
+.chip button{width:28px;height:28px;border:0;background:none;color:var(--text2);border-radius:14px}
+.lnk{background:none;border:1px solid var(--border);border-radius:8px;min-height:36px;padding:0 12px;font-size:var(--fs-sm);margin-left:auto}
+.edit{margin-top:8px;display:flex;flex-direction:column;gap:8px;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--bg-surface)}
+.edit select{background:var(--bg-hover);border:1px solid var(--border);border-radius:8px;min-height:40px;padding:0 8px}
+/* Folded rows */
+.folds{margin:16px 0 0;border-top:1px solid var(--border-subtle)}
+.fold>button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 16px;background:none;border:0;border-bottom:1px solid var(--border-subtle);text-align:left;font-size:var(--fs-md)}
+.fold>button .cnt{color:var(--text2);font-size:var(--fs-sm)}
+.fold>button .chev{margin-left:auto;color:var(--text2);transition:transform .15s}
+.fold>button[aria-expanded=true] .chev{transform:rotate(90deg)}
+.fold .body{padding:8px 16px 14px;border-bottom:1px solid var(--border-subtle);font-size:var(--fs-sm);color:var(--text2)}
+.fold .body table{width:100%;border-collapse:collapse}
+.fold .body td{padding:6px 0;border-bottom:1px solid var(--border-subtle)}
+.fold .body td:last-child{text-align:right}
+.fold.danger>button{color:#F08A89}
+.fold.danger>button .chev{display:none}
+.gone{padding:24px 16px;display:flex;flex-direction:column;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);background:var(--bg-hover);border-radius:8px;padding:8px 14px;min-height:44px;font-size:var(--fs-base)}
+.btn.danger{background:var(--crit);border-color:var(--crit);color:#fff}
+/* ⋯ sheet */
+.sheetscrim{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.5);display:none}
+.sheetscrim.on{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:41;background:var(--bg-canvas);border-top:1px solid var(--border);border-radius:20px 20px 0 0;padding:6px 0 18px;transform:translateY(100%);transition:transform .15s}
+.sheet.on{transform:none}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--border);margin:2px auto 6px}
+.sheet .st{display:flex;align-items:center;padding:0 8px 4px 16px;font-weight:600}
+.sheet .st span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 16px;background:none;border:0;text-align:left;font-size:var(--fs-md)}
+.srow:hover{background:var(--bg-hover)}
+.srow .i{width:20px;text-align:center;color:var(--text2)}
+.srow.danger{color:#F08A89}
+.srow.danger .i{color:#F08A89}
+/* Confirm dialog */
+.dlg{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+.dlg.on{display:flex}
+.dlg .box{width:calc(100% - 48px);background:var(--bg-raised);border:1px solid var(--border);border-radius:12px;padding:16px}
+.dlg h4{margin:0 0 6px;font-size:var(--fs-lg)}
+.dlg p{margin:0 0 16px;color:var(--text2);font-size:var(--fs-base)}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end}
+/* Toast */
+.toast{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);z-index:70;background:#2a2a30;border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:var(--fs-sm);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+.toast.on{opacity:1}
+/* Annotations below the phone */
+.anno{max-width:860px;margin:0 auto 40px;padding:0 16px;color:var(--text2);font-size:var(--fs-sm)}
+.anno h2{font-size:var(--fs-md);color:var(--text);margin:18px 0 6px}
+.anno li{margin:3px 0}
+.anno b{color:var(--text)}
+</style>
+</head>
+<body>
+
+<div class="ctl" role="region" aria-label="Mockup controls (not part of the app)">
+  <h1>Card details on a phone · Gate 3 mockup</h1>
+  <div class="grp"><span class="lbl">Jump to:</span>
+    <button class="seg" data-jump="first">First card</button>
+    <button class="seg" data-jump="mid">Middle card</button>
+    <button class="seg" data-jump="mbedge">Last main card (Maybeboard next)</button>
+    <button class="seg" data-jump="last">Last card</button>
+  </div>
+  <div class="grp"><span class="lbl">Swipe (mouse users):</span>
+    <button class="seg" id="prevBtn" aria-label="Previous card (mockup only)">◀ Prev</button>
+    <button class="seg" id="nextBtn" aria-label="Next card (mockup only)">Next ▶</button>
+  </div>
+  <div class="grp"><span class="lbl">States:</span>
+    <button class="seg" id="goneBtn" aria-pressed="false">Card left the deck</button>
+    <button class="seg" id="slowBtn" aria-pressed="false">Slow details (loading)</button>
+  </div>
+</div>
+
+<p class="note">Open the deck list in the phone and <b>tap a card row</b> (basic land rows do nothing new, by design). In the overlay, <b>swipe the picture sideways</b> (trackpad or touch; or use ◀ ▶ above). Tap <b>⋯</b> for the action list, <b>✕</b> or the dimmed area to close. Try <b>Edit</b> on Category: the card moves to another group in the list behind, but the swipe order does not change until you close.</p>
+
+<div class="stagewrap">
+  <div class="frame" id="frame">
+    <div class="statusbar" aria-hidden="true"></div>
+    <div class="pagehdr"><div class="crumb">Decks ›</div><h2>Korvold, Fae-Cursed King</h2></div>
+    <div class="tools" aria-hidden="true"><span>Group: Category</span><span>Sort: Name</span><span>Search</span></div>
+    <div class="list" id="list" role="list" aria-label="Deck cards"></div>
+    <nav class="nav" aria-label="Main"><span><i>⌂</i>Home</span><span class="on"><i>▤</i>Decks</span><span><i>▦</i>Collection</span><span><i>☰</i>More</span></nav>
+
+    <div class="scrim" id="scrim" aria-hidden="true"></div>
+    <section class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="cardName" aria-hidden="true">
+      <div class="ohdr">
+        <button class="ibtn" id="closeBtn" aria-label="Close card details">✕</button>
+        <div class="pos" id="pos" aria-live="polite"></div>
+        <button class="ibtn" id="moreBtn" aria-label="More actions" aria-haspopup="dialog">⋯</button>
+      </div>
+      <div class="oscroll" id="oscroll">
+        <div class="carousel" id="carousel" aria-label="Card pictures. Swipe for the next or previous card."></div>
+        <div id="detail"></div>
+      </div>
+      <div class="sheetscrim" id="sheetScrim"></div>
+      <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+        <div class="grab" aria-hidden="true"></div>
+        <div class="st"><span id="sheetTitle"></span><button class="ibtn" id="sheetClose" aria-label="Close">✕</button></div>
+        <button class="srow" data-act="edit"><span class="i">✎</span>Edit card instance</button>
+        <button class="srow" data-act="wish"><span class="i">♡</span><span id="wishLbl">Add to wishlist</span></button>
+        <button class="srow" data-act="mb"><span class="i">⇄</span><span id="mbLbl">Move to Maybeboard</span></button>
+        <button class="srow danger" data-act="remove"><span class="i">🗑</span>Remove from deck</button>
+      </div>
+    </section>
+
+    <div class="dlg" id="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgT">
+      <div class="box"><h4 id="dlgT">Remove card?</h4><p id="dlgP"></p>
+        <div class="acts"><button class="btn" id="dlgCancel">Cancel</button><button class="btn danger" id="dlgOk">Remove</button></div></div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+</div>
+
+<div class="anno">
+  <h2>What this shows (from the approved brief)</h2>
+  <ul>
+    <li><b>Overlay, not a new page.</b> The deck list stays visible above the panel and the bottom bar stays visible below it, both dimmed and not tappable. Tap the dimmed area or ✕ to close; you are back exactly where you were in the list.</li>
+    <li><b>Header:</b> ✕ on the left, position "n / total" in the middle, ⋯ on the right. When the card is in the Maybeboard the position gets a small dashed "Maybeboard" tag, so crossing from the main list into the Maybeboard is obvious.</li>
+    <li><b>Picture carousel:</b> the current card large; the previous and next cards peek in about 48px, dimmed. At the first or last card that side is empty. Only the current card and its two neighbours load pictures (others are striped placeholders, which you would never see).</li>
+    <li><b>Details update when a swipe settles:</b> name (×N only above 1), printing (set symbol, set name, collector number, finish), price each, a badge only for exceptions, Why it's here, Category.</li>
+    <li><b>Folded rows below:</b> Copies, Printings, Rulings (same content as today's tabs), then Remove from deck.</li>
+    <li><b>⋯ sheet:</b> Edit card instance, wishlist, Move to/from Maybeboard, Remove from deck, the same actions as today's row-tap sheet.</li>
+    <li><b>Remove:</b> one "Remove card?" confirmation from either place; then "Removed …" and the overlay moves to the next card (previous at the end; closes if none left).</li>
+    <li><b>Basic lands</b> (Mountain, Forest, Swamp rows) are not in the swipe order and keep today's behaviour.</li>
+  </ul>
+  <h2>Design decisions for you to confirm</h2>
+  <ol>
+    <li><b>Panel shape.</b> The panel stops 64px below the top and just above the bottom bar, so a strip of the list shows above it. Alternative: the panel runs from the top of the screen down to the bottom bar (more room for details, but the list behind only shows as a dimmed bottom bar).</li>
+    <li><b>⋯ sheet drops "Card details" and the price line</b> from today's sheet, because the overlay already is the card details and shows the price.</li>
+    <li><b>Price while loading:</b> a short shimmer until the price for the card's finish arrives (try "Slow details"), rather than briefly showing the non-foil price.</li>
+  </ol>
+</div>
+
+<script>
+const SCRY = n => 'https://api.scryfall.com/cards/named?format=image&version=normal&exact=' + encodeURIComponent(n);
+// group, cards. Basic lands: basic:true (skipped in swipe order).
+const DECK = [
+  {id:1, name:'Korvold, Fae-Cursed King', cat:'Commander', cost:'2BRG', type:'Legendary Creature — Dragon Noble', set:'Throne of Eldraine', cn:'329', rarity:'mythic', finish:'Foil', price:'$1.84', st:null},
+  {id:2, name:'Arcane Signet', cat:'Ramp', also:['Mana rock'], cost:'2', type:'Artifact', set:'Commander Masters', cn:'367', rarity:'common', finish:'Normal', price:'$0.42', st:{k:'proxy'}},
+  {id:3, name:'Cultivate', cat:'Ramp', cost:'2G', type:'Sorcery', set:'Commander Legends', cn:'221', rarity:'common', finish:'Normal', price:'$0.35', st:{k:'avail'}},
+  {id:4, name:'Sol Ring', cat:'Ramp', also:['Mana rock'], cost:'1', type:'Artifact', set:'Commander Masters', cn:'400', rarity:'uncommon', finish:'Normal', price:'$1.20', st:null, why:'Turn-one acceleration into Korvold on three.'},
+  {id:5, name:'Mayhem Devil', cat:'Sac payoff', also:['Removal'], cost:'1BR', type:'Creature — Devil', set:'War of the Spark', cn:'204', rarity:'uncommon', finish:'Normal', price:'$0.65', st:{k:'unavail', why:'in Prosper'}},
+  {id:6, name:'Shadowborn Apostle', qty:3, cat:'Sac payoff', cost:'B', type:'Creature — Human Cleric', set:'Commander 2020', cn:'140', rarity:'common', finish:'Normal', price:'$0.18', st:null},
+  {id:7, name:'Chaos Warp', cat:'Removal', cost:'2R', type:'Instant', set:'Commander Masters', cn:'207', rarity:'rare', finish:'Normal', price:'$0.90', st:{k:'unowned'}},
+  {id:8, name:'Beast Within', cat:'Removal', cost:'2G', type:'Instant', set:'Commander Masters', cn:'279', rarity:'uncommon', finish:'Normal', price:'$0.40', st:{k:'fail'}},
+  {id:9, name:'Command Tower', cat:'Lands', cost:'', type:'Land', set:'Commander Masters', cn:'1010', rarity:'common', finish:'Normal', price:'$0.25', st:null},
+  {id:90, name:'Mountain', basic:true, qty:8, cat:'Lands'},
+  {id:91, name:'Forest', basic:true, qty:8, cat:'Lands'},
+  {id:92, name:'Swamp', basic:true, qty:7, cat:'Lands'},
+  {id:10, name:'Reliquary Tower', cat:'Lands', cost:'', type:'Land', set:'Core Set 2019', cn:'254', rarity:'uncommon', finish:'Normal', price:'$0.30', st:null},
+  {id:11, name:'Dockside Extortionist', cat:'Maybeboard', cost:'1R', type:'Creature — Goblin Pirate', set:'Commander 2019', cn:'24', rarity:'rare', finish:'Normal', price:'$9.50', st:{k:'unowned'}},
+  {id:12, name:"Jeska's Will", cat:'Maybeboard', cost:'2R', type:'Sorcery', set:'Commander Legends', cn:'187', rarity:'rare', finish:'Etched', price:'$1.10', st:{k:'avail'}},
+];
+const GROUP_ORDER = ['Commander','Ramp','Sac payoff','Removal','Lands'];
+const CATS = ['Ramp','Sac payoff','Removal','Card draw','Lands'];
+const wished = new Set();
+let removed = new Set();
+let order = [];          // snapshot of ids when overlay opened
+let idx = 0;
+let goneMode = false, slow = false;
+const $ = id => document.getElementById(id);
+const byId = id => DECK.find(c => c.id === id);
+const live = id => !removed.has(id) && !(goneMode && order[idx] === id) ? byId(id) : null;
+
+// ----- Deck list behind (renders live categories) -----
+function displayOrder(){
+  const main = GROUP_ORDER.flatMap(g => DECK.filter(c => c.cat === g && !removed.has(c.id)).sort((a,b)=> (a.basic?0:1)-(b.basic?0:1) || a.name.localeCompare(b.name)));
+  const extra = DECK.filter(c => !GROUP_ORDER.includes(c.cat) && c.cat !== 'Maybeboard' && !removed.has(c.id));
+  const mb = DECK.filter(c => c.cat === 'Maybeboard' && !removed.has(c.id));
+  return [...main, ...extra, ...mb].filter(c => !c.basic).map(c => c.id);
+}
+function renderList(){
+  const groups = [...GROUP_ORDER, ...new Set(DECK.map(c=>c.cat).filter(g=>!GROUP_ORDER.includes(g) && g!=='Maybeboard')), 'Maybeboard'];
+  $('list').innerHTML = groups.map(g => {
+    const cs = DECK.filter(c => c.cat === g && !removed.has(c.id)).sort((a,b)=> (a.basic?0:1)-(b.basic?0:1) || a.name.localeCompare(b.name));
+    if (!cs.length) return '';
+    const n = cs.reduce((s,c)=>s+(c.qty||1),0);
+    return `<div class="sec ${g==='Maybeboard'?'mb':''}"><h3><span class="caret">▾</span>${g} <span class="n">(${n})</span></h3>` +
+      cs.map(c => c.basic
+        ? `<div class="row land" role="listitem"><span class="q">${c.qty}</span><span class="nm">${c.name}</span><span class="tag">basic · unchanged</span></div>`
+        : `<button class="row" role="listitem" data-open="${c.id}"><span class="q">${c.qty||1}</span><span class="nm">${c.name}</span></button>`).join('') + '</div>';
+  }).join('');
+}
+$('list').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openAt(+b.dataset.open); });
+
+// ----- Overlay -----
+let lastFocus = null;
+function openAt(id){
+  order = displayOrder();
+  idx = Math.max(0, order.indexOf(id));
+  lastFocus = document.activeElement;
+  buildCarousel();
+  $('scrim').classList.add('on'); $('panel').classList.add('on'); $('panel').setAttribute('aria-hidden','false');
+  $('oscroll').scrollTop = 0;
+  render(true);
+  $('closeBtn').focus();
+}
+function closeOverlay(){
+  closeSheet();
+  $('scrim').classList.remove('on'); $('panel').classList.remove('on'); $('panel').setAttribute('aria-hidden','true');
+  renderList();
+  if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+}
+$('scrim').addEventListener('click', closeOverlay);
+$('closeBtn').addEventListener('click', closeOverlay);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('dlg').classList.contains('on')) hideDlg(); else if ($('sheet').classList.contains('on')) closeSheet(); else if ($('panel').classList.contains('on')) closeOverlay(); } });
+
+function buildCarousel(){
+  $('carousel').innerHTML = order.map((id,i) => `<div class="slide" data-i="${i}"></div>`).join('');
+}
+function paintSlides(){
+  [...$('carousel').children].forEach((s,i) => {
+    s.classList.toggle('cur', i === idx);
+    const near = Math.abs(i - idx) <= 1;
+    const c = byId(order[i]);
+    if (near && !s.dataset.loaded) {
+      s.dataset.loaded = '1';
+      s.innerHTML = `<div class="ph">${c.name}</div><img alt="${i===idx?c.name:''}" loading="eager" src="${SCRY(c.name)}" onerror="this.remove()">`;
+    } else if (!near && !s.dataset.loaded) {
+      s.innerHTML = '<div class="unloaded" aria-hidden="true"></div>';
+    }
+  });
+}
+function scrollToIdx(smooth){
+  const s = $('carousel').children[idx]; if (!s) return;
+  const c = $('carousel');
+  const left = s.offsetLeft - (c.clientWidth - s.clientWidth) / 2;
+  c.scrollTo({left, behavior: smooth ? 'smooth' : 'auto'});
+}
+let settleT;
+$('carousel').addEventListener('scroll', () => {
+  clearTimeout(settleT);
+  settleT = setTimeout(() => {
+    const c = $('carousel'); const mid = c.scrollLeft + c.clientWidth/2;
+    let best = 0, bd = 1e9;
+    [...c.children].forEach((s,i)=>{ const d = Math.abs(s.offsetLeft + s.clientWidth/2 - mid); if (d < bd){bd=d;best=i;} });
+    if (best !== idx) { idx = best; render(false); }
+  }, 110);
+});
+function go(d){ const n = idx + d; if (n < 0 || n >= order.length) return; idx = n; render(false); scrollToIdx(true); }
+$('prevBtn').onclick = () => go(-1); $('nextBtn').onclick = () => go(1);
+document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => {
+  const o = displayOrder(); const mbStart = o.findIndex(id => byId(id).cat === 'Maybeboard');
+  const target = {first:o[0], mid:o[Math.floor(o.length/2)], mbedge:o[mbStart > 0 ? mbStart-1 : o.length-1], last:o[o.length-1]}[b.dataset.jump];
+  if (!$('panel').classList.contains('on')) openAt(target); else { idx = order.indexOf(target); if (idx<0) idx=0; render(false); scrollToIdx(false); }
+});
+
+function pips(cost){ return cost ? '<span class="mana" aria-label="Mana cost '+cost+'">' + cost.split('').map(ch => /\d/.test(ch) ? `<span class="pip c">${ch}</span>` : `<span class="pip ${ch.toLowerCase()}">${ch}</span>`).join('') + '</span>' : ''; }
+function badge(st){
+  if (!st) return '';
+  if (st.k==='proxy') return '<span class="badge proxy"><span aria-hidden="true">🎭</span>Proxy</span>';
+  if (st.k==='avail') return '<span class="badge planned avail"><span aria-hidden="true">○</span>Planned · Available</span>';
+  if (st.k==='unavail') return `<span class="badge planned unavail"><span aria-hidden="true">🔒</span>Planned · Unavailable <span class="reason">${st.why}</span></span>`;
+  if (st.k==='unowned') return '<span class="badge planned unowned"><span aria-hidden="true">⊖</span>Planned · Unowned</span>';
+  if (st.k==='fail') return '<span class="badge fail"><span class="ic" aria-hidden="true">⚠</span>Couldn\'t check</span><button class="retry">Try again</button>';
+  return '';
+}
+let editing = false;
+function render(first){
+  const id = order[idx]; const c = live(id);
+  const inMb = byId(id).cat === 'Maybeboard';
+  $('pos').innerHTML = `<b>${idx+1}</b> / ${order.length}` + (inMb ? '<span class="mbtag">Maybeboard</span>' : '');
+  $('pos').setAttribute('aria-label', `Card ${idx+1} of ${order.length}${inMb?', Maybeboard':''}`);
+  $('moreBtn').disabled = !c; $('moreBtn').style.opacity = c ? 1 : .35;
+  paintSlides();
+  if (first) requestAnimationFrame(() => scrollToIdx(false));
+  editing = false;
+  if (!c) {
+    $('detail').innerHTML = `<div class="gone" data-testid="card-details-gone"><h2 id="cardName" style="margin:0;font-size:var(--fs-lg)">${byId(id).name}</h2><p style="margin:0">This card isn't in this deck any more.</p><div><button class="btn" onclick="closeOverlay()">Close</button></div><p style="margin:0;color:var(--text2);font-size:var(--fs-sm)">You can still swipe to the cards either side.</p></div>`;
+    return;
+  }
+  const price = slow ? '<span class="shim" aria-label="Loading price"></span>' : `${c.price} each`;
+  const cn = slow ? '<span class="shim" aria-label="Loading"></span>' : '#'+c.cn;
+  $('detail').innerHTML = `
+    <div class="det">
+      <div class="nameline"><h2 id="cardName">${c.name}</h2>${(c.qty||1)>1?`<span class="qty" aria-label="${c.qty} copies">×${c.qty}</span>`:''}${pips(c.cost)}</div>
+      <div class="sub">${c.type}</div>
+      <dl class="facts">
+        <dt>Printing</dt><dd><span class="setsym ${c.rarity}" aria-hidden="true"></span><span>${c.set} · ${cn}${c.finish!=='Normal'?' · '+c.finish:''}</span></dd>
+        <dt>Price</dt><dd>${price}</dd>
+        ${c.st?`<dt>Status</dt><dd style="flex-wrap:wrap">${badge(c.st)}</dd>`:''}
+      </dl>
+      <div class="field"><label for="why">Why it's here</label>
+        <textarea id="why" maxlength="200" placeholder="One line on why this card is in the deck">${c.why||''}</textarea>
+        <div class="meta"><span id="saved"></span><span id="whyN">${(c.why||'').length} of 200</span></div></div>
+      <div class="field"><span class="lab">Category</span>
+        <div class="cat" id="catView"><span class="prim">${c.cat}</span>${(c.also||[]).map(a=>`<span class="chip ro">also in ${a}</span>`).join('')}<button class="lnk" id="editCat">Edit</button></div>
+        <div id="catEdit"></div></div>
+    </div>
+    <div class="folds">
+      ${fold('Copies', '2', `<table><tr><td>Original · ${c.set}</td><td>${inMb?'In storage':'In this deck'}</td></tr><tr><td>Proxy</td><td>In Prosper</td></tr></table>`)}
+      ${fold('Printings', '5', '<table><tr><td>'+c.set+' #'+c.cn+'</td><td>'+c.price+'</td></tr><tr><td>Commander Legends #312</td><td>$0.80</td></tr><tr><td>Secret Lair #44 · foil</td><td>$6.10</td></tr></table>')}
+      ${fold('Rulings', '3', '<p style="margin:0">2019-10-04 · Same content as today\'s Rulings tab.</p>')}
+      <div class="fold danger"><button id="foldRemove">Remove from deck<span class="chev"></span></button></div>
+    </div>`;
+  const why = $('why');
+  let t; why.addEventListener('input', () => { $('whyN').textContent = why.value.length + ' of 200'; $('saved').textContent = 'Saving…'; clearTimeout(t); t = setTimeout(() => { c.why = why.value; $('saved').textContent = 'Saved'; }, 700); });
+  $('editCat').onclick = toggleEdit;
+  $('foldRemove').onclick = askRemove;
+  document.querySelectorAll('.fold>button[aria-expanded]').forEach(b => b.onclick = () => { const o = b.getAttribute('aria-expanded') === 'true'; b.setAttribute('aria-expanded', String(!o)); b.nextElementSibling.hidden = o; });
+}
+function fold(label, n, body){ const k = label.toLowerCase(); return `<div class="fold"><button aria-expanded="false" aria-controls="f-${k}">${label} <span class="cnt">${n}</span><span class="chev">›</span></button><div class="body" id="f-${k}" hidden>${body}</div></div>`; }
+function toggleEdit(){
+  const c = live(order[idx]); if (!c) return;
+  editing = !editing; $('editCat').textContent = editing ? 'Done' : 'Edit';
+  if (!editing) { $('catEdit').innerHTML = ''; render(false); return; }
+  $('catEdit').innerHTML = `<div class="edit"><label class="lab" for="primSel">Main category</label>
+    <select id="primSel">${[...new Set([...CATS, c.cat])].map(x=>`<option ${x===c.cat?'selected':''}>${x}</option>`).join('')}</select>
+    <span class="lab">Also in</span><div class="cat">${(c.also||[]).map(a=>`<span class="chip">${a}<button aria-label="Remove ${a}" data-rm="${a}">×</button></span>`).join('')}<button class="lnk" style="margin-left:0" id="addAlso">+ Add</button></div></div>`;
+  $('primSel').onchange = e => { c.cat = e.target.value; renderList(); toast(`Moved to ${c.cat}. Swipe order stays the same until you close.`); };
+  $('catEdit').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { c.also = c.also.filter(a => a !== b.dataset.rm); editing = false; toggleEdit(); });
+  $('addAlso').onclick = () => { c.also = [...(c.also||[]), 'Card draw']; editing = false; toggleEdit(); };
+}
+
+// ----- ⋯ sheet -----
+function openSheet(){ const c = live(order[idx]); if (!c) return;
+  $('sheetTitle').textContent = c.name; $('wishLbl').textContent = wished.has(c.id) ? 'Remove from wishlist' : 'Add to wishlist';
+  $('mbLbl').textContent = c.cat === 'Maybeboard' ? 'Move to deck' : 'Move to Maybeboard';
+  $('sheetScrim').classList.add('on'); $('sheet').classList.add('on'); $('sheetClose').focus(); }
+function closeSheet(){ $('sheetScrim').classList.remove('on'); $('sheet').classList.remove('on'); }
+$('moreBtn').onclick = openSheet; $('sheetScrim').onclick = closeSheet; $('sheetClose').onclick = () => { closeSheet(); $('moreBtn').focus(); };
+$('sheet').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const c = live(order[idx]); closeSheet();
+  if (b.dataset.act === 'wish') { wished.has(c.id) ? wished.delete(c.id) : wished.add(c.id); toast(wished.has(c.id) ? `Added ${c.name} to wishlist` : `Removed ${c.name} from wishlist`); }
+  if (b.dataset.act === 'mb') { const to = c.cat === 'Maybeboard' ? 'Ramp' : 'Maybeboard'; c.cat = to; renderList(); render(false); toast(to === 'Maybeboard' ? `Moved ${c.name} to Maybeboard` : `Moved ${c.name} to deck`); }
+  if (b.dataset.act === 'edit') toast('Opens today\'s Edit card instance dialog (unchanged)');
+  if (b.dataset.act === 'remove') askRemove();
+});
+
+// ----- Remove -----
+function askRemove(){ const c = live(order[idx]); if (!c) return; $('dlgP').innerHTML = `Are you sure you want to remove <b>${c.name}</b> from this deck?`; $('dlg').classList.add('on'); $('dlgCancel').focus(); }
+function hideDlg(){ $('dlg').classList.remove('on'); }
+$('dlgCancel').onclick = hideDlg;
+$('dlgOk').onclick = () => { const id = order[idx]; const c = byId(id); hideDlg(); removed.add(id); renderList(); toast(`Removed ${c.name}`);
+  order.splice(idx, 1);
+  if (!order.length) return closeOverlay();
+  if (idx >= order.length) idx = order.length - 1;
+  buildCarousel(); render(true); };
+
+// ----- Mockup state toggles -----
+$('goneBtn').onclick = e => { goneMode = !goneMode; e.target.setAttribute('aria-pressed', goneMode); if ($('panel').classList.contains('on')) render(false); };
+$('slowBtn').onclick = e => { slow = !slow; e.target.setAttribute('aria-pressed', slow); if ($('panel').classList.contains('on')) render(false); };
+let tt; function toast(m){ $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200); }
+window.closeOverlay = closeOverlay;
+renderList();
+</script>
+</body>
+</html>

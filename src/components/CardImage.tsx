@@ -16,12 +16,14 @@ interface CardImageProps {
   noPreview?: boolean
   /** Use art_crop instead of normal card image */
   artCrop?: boolean
+  /** Which face of a double-faced card to draw (default front). */
+  face?: 'front' | 'back'
 }
 
-function getScryfallNormalUrl(scryfallId: string): string {
+function getScryfallNormalUrl(scryfallId: string, face: 'front' | 'back' = 'front'): string {
   const a = scryfallId.charAt(0)
   const b = scryfallId.charAt(1)
-  return `https://cards.scryfall.io/normal/front/${a}/${b}/${scryfallId}.jpg`
+  return `https://cards.scryfall.io/normal/${face}/${a}/${b}/${scryfallId}.jpg`
 }
 
 function getScryfallArtCropUrl(scryfallId: string): string {
@@ -45,6 +47,7 @@ export function CardImage({
   priority = false,
   noPreview = false,
   artCrop = false,
+  face = 'front',
 }: CardImageProps) {
   const [error, setError] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
@@ -83,7 +86,7 @@ export function CardImage({
       onMouseLeave={handleMouseLeave}
     >
       <Image
-        src={artCrop ? getScryfallArtCropUrl(scryfallId) : getScryfallNormalUrl(scryfallId)}
+        src={artCrop ? getScryfallArtCropUrl(scryfallId) : getScryfallNormalUrl(scryfallId, face)}
         alt={alt}
         width={width}
         height={height}

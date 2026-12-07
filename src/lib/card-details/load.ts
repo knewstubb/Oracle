@@ -29,6 +29,8 @@ export interface CardFacts {
   toughness: string | null
   /** ref_cards has no loyalty column today, so this is always null. */
   loyalty: null
+  /** Scryfall layout (transform, modal_dfc, …). Optional: older cached facts may not have it. */
+  layout?: string | null
 }
 
 export interface Ruling {
@@ -170,6 +172,7 @@ export async function loadFacts(supabase: Client, cardName: string): Promise<Car
     power: row.power ?? null,
     toughness: row.toughness ?? null,
     loyalty: null,
+    layout: null,
   }
   factsCache.set(cardName, facts)
   return facts
@@ -301,14 +304,16 @@ export async function loadDeckOverview(supabase: Client, userId: string, deckId:
 
   const slotPrintingRead = async (): Promise<{ oracleId: string | null; row: PrintingReadRow | null }> => {
     if (slot.scryfall_id) {
-      const { data, error } = await supabase.from('ref_printings').select(`oracle_id, ${PRINTING_COLS}`).eq('scryfall_id', slot.scryfall_id).maybeSingle()
+      const { data, error } = await supabase.from('ref_printings').select(`oracle_id, layout, ${PRINTING_COLS}`).eq('scryfall_id', slot.scryfall_id).maybeSingle()
       if (error) fail('printing lookup', error)
-      const row = data as unknown as (PrintingReadRow & { oracle_id?: string }) | null
+      const row = data as unknown as (PrintingReadRow & { oracle_id?: string; layout?: string | null }) | null
       if (row?.oracle_id) return { oracleId: row.oracle_id, row }
     }
     return { oracleId: await resolveOracleIdByCopyOrName(supabase, slot), row: null }
   }
-  const [{ oracleId, row }, facts] = await Promise.all([slotPrintingRead(), loadFacts(supabase, slot.card_name)])
+  const [{ oracleId, row }, baseFacts] = await Promise.all([slotPrintingRead(), loadFacts(supabase, slot.card_name)])
+  const layout = (row as { layout?: string | null } | null)?.layout ?? null
+  const facts = baseFacts ? { ...baseFacts, layout: layout ?? baseFacts.layout ?? null } : null
 
   let tags: TagChip[] = []
   let commanderLegality: string | null = row?.legality_commander ?? null

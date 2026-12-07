@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { ChevronDown, Ellipsis, Heart, Pencil, Trash2, X, ArrowRightLeft } from 'lucide-react'
+import { ChevronDown, RefreshCw, Ellipsis, Heart, Pencil, Trash2, X, ArrowRightLeft } from 'lucide-react'
 import { DialogPortal } from '@/components/ui/dialog'
 import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
 import { CardSlotBadge } from '@/components/CardSlotBadge'
@@ -74,6 +74,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   const startIndex = Math.max(0, order.indexOf(props.startId))
   const [index, setIndex] = useState(startIndex)
   const bottom = useBottomBarHeight()
+  const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const scroller = useRef<HTMLDivElement>(null)
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [sheet, setSheet] = useState(false)
@@ -81,9 +82,11 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   const [editing, setEditing] = useState(false)
   const [preview, setPreview] = useState<{ id: number; sid: string | null } | null>(null)
   const wishlist = useWishlist()
+  const [flip, setFlip] = useState<{ id: number; back: boolean }>({ id: -1, back: false })
   const [resync, setResync] = useState(0)
 
   const cardId = order[index]
+  const flipped = flip.id === cardId && flip.back
   const previewId = preview?.id === cardId ? preview.sid : null
   const card = cards.find((c) => c.id === cardId)
   const inMaybe = maybeFrom != null && index >= maybeFrom
@@ -149,6 +152,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   }
   const slotRows = overview?.slotPrintings ?? []
   const slotRow = slotRows.find((p) => p.finish === (overview?.slot.finish ?? 'nonfoil')) ?? slotRows[0]
+  const isDfc = ['transform', 'modal_dfc', 'double_faced_token', 'reversible_card'].includes(overview?.facts?.layout ?? '')
   const priceKnown = !!overview
   const status = (statusMap.get(cardId) === 'generic_land' ? 'original' : statusMap.get(cardId)) ?? 'available'
   const lifecycle = lifecycleMap.get(cardId) ?? 'planned'
@@ -234,7 +238,28 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
                   className="aspect-[5/7] snap-center snap-always overflow-hidden rounded-xl bg-muted"
                   style={{ flex: '0 0 min(calc(100cqw - 56px), calc(46dvh * 5 / 7))', opacity: i === index ? 1 : 0.55 }}
                 >
-                  {near && sid && <CardImage scryfallId={sid} alt={c?.card_name ?? names[id] ?? ''} width={488} height={680} className="h-full w-full" noPreview priority={i === index} />}
+                  {near && sid && (i === index && isDfc ? (
+                    <div className="relative size-full [perspective:1200px]">
+                      <div
+                        data-testid="phone-card-flipper"
+                        data-flipped={flipped}
+                        className="relative size-full transition-transform duration-[400ms] [transform-style:preserve-3d] motion-reduce:transition-none"
+                        style={{ transform: flipped ? 'rotateY(180deg)' : 'none' }}
+                      >
+                        <div className="absolute inset-0 [backface-visibility:hidden] motion-reduce:transition-opacity motion-reduce:duration-150" style={reduce ? { opacity: flipped ? 0 : 1 } : undefined}>
+                          <CardImage scryfallId={sid} alt={c?.card_name ?? ''} width={488} height={680} className="h-full w-full" noPreview priority />
+                        </div>
+                        <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] motion-reduce:[transform:none] motion-reduce:transition-opacity motion-reduce:duration-150" style={reduce ? { opacity: flipped ? 1 : 0 } : undefined}>
+                          <CardImage scryfallId={sid} face="back" alt={`${c?.card_name ?? ''} (back)`} width={488} height={680} className="h-full w-full" noPreview />
+                        </div>
+                      </div>
+                      <button type="button" aria-label={flipped ? 'Show front face' : 'Show other face'} onClick={() => setFlip({ id: cardId, back: !flipped })} className="absolute bottom-2 right-2 flex size-11 items-center justify-center rounded-full bg-black/60 text-white">
+                        <RefreshCw className="size-5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <CardImage scryfallId={sid} alt={c?.card_name ?? names[id] ?? ''} width={488} height={680} className="h-full w-full" noPreview priority={i === index} />
+                  ))}
                 </div>
               )
             })}

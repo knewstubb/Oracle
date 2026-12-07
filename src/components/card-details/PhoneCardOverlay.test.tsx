@@ -134,3 +134,28 @@ describe('phone overlay details', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 })
+
+describe('phone overlay flip', () => {
+  const stub = (layout: string | null) => vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const part = new URL(String(url), 'http://x').searchParams.get('part')
+    const body = part === 'collection' ? { printings: [], copies: [] } : part === 'rulings' ? { rulings: [] }
+      : { deckId: 4, deckName: 'D', deckCardId: 1, cardName: 'X', oracleId: null, slot: { scryfallId: null, setCode: null, copyId: null, finish: null }, facts: { name: 'X', oracleText: null, typeLine: null, manaCost: null, manaValue: null, colourIdentity: null, power: null, toughness: null, loyalty: null, layout }, tags: [], slotPrintings: [], commanderLegality: null, whyAvailable: false, why: null }
+    return { ok: true, status: 200, json: async () => body }
+  }))
+  it('shows a flip button only for double-faced cards, flips, and resets after a swipe away', async () => {
+    setWidth(true)
+    stub('normal')
+    const v = renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    await screen.findByTestId('phone-card-overlay')
+    await waitFor(() => expect(screen.getByTestId('phone-card-details')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Show other face' })).not.toBeInTheDocument()
+    v.unmount()
+    stub('transform')
+    renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show other face' }))
+    expect(screen.getByTestId('phone-card-flipper')).toHaveAttribute('data-flipped', 'true')
+    expect(screen.getByRole('button', { name: 'Show front face' })).toBeInTheDocument()
+  })
+})

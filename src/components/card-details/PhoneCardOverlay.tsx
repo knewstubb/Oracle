@@ -22,7 +22,7 @@ import { parseCategoriesCapped, type StructuredCategories } from '@/lib/category
 import type { CardDetails as CardDetailsData } from '@/lib/card-details/load'
 import type { DeckCard } from '@/components/CardGrid'
 import type { CardSlotStatus, DeckCardLifecycle } from '@/lib/card-status'
-import { InThisDeck, WhyField } from './OverviewTab'
+import { InThisDeck } from './OverviewTab'
 import { PrintingsTab } from './PrintingsTab'
 import { CopiesTab } from './CopiesTab'
 import { RulingsTab } from './RulingsTab'
@@ -219,7 +219,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
             ref={scroller}
             onScroll={onScroll}
             data-testid="phone-card-carousel"
-            className="relative flex shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto px-12 pb-2.5 pt-3 [scroll-padding-inline:3rem] [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
+            className="relative flex shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto px-7 pb-2.5 pt-3 [scroll-padding-inline:1.75rem] [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
             style={{ containerType: 'inline-size' }}
           >
             {slides.map((id, i) => {
@@ -232,7 +232,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
                   data-testid="phone-card-slide"
                   aria-hidden={i !== index}
                   className="aspect-[5/7] snap-center snap-always overflow-hidden rounded-xl bg-muted"
-                  style={{ flex: '0 0 calc(100cqw - 96px)', opacity: i === index ? 1 : 0.55 }}
+                  style={{ flex: '0 0 min(calc(100cqw - 56px), calc(46dvh * 5 / 7))', opacity: i === index ? 1 : 0.55 }}
                 >
                   {near && sid && <CardImage scryfallId={sid} alt={c?.card_name ?? names[id] ?? ''} width={488} height={680} className="h-full w-full" noPreview priority={i === index} />}
                 </div>
@@ -258,7 +258,10 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
                   </div>
                   <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[length:var(--fs-sm)]">
                     <dt className="text-muted-foreground">Printing</dt>
-                    <dd>{slotRow ? `${setLabel(slotRow.setCode, slotRow.collectorNumber)}${finishSuffix(slotRow.finish)}` : setLabel(overview?.slot.setCode, null)}</dd>
+                    <dd data-testid="phone-card-printing" className="flex min-w-0 items-center gap-1.5">
+                      {(slotRow?.setCode ?? overview?.slot.setCode ?? card.set_code) && <i className={`ss ss-${(slotRow?.setCode ?? overview?.slot.setCode ?? card.set_code ?? '').toLowerCase()} ss-fw ss-${slotRow?.rarity || 'common'} ss-grad`} aria-hidden="true" />}
+                      <span className="min-w-0">{slotRow ? `${slotRow.setName} · ${setLabel(slotRow.setCode, slotRow.collectorNumber)}${finishSuffix(slotRow.finish)}` : setLabel(overview?.slot.setCode ?? card.set_code, null)}</span>
+                    </dd>
                     <dt className="text-muted-foreground">Price</dt>
                     <dd data-testid="phone-card-price">
                       {priceKnown ? (slotRow?.priceUsd == null ? '—' : formatPrice(slotRow.priceUsd)) : <span className="inline-block h-4 w-14 animate-pulse rounded bg-muted align-middle motion-reduce:animate-none" aria-hidden="true" />}
@@ -267,7 +270,12 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
                   {showBadge && <div className="mt-2"><CardSlotBadge status={status} lifecycle={lifecycle} variant="badge" /></div>}
                 </div>
 
-                {data && data.whyAvailable && <div className={section} style={border}><WhyField deckId={deckId} cardId={cardId} initial={data.why ?? ''} /></div>}
+                {data?.why?.trim() && (
+                  <div className={section} style={border} data-testid="phone-card-why">
+                    <p className="text-[length:var(--fs-xs)] text-muted-foreground">Why it’s here</p>
+                    <p className="mt-1 whitespace-pre-wrap text-[length:var(--fs-sm)]">{data.why}</p>
+                  </div>
+                )}
 
                 <div className={`${section} flex items-center justify-between gap-3`} style={border}>
                   <div className="min-w-0 text-[length:var(--fs-sm)]">

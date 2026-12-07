@@ -110,3 +110,27 @@ describe('phone card overlay', () => {
     await waitFor(() => expect(screen.getByTestId('phone-card-position')).toHaveTextContent('2 / 2'))
   })
 })
+
+describe('phone overlay details', () => {
+  it('hides Why when empty, shows it read-only when set, and names the set', async () => {
+    setWidth(true)
+    const why = { v: null as string | null }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const part = new URL(String(url), 'http://x').searchParams.get('part')
+      const sp = { scryfallId: 'abcd0000-0000-0000-0000-000000000001', setCode: 'c21', setName: 'Commander 2021', collectorNumber: '263', rarity: 'uncommon', finish: 'nonfoil', priceUsd: 2, releasedAt: '', imageSmall: null, imageNormal: null, owned: 0, isSlotPrinting: true }
+      const body = part === 'collection' ? { printings: [sp], copies: [] } : part === 'rulings' ? { rulings: [] }
+        : { deckId: 4, deckName: 'D', deckCardId: 1, cardName: 'Sol Ring', oracleId: 'o', slot: { scryfallId: sp.scryfallId, setCode: 'c21', copyId: null, finish: null }, facts: null, tags: [], slotPrintings: [sp], commanderLegality: null, whyAvailable: true, why: why.v }
+      return { ok: true, status: 200, json: async () => body }
+    }))
+    const v = renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    await waitFor(() => expect(screen.getByTestId('phone-card-printing')).toHaveTextContent('Commander 2021 · C21 · #263'))
+    expect(screen.queryByTestId('phone-card-why')).not.toBeInTheDocument()
+    v.unmount()
+    why.v = 'Cheap ramp'
+    renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    expect(await screen.findByTestId('phone-card-why')).toHaveTextContent('Cheap ramp')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+})

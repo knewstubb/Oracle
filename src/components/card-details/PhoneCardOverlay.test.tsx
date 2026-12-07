@@ -112,7 +112,7 @@ describe('phone card overlay', () => {
 })
 
 describe('phone overlay details', () => {
-  it('hides Why when empty, shows it read-only when set, and names the set', async () => {
+  it('hides Role when empty, shows it read-only when set, and names the set', async () => {
     setWidth(true)
     const why = { v: null as string | null }
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -132,6 +132,36 @@ describe('phone overlay details', () => {
     fireEvent.click(screen.getByText('open 1'))
     expect(await screen.findByTestId('phone-card-why')).toHaveTextContent('Cheap ramp')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('phone-card-why')).getByText('Role')).toBeInTheDocument()
+  })
+})
+
+describe('phone overlay tabs and dismissal', () => {
+  it('switches tabs without repeating the card header, and mutes neighbours', async () => {
+    setWidth(true)
+    renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    await waitFor(() => expect(screen.getByTestId('phone-card-printing')).toBeInTheDocument())
+    expect(screen.getAllByTestId('phone-card-muted')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('tab', { name: /Rulings/ }))
+    expect(screen.getByTestId('phone-card-tab-rulings')).toBeInTheDocument()
+    expect(screen.queryByTestId('phone-card-printing')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('phone-card-price')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /Overview/ }))
+    expect(screen.getByTestId('phone-card-printing')).toBeInTheDocument()
+  })
+
+  it('closes on a downward swipe but not on a sideways one', async () => {
+    setWidth(true)
+    renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    const overlay = await screen.findByTestId('phone-card-overlay')
+    fireEvent.touchStart(overlay, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(overlay, { changedTouches: [{ clientX: 260, clientY: 130 }] })
+    expect(screen.getByTestId('phone-card-overlay')).toBeInTheDocument()
+    fireEvent.touchStart(overlay, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(overlay, { changedTouches: [{ clientX: 110, clientY: 260 }] })
+    await waitFor(() => expect(screen.queryByTestId('phone-card-overlay')).not.toBeInTheDocument())
   })
 })
 

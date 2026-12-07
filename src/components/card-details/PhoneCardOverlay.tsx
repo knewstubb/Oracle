@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { ChevronDown, RefreshCw, Ellipsis, Heart, Pencil, Trash2, X, ArrowRightLeft } from 'lucide-react'
+import { RefreshCw, Ellipsis, Heart, Pencil, Trash2, X, ArrowRightLeft } from 'lucide-react'
 import { DialogPortal } from '@/components/ui/dialog'
 import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
 import { CardSlotBadge } from '@/components/CardSlotBadge'
@@ -52,15 +52,6 @@ export interface PhoneCardOverlayProps {
   onClose: () => void
 }
 
-/** Space the bottom bar takes, so the panel stops just above it. */
-function useBottomBarHeight(): number {
-  const [h] = useState(() => {
-    const r = document.querySelector('nav[aria-label="Main navigation"]')?.getBoundingClientRect().height
-    return r && r > 0 ? Math.round(r) : 64
-  })
-  return h
-}
-
 export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   const { deckId, cards, statusMap, lifecycleMap, availableCategories, onSaveCategories, EditInstanceDialog, onClose } = props
   const queryClient = useQueryClient()
@@ -73,7 +64,6 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   })
   const startIndex = Math.max(0, order.indexOf(props.startId))
   const [index, setIndex] = useState(startIndex)
-  const bottom = useBottomBarHeight()
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const scroller = useRef<HTMLDivElement>(null)
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -157,9 +147,25 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   const status = (statusMap.get(cardId) === 'generic_land' ? 'original' : statusMap.get(cardId)) ?? 'available'
   const lifecycle = lifecycleMap.get(cardId) ?? 'planned'
   const showBadge = !!card && (lifecycle === 'planned' || status === 'proxy' || status === 'failed')
-  const [foldState, setFoldState] = useState<{ id: number; key: 'copies' | 'printings' | 'rulings' | null }>({ id: cardId, key: null })
-  const fold = foldState.id === cardId ? foldState.key : null
-  const setFold = (key: 'copies' | 'printings' | 'rulings' | null) => setFoldState({ id: cardId, key })
+  type Tab = 'overview' | 'printings' | 'copies' | 'rulings'
+  const [tabState, setTabState] = useState<{ id: number; tab: Tab }>({ id: cardId, tab: 'overview' })
+  const tab: Tab = tabState.id === cardId ? tabState.tab : 'overview'
+  const setTab = (t: Tab) => setTabState({ id: cardId, tab: t })
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  const detailsRef = useRef<HTMLDivElement>(null)
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]
+    const inDetails = detailsRef.current?.contains(e.target as Node)
+    swipe.current = inDetails && (detailsRef.current?.scrollTop ?? 0) > 0 ? null : { x: t.clientX, y: t.clientY }
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start) return
+    const t = e.changedTouches[0]
+    const dy = t.clientY - start.y
+    if (dy > 80 && dy > Math.abs(t.clientX - start.x) * 1.5) onClose()
+  }
   const [catState, setCatState] = useState<{ id: number; open: boolean }>({ id: cardId, open: false })
   const categoryOpen = catState.id === cardId && catState.open
   const setCategoryOpen = (open: boolean) => setCatState({ id: cardId, open })
@@ -197,15 +203,17 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
     <>
     <DialogPrimitive.Root open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogPortal>
-        <DialogPrimitive.Backdrop data-testid="phone-card-scrim" className="fixed inset-0 z-50 bg-black/50" />
+        <DialogPrimitive.Backdrop data-testid="phone-card-scrim" className="fixed inset-0 z-50 bg-neutral-500/35 backdrop-blur-md" />
         <DialogPrimitive.Popup
           data-testid="phone-card-overlay"
           aria-label={`Details for ${name}`}
-          style={{ bottom: bottom + 8 }}
-          className="fixed inset-x-2 top-16 z-50 flex flex-col overflow-hidden rounded-[18px] border bg-background text-foreground outline-none"
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+          className="fixed inset-x-2 bottom-2 top-12 z-50 flex flex-col overflow-hidden rounded-[18px] border bg-background text-foreground outline-none"
         >
           <DialogPrimitive.Title className="sr-only">{`Details for ${name}`}</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="sr-only">Swipe sideways to see the next card in this deck.</DialogPrimitive.Description>
+          <DialogPrimitive.Description className="sr-only">Swipe sideways to see the next card in this deck, or down to go back to the list.</DialogPrimitive.Description>
+          <div aria-hidden="true" className="mx-auto mt-1.5 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/40" />
           <div className="grid shrink-0 grid-cols-[44px_1fr_44px] items-center px-1 pt-1">
             <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-full text-muted-foreground">
               <X className="size-5" aria-hidden="true" />
@@ -235,8 +243,8 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
                   key={id}
                   data-testid="phone-card-slide"
                   aria-hidden={i !== index}
-                  className="aspect-[5/7] snap-center snap-always overflow-hidden rounded-xl bg-muted"
-                  style={{ flex: '0 0 min(calc(100cqw - 56px), calc(46dvh * 5 / 7))', opacity: i === index ? 1 : 0.55 }}
+                  className="relative aspect-[5/7] snap-center snap-always overflow-hidden rounded-xl bg-muted"
+                  style={{ flex: '0 0 min(calc(100cqw - 56px), calc(46dvh * 5 / 7))' }}
                 >
                   {near && sid && (i === index && isDfc ? (
                     <div className="relative size-full [perspective:1200px]">
@@ -260,93 +268,105 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
                   ) : (
                     <CardImage scryfallId={sid} alt={c?.card_name ?? names[id] ?? ''} width={488} height={680} className="h-full w-full" noPreview priority={i === index} />
                   ))}
+                  {i !== index && <div data-testid="phone-card-muted" aria-hidden="true" className="absolute inset-0 bg-background/60" />}
                 </div>
               )
             })}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto" key={cardId} data-testid="phone-card-details">
+          <div ref={detailsRef} className="min-h-0 flex-1 overflow-y-auto" key={cardId} data-testid="phone-card-details">
             {!card ? (
               <p data-testid="card-details-gone" className="px-4 py-6 text-center text-[length:var(--fs-sm)] text-muted-foreground">
                 {name ? `${name} isn’t in this deck any more.` : 'This card isn’t in this deck any more.'} Swipe to see the others.
               </p>
             ) : (
               <>
-                <div className="px-4 pb-3">
-                  <h2 className="text-[length:var(--fs-lg)] font-semibold leading-tight">
-                    {name}
-                    {card.quantity > 1 && <span className="ml-1.5 font-normal text-muted-foreground">×{card.quantity}</span>}
-                  </h2>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[length:var(--fs-sm)] text-muted-foreground">
-                    {(overview ? overview.facts?.manaCost : card.mana_cost) && <ManaCost cost={overview ? overview.facts?.manaCost : card.mana_cost} />}
-                    <span>{overview ? overview.facts?.typeLine : card.type_line}</span>
-                  </div>
-                  <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[length:var(--fs-sm)]">
-                    <dt className="text-muted-foreground">Printing</dt>
-                    <dd data-testid="phone-card-printing" className="flex min-w-0 items-center gap-1.5">
-                      {(slotRow?.setCode ?? overview?.slot.setCode ?? card.set_code) && <i className={`ss ss-${(slotRow?.setCode ?? overview?.slot.setCode ?? card.set_code ?? '').toLowerCase()} ss-fw ss-${slotRow?.rarity || 'common'} ss-grad`} aria-hidden="true" />}
-                      <span className="min-w-0">{slotRow ? `${slotRow.setName} · ${setLabel(slotRow.setCode, slotRow.collectorNumber)}${finishSuffix(slotRow.finish)}` : setLabel(overview?.slot.setCode ?? card.set_code, null)}</span>
-                    </dd>
-                    <dt className="text-muted-foreground">Price</dt>
-                    <dd data-testid="phone-card-price">
-                      {priceKnown ? (slotRow?.priceUsd == null ? '—' : formatPrice(slotRow.priceUsd)) : <span className="inline-block h-4 w-14 animate-pulse rounded bg-muted align-middle motion-reduce:animate-none" aria-hidden="true" />}
-                    </dd>
-                  </dl>
-                  {showBadge && <div className="mt-2"><CardSlotBadge status={status} lifecycle={lifecycle} variant="badge" /></div>}
-                </div>
-
-                {data?.why?.trim() && (
-                  <div className={section} style={border} data-testid="phone-card-why">
-                    <p className="text-[length:var(--fs-xs)] text-muted-foreground">Why it’s here</p>
-                    <p className="mt-1 whitespace-pre-wrap text-[length:var(--fs-sm)]">{data.why}</p>
-                  </div>
-                )}
-
-                <div className={`${section} flex items-center justify-between gap-3`} style={border}>
-                  <div className="min-w-0 text-[length:var(--fs-sm)]">
-                    <span className="text-muted-foreground">Category </span>
-                    <span>{parsed ? [parsed.primary_category, ...parsed.additional_categories].join(', ') : ''}</span>
-                  </div>
-                  <button type="button" onClick={() => setCategoryOpen(!categoryOpen)} className="min-h-11 shrink-0 px-3 text-[length:var(--fs-sm)] font-medium">
-                    {categoryOpen ? 'Done' : 'Edit'}
-                  </button>
-                </div>
-                {categoryOpen && data && (
-                  <div className="px-4 pb-3">
-                    <InThisDeck deckId={deckId} card={card} data={data} availableCategories={availableCategories} onSaveCategories={onSaveCategories} onGoToCopies={() => setFold('copies')} hideWhy hideHint />
-                  </div>
-                )}
-
-                {data ? (
+                {tab === 'overview' && (
                   <>
-                    {([['copies', 'Copies', collection ? collection.copies.length : null], ['printings', 'Printings', collection ? new Set(collection.printings.map((p) => p.scryfallId)).size : null], ['rulings', 'Rulings', rulings ? rulings.length : null]] as const).map(([key, label, count]) => (
-                      <div key={key} className="border-t" style={border}>
-                        <button type="button" aria-expanded={fold === key} onClick={() => setFold(fold === key ? null : key)} className="flex min-h-12 w-full items-center justify-between px-4 text-left text-[length:var(--fs-md)]">
-                          <span>{label}{count != null ? ` (${count})` : ''}</span>
-                          <ChevronDown className={`size-4 transition-transform ${fold === key ? 'rotate-180' : ''}`} aria-hidden="true" />
-                        </button>
-                        {fold === key && (
-                          <div className="px-4 pb-3">
-                            {key === 'copies' && <CopiesTab deckId={deckId} cardId={cardId} data={data} />}
-                            {key === 'printings' && <PrintingsTab deckId={deckId} cardId={cardId} data={data} onPreview={(sid) => setPreview({ id: cardId, sid })} />}
-                            {key === 'rulings' && <RulingsTab data={data} />}
-                          </div>
-                        )}
+                    <div className="px-4 pb-3">
+                      <h2 className="text-[length:var(--fs-lg)] font-semibold leading-tight">
+                        {name}
+                        {card.quantity > 1 && <span className="ml-1.5 font-normal text-muted-foreground">×{card.quantity}</span>}
+                      </h2>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[length:var(--fs-sm)] text-muted-foreground">
+                        {(overview ? overview.facts?.manaCost : card.mana_cost) && <ManaCost cost={overview ? overview.facts?.manaCost : card.mana_cost} />}
+                        <span>{overview ? overview.facts?.typeLine : card.type_line}</span>
                       </div>
-                    ))}
+                      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[length:var(--fs-sm)]">
+                        <dt className="text-muted-foreground">Printing</dt>
+                        <dd data-testid="phone-card-printing" className="flex min-w-0 items-center gap-1.5">
+                          {(slotRow?.setCode ?? overview?.slot.setCode ?? card.set_code) && <i className={`ss ss-${(slotRow?.setCode ?? overview?.slot.setCode ?? card.set_code ?? '').toLowerCase()} ss-fw ss-${slotRow?.rarity || 'common'} ss-grad`} aria-hidden="true" />}
+                          <span className="min-w-0">{slotRow ? `${slotRow.setName} · ${setLabel(slotRow.setCode, slotRow.collectorNumber)}${finishSuffix(slotRow.finish)}` : setLabel(overview?.slot.setCode ?? card.set_code, null)}</span>
+                        </dd>
+                        <dt className="text-muted-foreground">Price</dt>
+                        <dd data-testid="phone-card-price">
+                          {priceKnown ? (slotRow?.priceUsd == null ? '—' : formatPrice(slotRow.priceUsd)) : <span className="inline-block h-4 w-14 animate-pulse rounded bg-muted align-middle motion-reduce:animate-none" aria-hidden="true" />}
+                        </dd>
+                      </dl>
+                      {showBadge && <div className="mt-2"><CardSlotBadge status={status} lifecycle={lifecycle} variant="badge" /></div>}
+                    </div>
+
+                    {data?.why?.trim() && (
+                      <div className={section} style={border} data-testid="phone-card-why">
+                        <p className="text-[length:var(--fs-xs)] text-muted-foreground">Role</p>
+                        <p className="mt-1 whitespace-pre-wrap text-[length:var(--fs-sm)]">{data.why}</p>
+                      </div>
+                    )}
+
+                    <div className={`${section} flex items-center justify-between gap-3`} style={border}>
+                      <div className="min-w-0 text-[length:var(--fs-sm)]">
+                        <span className="text-muted-foreground">Category </span>
+                        <span>{parsed ? [parsed.primary_category, ...parsed.additional_categories].join(', ') : ''}</span>
+                      </div>
+                      <button type="button" onClick={() => setCategoryOpen(!categoryOpen)} className="min-h-11 shrink-0 px-3 text-[length:var(--fs-sm)] font-medium">
+                        {categoryOpen ? 'Done' : 'Edit'}
+                      </button>
+                    </div>
+                    {categoryOpen && data && (
+                      <div className="px-4 pb-3">
+                        <InThisDeck deckId={deckId} card={card} data={data} availableCategories={availableCategories} onSaveCategories={onSaveCategories} onGoToCopies={() => setTab('copies')} hideWhy hideHint />
+                      </div>
+                    )}
                   </>
-                ) : overviewQuery.isError ? (
+                )}
+
+                {tab !== 'overview' && data && (
+                  <div className="px-4 pb-3 pt-1" data-testid={`phone-card-tab-${tab}`}>
+                    {tab === 'copies' && <CopiesTab deckId={deckId} cardId={cardId} data={data} />}
+                    {tab === 'printings' && <PrintingsTab deckId={deckId} cardId={cardId} data={data} onPreview={(sid) => setPreview({ id: cardId, sid })} />}
+                    {tab === 'rulings' && <RulingsTab data={data} />}
+                  </div>
+                )}
+                {!data && overviewQuery.isError && (
                   <p role="alert" className="px-4 py-3 text-[length:var(--fs-sm)] text-muted-foreground">
                     Couldn’t load this card’s details. <button type="button" className="underline" onClick={() => void overviewQuery.refetch()}>Try again</button>
                   </p>
-                ) : null}
-                <div className="border-t px-4 py-2" style={border}>
-                  <button type="button" onClick={() => setRemoving(true)} className="flex min-h-12 items-center gap-2 text-[length:var(--fs-md)] text-destructive">
-                    <Trash2 className="size-4" aria-hidden="true" />{L.removeFromDeck}
-                  </button>
-                </div>
+                )}
               </>
             )}
+          </div>
+
+          {card && (
+            <div className="shrink-0 border-t px-4 py-2" style={border}>
+              <button type="button" onClick={() => setRemoving(true)} className="flex min-h-11 items-center gap-2 text-[length:var(--fs-md)] text-destructive">
+                <Trash2 className="size-4" aria-hidden="true" />{L.removeFromDeck}
+              </button>
+            </div>
+          )}
+
+          <div role="tablist" aria-label="Card sections" data-testid="phone-card-tabs" className="mx-3 mb-3 mt-1 flex shrink-0 items-center justify-between rounded-full border bg-card p-1 shadow-lg" style={border}>
+            {([['overview', 'Overview', null], ['printings', 'Printings', collection ? new Set(collection.printings.map((p) => p.scryfallId)).size : null], ['copies', 'Copies', collection ? collection.copies.length : null], ['rulings', 'Rulings', rulings ? rulings.length : null]] as const).map(([key, label, count]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={`min-h-11 flex-1 rounded-full px-2 text-[length:var(--fs-sm)] font-medium ${tab === key ? 'bg-muted text-foreground' : 'text-muted-foreground'}`}
+              >
+                {label}{count != null && <span className="ml-1 text-[length:var(--fs-xs)] opacity-70">{count}</span>}
+              </button>
+            ))}
           </div>
         </DialogPrimitive.Popup>
       </DialogPortal>

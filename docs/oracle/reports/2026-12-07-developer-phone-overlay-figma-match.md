@@ -1,0 +1,31 @@
+# Report: phone-overlay-figma-match
+Role: Developer
+Status: DONE
+Task as received: Brad approved the Figma design ("Lets go with this. Start building it"); update the phone-only card overlay to match.
+
+## Summary for the owner
+On a phone, the card overlay now floats over the deck list with a lighter, blurred grey backdrop. Neighbouring cards are full-colour but muted. "Why it's here" is now "Role". Overview, Printings, Copies and Rulings sit in a floating pill at the bottom, and each tab shows only its own content. Swiping down closes the overlay.
+
+## Changed files
+- src/components/card-details/PhoneCardOverlay.tsx — grey blurred scrim, muted neighbours, Role label, tab pill replacing the expanding sections, swipe-down close
+- src/components/card-details/PhoneCardOverlay.test.tsx — tests for Role, tabs not repeating the header, muted neighbours, swipe down
+- docs/oracle/mockups/phone-card-overlay-app-build.png — browser screenshots (list, Overview, Printings, Copies, Rulings)
+
+## New decisions made (need owner confirmation)
+- Kept the small top row (close, "n / total", more-actions menu) and the Remove from deck button on every tab; the Figma frames drop the top row and show Edit printing next to Remove. Edit printing stays in the more-actions menu.
+
+## Assumptions
+- Swipe down works from anywhere on the overlay except when the details are scrolled down.
+
+## Challenges to locked decisions
+- none
+
+## Open questions
+- Should the top row and an "Edit printing" button match the Figma exactly?
+
+## Verification
+- tsc --noEmit — clean
+- eslint src/components/card-details — clean
+- vitest run --dir src — 3995 passed
+- Browser 390x844 on deck "A rot to process" (Sol Ring) — all tabs checked visually
+- Not verified: real-device swipe down (only simulated touch events in tests), swipe-down in the browser

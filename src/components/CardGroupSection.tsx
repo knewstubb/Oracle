@@ -40,7 +40,7 @@ import { useCardDetails } from '@/components/card-details/CardDetailsProvider'
 import { parseCategoriesCapped, MAX_ADDITIONAL_CATEGORIES } from '@/lib/categoryUtils'
 import { deckKeys, createDeckInvalidators } from '@/hooks/useDeckQueryKeys'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
+import { RemoveCardDialog } from '@/components/RemoveCardDialog'
 import { SwipeRow } from '@/components/layout/SwipeRow'
 import type { StructuredCategories } from '@/lib/categoryUtils'
 import type { DeckCard } from '@/components/CardGrid'
@@ -296,9 +296,8 @@ function UnifiedCardRow({
   const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false)
   const queryClient = useQueryClient()
   const isMobile = useIsMobile()
-  // Phones (under 768px): tapping a row opens a card sheet (price, actions); rows swipe for Wishlist / Remove.
+  // Phones (under 768px): tapping a row opens the card overlay; rows swipe for Wishlist / Remove.
   const isPhone = useIsMobile(768)
-  const [sheetOpen, setSheetOpen] = useState(false)
   const cardWindow = useCardDetails()
   const movedSlot = useMovedSlots(deckId).get(card.id)
   const wishlist = useWishlist()
@@ -310,50 +309,6 @@ function UnifiedCardRow({
   })
 
   const parsed = parseCategoriesCapped(card.categories)
-
-  const { invalidateDeck } = createDeckInvalidators(queryClient)
-
-  const deleteMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`/api/decks/${deckId}/cards/${card.id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Delete failed')
-      return res.json()
-    },
-    onMutate: async () => {
-      // Cancel outgoing refetches
-      await queryClient.cancelQueries({ queryKey: deckKeys.detail(deckId) })
-      
-      // Snapshot previous value
-      const previousDeck = queryClient.getQueryData(deckKeys.detail(deckId))
-      
-      // Optimistically remove the card
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      queryClient.setQueryData(deckKeys.detail(deckId), (old: any) => {
-        if (!old) return old
-        return {
-          ...old,
-          cards: old.cards.filter((c: DeckCard) => c.id !== card.id),
-        }
-      })
-      
-      // Show toast immediately
-      toast.success(`Removed ${card.card_name}`)
-      setDeleteDialogOpen(false)
-      
-      return { previousDeck }
-    },
-    onError: (_err, _vars, context) => {
-      // Rollback on error
-      if (context?.previousDeck) {
-        queryClient.setQueryData(deckKeys.detail(deckId), context.previousDeck)
-      }
-      toast.error('Failed to remove card')
-    },
-    onSettled: () => {
-      // Always refetch to sync with server
-      invalidateDeck(deckId)
-    },
-  })
 
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -554,19 +509,11 @@ function UnifiedCardRow({
     </div>
   )
 
-  const inMaybeboard = parsed.primary_category === 'Maybeboard'
-  const moveCategory = () => {
-    if (!onCategoryChange) return
-    onCategoryChange(card.id, { primary_category: inMaybeboard ? 'Other' : 'Maybeboard', additional_categories: [] })
-    toast.success(inMaybeboard ? `Moved ${card.card_name} to deck` : `Moved ${card.card_name} to Maybeboard`)
-  }
-  const closeThen = (fn: () => void) => () => { setSheetOpen(false); fn() }
-
   return (
     <>
     {isPhone ? (
       <SwipeRow
-        onTap={() => setSheetOpen(true)}
+        onTap={openCardDetails}
         actions={[
           { label: wished ? 'Unwish' : 'Wishlist', onAction: () => wishlist.toggle(card.card_name, deckId), tone: 'primary' },
           { label: 'Remove', onAction: () => setDeleteDialogOpen(true), tone: 'danger' },
@@ -576,52 +523,10 @@ function UnifiedCardRow({
       </SwipeRow>
     ) : rowEl}
 
-    {isPhone && (
-      <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title={card.card_name}>
-        <div data-testid="deck-card-sheet">
-          <p className="mb-2 text-[length:var(--fs-sm)] text-muted-foreground">
-            {card.price_usd != null ? `${formatPrice(card.price_usd)} each` : 'No price yet'}
-            {(card.quantity || 1) > 1 ? ` · ×${card.quantity}` : ''}
-          </p>
-          {cardWindow && <SheetRow icon={<Info className="size-4" />} onClick={closeThen(openCardDetails)}>Card details</SheetRow>}
-          <SheetRow icon={<Pencil className="size-4" />} onClick={closeThen(() => setEditInstanceOpen(true))}>Edit card instance</SheetRow>
-          <SheetRow icon={<Heart className="size-4" />} onClick={closeThen(() => wishlist.toggle(card.card_name, deckId))}>
-            {wished ? 'Remove from wishlist' : 'Add to wishlist'}
-          </SheetRow>
-          {onCategoryChange && (
-            <SheetRow onClick={closeThen(moveCategory)}>{inMaybeboard ? 'Move to deck' : 'Move to Maybeboard'}</SheetRow>
-          )}
-          <SheetRow icon={<Trash2 className="size-4" />} danger onClick={closeThen(() => setDeleteDialogOpen(true))}>Remove from deck</SheetRow>
-        </div>
-      </BottomSheet>
-    )}
-
     {/* Moved by Claude: planned slot stays, with the history line (CC-04b) */}
     {movedSlot && <MovedSlotNote slot={movedSlot} />}
 
-    {/* Delete confirmation dialog */}
-    <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-      <DialogContent className="sm:max-w-[400px]" showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Remove card?</DialogTitle>
-          <DialogDescription>
-            Are you sure you want to remove <strong>{card.card_name}</strong> from this deck?
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>
-            Cancel
-          </DialogClose>
-          <Button
-            variant="destructive"
-            onClick={() => deleteMutation.mutate()}
-            disabled={deleteMutation.isPending}
-          >
-            {deleteMutation.isPending ? 'Removing...' : 'Remove'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <RemoveCardDialog deckId={deckId} card={card} open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} />
 
     {/* Edit card instance dialog */}
     {editInstanceOpen && (
@@ -667,7 +572,7 @@ const LANGUAGE_OPTIONS = [
   { value: 'zht', label: 'Chinese (Traditional)' },
 ]
 
-function EditCardInstanceDialog({
+export function EditCardInstanceDialog({
   card,
   deckId,
   onClose,

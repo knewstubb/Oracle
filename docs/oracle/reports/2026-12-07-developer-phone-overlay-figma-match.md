@@ -7,7 +7,7 @@ Task as received: Brad approved the Figma design ("Lets go with this. Start buil
 On a phone, the card overlay now floats over the deck list with a lighter, blurred grey backdrop. Neighbouring cards are full-colour but muted. "Why it's here" is now "Role". Overview, Printings, Copies and Rulings sit in a floating pill at the bottom, and each tab shows only its own content. Swiping down closes the overlay.
 
 ## Follow-up (Brad, from his phone)
-- Removed the solid black panel behind the card art; the blurred grey scrim now shows through. Only the details area under the card keeps a dark panel.
+- Brad clarified: the dark panel stays, and now runs full width to the bottom edge of the screen (including behind the tab pill and the bottom safe area). The scrim only shows in the strip above it.
 - Removed the Remove from deck row from the main view; removal is only in the more-actions menu (same confirmation).
 - Replaces the earlier note about keeping Remove on every tab.
 - Verification: tsc and eslint clean; overlay tests pass; one desktop CardDetails test (Why it's here reopen) fails in this folder, and it also fails without my changes. Re-screenshot at 390x844 done.

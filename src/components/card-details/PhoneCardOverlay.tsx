@@ -209,20 +209,20 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
           aria-label={`Details for ${name}`}
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
-          className="fixed inset-x-2 bottom-2 top-12 z-50 flex flex-col overflow-hidden text-foreground outline-none"
+          className="fixed inset-x-0 bottom-0 top-12 z-50 flex flex-col overflow-hidden rounded-t-[18px] border border-b-0 bg-background pb-[env(safe-area-inset-bottom)] text-foreground outline-none"
         >
           <DialogPrimitive.Title className="sr-only">{`Details for ${name}`}</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">Swipe sideways to see the next card in this deck, or down to go back to the list.</DialogPrimitive.Description>
-          <div aria-hidden="true" className="mx-auto mt-1.5 h-1 w-10 shrink-0 rounded-full bg-white/70" />
+          <div aria-hidden="true" className="mx-auto mt-1.5 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/50" />
           <div className="grid shrink-0 grid-cols-[44px_1fr_44px] items-center px-1 pt-1">
-            <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-full text-white">
+            <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-full text-muted-foreground">
               <X className="size-5" aria-hidden="true" />
             </button>
-            <div className="text-center text-[length:var(--fs-sm)] font-semibold text-white" data-testid="phone-card-position">
+            <div className="text-center text-[length:var(--fs-sm)] font-semibold" data-testid="phone-card-position">
               {index + 1} / {order.length}
               {inMaybe && <span className="ml-2 rounded-full border border-dashed px-2 py-0.5 text-[length:var(--fs-xs)] font-normal text-muted-foreground">Maybeboard</span>}
             </div>
-            <button type="button" aria-label="More actions" disabled={!card} onClick={() => setSheet(true)} className="flex size-11 items-center justify-center rounded-full text-white disabled:opacity-40">
+            <button type="button" aria-label="More actions" disabled={!card} onClick={() => setSheet(true)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground disabled:opacity-40">
               <Ellipsis className="size-5" aria-hidden="true" />
             </button>
           </div>
@@ -274,7 +274,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
             })}
           </div>
 
-          <div ref={detailsRef} className="min-h-0 flex-1 overflow-y-auto rounded-t-2xl border border-b-0 bg-background pt-3" key={cardId} data-testid="phone-card-details">
+          <div ref={detailsRef} className="min-h-0 flex-1 overflow-y-auto" key={cardId} data-testid="phone-card-details">
             {!card ? (
               <p data-testid="card-details-gone" className="px-4 py-6 text-center text-[length:var(--fs-sm)] text-muted-foreground">
                 {name ? `${name} isn’t in this deck any more.` : 'This card isn’t in this deck any more.'} Swipe to see the others.

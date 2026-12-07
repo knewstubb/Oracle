@@ -55,3 +55,6 @@ On a phone, the card overlay now floats over the deck list with a lighter, blurr
 - The grab handle is now 36x5px, fully rounded, 8px from the sheet top, subtle grey.
 - Verified at 390x844 with touch input: handle measured 36x5, overlay followed the finger (translateY 120px, scrim opacity 0.76), a fast flick closed it. Typecheck, lint and full tests pass.
 - Not verified: real-device drag feel and flick thresholds.
+
+## Round: first and last card centred
+- The card strip now has leading and trailing space equal to half the screen minus half a card, so card 1 and the last card snap to the centre like every other card. Measured at 390x844: first card centre 195px, last card centre 195px (screen centre 195). Screenshots are in the reports screens folder.

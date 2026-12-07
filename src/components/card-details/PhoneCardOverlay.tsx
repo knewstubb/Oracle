@@ -282,8 +282,8 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
             ref={scroller}
             onScroll={onScroll}
             data-testid="phone-card-carousel"
-            className="relative flex shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto px-7 pb-0 pt-2.5 [scroll-padding-inline:1.75rem] [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
-            style={{ containerType: 'inline-size' }}
+            className="relative flex shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto pb-0 pt-2.5 [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
+            style={{ containerType: 'inline-size', paddingInline: 'calc((100vw - min(calc(100vw - 56px), calc(46dvh * 5 / 7))) / 2)' }}
           >
             {slides.map((id, i) => {
               const c = cards.find((x) => x.id === id)
@@ -295,7 +295,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
                   data-testid="phone-card-slide"
                   aria-hidden={i !== index}
                   className="relative aspect-[5/7] snap-center snap-always overflow-hidden rounded-xl bg-muted"
-                  style={{ flex: '0 0 min(calc(100cqw - 56px), calc(46dvh * 5 / 7))' }}
+                  style={{ flex: '0 0 min(calc(100vw - 56px), calc(46dvh * 5 / 7))' }}
                 >
                   {near && sid && (i === index && isDfc ? (
                     <div className="relative size-full [perspective:1200px]">

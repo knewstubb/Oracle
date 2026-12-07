@@ -81,6 +81,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   const [editing, setEditing] = useState(false)
   const [preview, setPreview] = useState<{ id: number; sid: string | null } | null>(null)
   const wishlist = useWishlist()
+  const [resync, setResync] = useState(0)
 
   const cardId = order[index]
   const previewId = preview?.id === cardId ? preview.sid : null
@@ -94,7 +95,19 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
     el.scrollTo({ left: slide.offsetLeft - (el.clientWidth - slide.clientWidth) / 2, behavior: smooth ? 'smooth' : 'instant' })
   }, [])
 
-  useEffect(() => { scrollToIndex(startIndex, false) }, [startIndex, scrollToIndex])
+  useEffect(() => {
+    scrollToIndex(startIndex, false)
+    const raf = requestAnimationFrame(() => scrollToIndex(startIndex, false))
+    return () => cancelAnimationFrame(raf)
+  }, [startIndex, scrollToIndex])
+
+  // After a removal the slides shift; put the new current card back in the middle.
+  useEffect(() => {
+    if (resync === 0) return
+    scrollToIndex(index, false)
+    const raf = requestAnimationFrame(() => scrollToIndex(index, false))
+    return () => cancelAnimationFrame(raf)
+  }, [resync]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Warm the neighbours' details so a swipe lands on a ready card.
   useEffect(() => {
@@ -169,7 +182,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
     if (maybeFrom != null) setMaybeFrom(i < maybeFrom ? maybeFrom - 1 : maybeFrom)
     setOrder(nextOrder)
     setIndex(next)
-    requestAnimationFrame(() => scrollToIndex(next, false))
+    setResync((n) => n + 1)
   }
 
   const slides = useMemo(() => order, [order])
@@ -206,7 +219,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
             ref={scroller}
             onScroll={onScroll}
             data-testid="phone-card-carousel"
-            className="flex shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto px-12 pb-2.5 pt-3 [scroll-padding-inline:3rem] [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
+            className="relative flex shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto px-12 pb-2.5 pt-3 [scroll-padding-inline:3rem] [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
             style={{ containerType: 'inline-size' }}
           >
             {slides.map((id, i) => {

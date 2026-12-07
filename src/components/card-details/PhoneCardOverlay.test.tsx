@@ -1,0 +1,112 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { CardDetailsProvider, useCardDetails } from './CardDetailsProvider'
+import { buildSwipeOrder } from '@/lib/card-details/swipe-order'
+import type { DeckCard } from '../CardGrid'
+import type { CardSlotStatus, DeckCardLifecycle } from '@/lib/card-status'
+
+vi.mock('next/image', () => ({
+  default: (props: Record<string, unknown>) => {
+    const rest = { ...props }
+    delete rest.blurDataURL
+    delete rest.unoptimized
+    delete rest.priority
+    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+    return <img {...rest} />
+  },
+}))
+
+const mk = (id: number, name: string, cat: string): DeckCard => ({
+  id, deck_id: 4, card_name: name, quantity: 1, categories: JSON.stringify([cat]),
+  scryfall_id: `abcd0000-0000-0000-0000-00000000000${id}`, set_code: 'c21', tags: '', is_commander: false,
+} as unknown as DeckCard)
+const A = mk(1, 'Sol Ring', 'Ramp')
+const B = mk(2, 'Arcane Signet', 'Ramp')
+const C = mk(3, 'Island Hopper', 'Maybeboard')
+
+function setWidth(phone: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches: phone && query.includes('max-width'), media: query, onchange: null,
+    addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+}
+
+function Opener({ id }: { id: number }) {
+  const api = useCardDetails()
+  return <button onClick={() => api?.open(id, 'x')}>open {id}</button>
+}
+
+function renderList(cards: DeckCard[], opts: { onSave?: () => Promise<void> } = {}) {
+  const statusMap = new Map<number, CardSlotStatus>()
+  const lifecycleMap = new Map<number, DeckCardLifecycle>()
+  const order = buildSwipeOrder([['Ramp', cards.filter((c) => c.categories.includes('Ramp'))]], cards.filter((c) => c.categories.includes('Maybeboard')))
+  const ui = (cs: DeckCard[]) => (
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <CardDetailsProvider deckId={4} cards={cs} statusMap={statusMap} lifecycleMap={lifecycleMap} availableCategories={['Ramp']} onSaveCategories={opts.onSave ?? (async () => {})} swipeOrder={order}>
+        {cs.map((c) => <Opener key={c.id} id={c.id} />)}
+      </CardDetailsProvider>
+    </QueryClientProvider>
+  )
+  const view = render(ui(cards))
+  return { ...view, ui }
+}
+
+beforeEach(() => {
+  Element.prototype.scrollTo = vi.fn() as unknown as typeof Element.prototype.scrollTo
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const part = new URL(String(url), 'http://x').searchParams.get('part')
+    if (String(url).includes('/details')) {
+      const body = part === 'collection' ? { printings: [], copies: [] } : part === 'rulings' ? { rulings: [] }
+        : { deckId: 4, deckName: 'D', deckCardId: 1, cardName: 'Sol Ring', oracleId: null, slot: { scryfallId: null, setCode: null, copyId: null, finish: null }, facts: null, tags: [], slotPrintings: [], commanderLegality: null, whyAvailable: false, why: null }
+      return { ok: true, status: 200, json: async () => body }
+    }
+    return { ok: true, status: 200, json: async () => ({}) }
+  }))
+})
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('phone card overlay', () => {
+  it('opens the overlay on a phone and the desktop window on a wide screen', async () => {
+    setWidth(true)
+    const phone = renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    expect(await screen.findByTestId('phone-card-overlay')).toBeInTheDocument()
+    expect(screen.queryByTestId('card-details')).not.toBeInTheDocument()
+    phone.unmount()
+    setWidth(false)
+    renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    expect(await screen.findByTestId('card-details')).toBeInTheDocument()
+    expect(screen.queryByTestId('phone-card-overlay')).not.toBeInTheDocument()
+  })
+
+  it('shows n / total with the Maybeboard tag only on Maybeboard cards, and does not wrap', async () => {
+    setWidth(true)
+    renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 3'))
+    const pos = await screen.findByTestId('phone-card-position')
+    expect(pos).toHaveTextContent('3 / 3')
+    expect(pos).toHaveTextContent('Maybeboard')
+    expect(screen.getAllByTestId('phone-card-slide')).toHaveLength(3)
+  })
+
+  it('keeps the opening order when a card changes category while the overlay is open', async () => {
+    setWidth(true)
+    const { rerender, ui } = renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    await screen.findByTestId('phone-card-overlay')
+    rerender(ui([{ ...A, categories: '["Maybeboard"]' } as DeckCard, B, C]))
+    expect(screen.getByTestId('phone-card-position')).toHaveTextContent('1 / 3')
+  })
+
+  it('removing the last card steps back to the previous one', async () => {
+    setWidth(true)
+    renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 3'))
+    const overlay = await screen.findByTestId('phone-card-overlay')
+    fireEvent.click(within(overlay).getByRole('button', { name: /Remove from deck/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(screen.getByTestId('phone-card-position')).toHaveTextContent('2 / 2'))
+  })
+})

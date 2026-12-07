@@ -53,7 +53,7 @@ export function OverviewTab({ deckId, card, data, availableCategories, onSaveCat
   )
 }
 
-function InThisDeck({ deckId, card, data, availableCategories, onSaveCategories, onGoToCopies }: OverviewTabProps) {
+export function InThisDeck({ deckId, card, data, availableCategories, onSaveCategories, onGoToCopies, hideWhy = false, hideHint = false }: OverviewTabProps & { hideWhy?: boolean; hideHint?: boolean }) {
   const cardId = card.id
   const uid = useId()
   const [adding, setAdding] = useState(false)
@@ -203,9 +203,9 @@ function InThisDeck({ deckId, card, data, availableCategories, onSaveCategories,
         </div>
       </div>
 
-      {data.whyAvailable && <WhyField deckId={deckId} cardId={cardId} initial={data.why ?? ''} />}
+      {!hideWhy && data.whyAvailable && <WhyField deckId={deckId} cardId={cardId} initial={data.why ?? ''} />}
 
-      {data.slot.copyId == null && (
+      {!hideHint && data.slot.copyId == null && (
         <p className="mt-3 text-[length:var(--fs-sm)] text-muted-foreground" data-testid="card-details-plan-hint">
           <button type="button" onClick={onGoToCopies} className="underline max-sm:min-h-11">{L.planHint}</button>
         </p>
@@ -214,7 +214,7 @@ function InThisDeck({ deckId, card, data, availableCategories, onSaveCategories,
   )
 }
 
-function WhyField({ deckId, cardId, initial }: { deckId: number; cardId: number; initial: string }) {
+export function WhyField({ deckId, cardId, initial }: { deckId: number; cardId: number; initial: string }) {
   const uid = useId()
   const online = useOnlineStatus()
   const queryClient = useQueryClient()

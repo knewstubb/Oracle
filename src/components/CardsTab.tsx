@@ -23,7 +23,8 @@ import type { CardSlotStatus, DeckCardLifecycle } from '@/lib/card-status'
 import { isBasicLand, isGenericSlot, isGenericSleeved, getBasicLandDefaultScryfallId } from '@/lib/basic-lands'
 import { AddCardSearch } from '@/components/AddCardSearch'
 import { DeckImportButton } from '@/components/DeckImportButton'
-import { CardGroupSection } from '@/components/CardGroupSection'
+import { CardGroupSection, EditCardInstanceDialog } from '@/components/CardGroupSection'
+import { buildSwipeOrder } from '@/lib/card-details/swipe-order'
 import { CardDetailsProvider } from '@/components/card-details/CardDetailsProvider'
 import { CardSlotBadge } from '@/components/CardSlotBadge'
 import { isCompanion } from '@/lib/command-zone'
@@ -605,6 +606,8 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
     })
   }, [])
 
+  const swipeOrder = useMemo(() => buildSwipeOrder(groupedCards, maybeboardCards), [groupedCards, maybeboardCards])
+
   // ── Render ───────────────────────────────────────────────────────────────────
 
   return (
@@ -615,6 +618,8 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
       lifecycleMap={lifecycleMap}
       availableCategories={availableCategories}
       onSaveCategories={(cardId, categories) => categoryMutation.mutateAsync({ cardId, categories })}
+      swipeOrder={swipeOrder}
+      EditInstanceDialog={EditCardInstanceDialog}
     >
     <div className="flex h-full flex-col">
       {/* ─── Toolbar ──────────────────────────────────────────────────── */}

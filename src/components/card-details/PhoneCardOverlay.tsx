@@ -1,0 +1,329 @@
+'use client'
+/**
+ * Phone-only card details: a panel over the deck page. The card art is a swipeable row; the details
+ * for the card in view sit underneath. Swipe order is a snapshot taken when the overlay opened.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
+import { ChevronDown, Ellipsis, Heart, Pencil, Trash2, X, ArrowRightLeft } from 'lucide-react'
+import { DialogPortal } from '@/components/ui/dialog'
+import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
+import { CardSlotBadge } from '@/components/CardSlotBadge'
+import { CardImage } from '@/components/CardImage'
+import { ManaCost } from '@/components/ManaCost'
+import { RemoveCardDialog } from '@/components/RemoveCardDialog'
+import { useWishlist } from '@/hooks/useWishlist'
+import { formatPrice } from '@/lib/collection-printing-utils'
+import { CARD_DETAILS_LABELS as L } from '@/lib/card-details/labels'
+import { indexAfterRemoval } from '@/lib/card-details/swipe-order'
+import { parseCategoriesCapped, type StructuredCategories } from '@/lib/categoryUtils'
+import type { CardDetails as CardDetailsData } from '@/lib/card-details/load'
+import type { DeckCard } from '@/components/CardGrid'
+import type { CardSlotStatus, DeckCardLifecycle } from '@/lib/card-status'
+import { InThisDeck, WhyField } from './OverviewTab'
+import { PrintingsTab } from './PrintingsTab'
+import { CopiesTab } from './CopiesTab'
+import { RulingsTab } from './RulingsTab'
+import { finishSuffix, setLabel } from './shared'
+import { prefetchDeckOverview, useDeckCollection, useDeckOverview, useDeckRulings } from './useCardDetailsData'
+
+export interface EditInstanceDialogProps {
+  card: DeckCard
+  deckId: number
+  onClose: () => void
+}
+
+export interface PhoneCardOverlayProps {
+  deckId: number
+  /** Card ids in swipe order (a snapshot; cards removed in the overlay are dropped from it). */
+  order: number[]
+  /** Index in `order` where the Maybeboard starts, or null when there is none. */
+  maybeboardFrom: number | null
+  startId: number
+  startName: string
+  cards: DeckCard[]
+  statusMap: Map<number, CardSlotStatus>
+  lifecycleMap: Map<number, DeckCardLifecycle>
+  availableCategories: string[]
+  onSaveCategories: (cardId: number, categories: StructuredCategories) => Promise<unknown>
+  EditInstanceDialog?: ComponentType<EditInstanceDialogProps>
+  onClose: () => void
+}
+
+/** Space the bottom bar takes, so the panel stops just above it. */
+function useBottomBarHeight(): number {
+  const [h] = useState(() => {
+    const r = document.querySelector('nav[aria-label="Main navigation"]')?.getBoundingClientRect().height
+    return r && r > 0 ? Math.round(r) : 64
+  })
+  return h
+}
+
+export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
+  const { deckId, cards, statusMap, lifecycleMap, availableCategories, onSaveCategories, EditInstanceDialog, onClose } = props
+  const queryClient = useQueryClient()
+  const [order, setOrder] = useState(props.order)
+  const [maybeFrom, setMaybeFrom] = useState(props.maybeboardFrom)
+  const [names] = useState<Record<number, string>>(() => {
+    const n: Record<number, string> = { [props.startId]: props.startName }
+    for (const id of props.order) { const c = props.cards.find((x) => x.id === id); if (c) n[id] = c.card_name }
+    return n
+  })
+  const startIndex = Math.max(0, order.indexOf(props.startId))
+  const [index, setIndex] = useState(startIndex)
+  const bottom = useBottomBarHeight()
+  const scroller = useRef<HTMLDivElement>(null)
+  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [sheet, setSheet] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [preview, setPreview] = useState<{ id: number; sid: string | null } | null>(null)
+  const wishlist = useWishlist()
+
+  const cardId = order[index]
+  const previewId = preview?.id === cardId ? preview.sid : null
+  const card = cards.find((c) => c.id === cardId)
+  const inMaybe = maybeFrom != null && index >= maybeFrom
+
+  const scrollToIndex = useCallback((i: number, smooth: boolean) => {
+    const el = scroller.current
+    const slide = el?.children[i] as HTMLElement | undefined
+    if (!el || !slide) return
+    el.scrollTo({ left: slide.offsetLeft - (el.clientWidth - slide.clientWidth) / 2, behavior: smooth ? 'smooth' : 'instant' })
+  }, [])
+
+  useEffect(() => { scrollToIndex(startIndex, false) }, [startIndex, scrollToIndex])
+
+  // Warm the neighbours' details so a swipe lands on a ready card.
+  useEffect(() => {
+    for (const i of [index - 1, index + 1]) if (order[i] != null) prefetchDeckOverview(queryClient, deckId, order[i])
+  }, [index, order, deckId, queryClient])
+
+  useEffect(() => () => clearTimeout(settle.current), [])
+
+  const onScroll = () => {
+    clearTimeout(settle.current)
+    settle.current = setTimeout(() => {
+      const el = scroller.current
+      if (!el) return
+      const mid = el.scrollLeft + el.clientWidth / 2
+      let best = 0
+      let bestDist = Infinity
+      for (let i = 0; i < el.children.length; i++) {
+        const s = el.children[i] as HTMLElement
+        const d = Math.abs(s.offsetLeft + s.clientWidth / 2 - mid)
+        if (d < bestDist) { best = i; bestDist = d }
+      }
+      setIndex(best)
+    }, 80)
+  }
+
+  const overviewQuery = useDeckOverview(deckId, cardId)
+  const overview = overviewQuery.data
+  const noOracle = !!overview && !overview.oracleId
+  const collectionQuery = useDeckCollection(deckId, cardId, overview?.oracleId, !!overview)
+  const rulingsQuery = useDeckRulings(deckId, cardId, overview?.oracleId, !!overview)
+  const collection = noOracle ? { printings: [], copies: [] } : collectionQuery.data
+  const rulings = noOracle ? [] : rulingsQuery.data?.rulings
+  const name = overview?.cardName ?? card?.card_name ?? names[cardId] ?? ''
+  const data: CardDetailsData | undefined = overview && {
+    ...overview,
+    printings: collection?.printings ?? overview.slotPrintings,
+    copies: collection?.copies ?? [],
+    rulings: rulings ?? [],
+  }
+  const slotRows = overview?.slotPrintings ?? []
+  const slotRow = slotRows.find((p) => p.finish === (overview?.slot.finish ?? 'nonfoil')) ?? slotRows[0]
+  const priceKnown = !!overview
+  const status = (statusMap.get(cardId) === 'generic_land' ? 'original' : statusMap.get(cardId)) ?? 'available'
+  const lifecycle = lifecycleMap.get(cardId) ?? 'planned'
+  const showBadge = !!card && (lifecycle === 'planned' || status === 'proxy' || status === 'failed')
+  const [foldState, setFoldState] = useState<{ id: number; key: 'copies' | 'printings' | 'rulings' | null }>({ id: cardId, key: null })
+  const fold = foldState.id === cardId ? foldState.key : null
+  const setFold = (key: 'copies' | 'printings' | 'rulings' | null) => setFoldState({ id: cardId, key })
+  const [catState, setCatState] = useState<{ id: number; open: boolean }>({ id: cardId, open: false })
+  const categoryOpen = catState.id === cardId && catState.open
+  const setCategoryOpen = (open: boolean) => setCatState({ id: cardId, open })
+
+  const parsed = card ? parseCategoriesCapped(card.categories) : null
+  const wished = wishlist.has(name)
+
+  const moveTo = async (primary: string, text: string) => {
+    if (!card) return
+    setSheet(false)
+    try {
+      await onSaveCategories(card.id, { primary_category: primary, additional_categories: [] })
+      toast.success(text)
+    } catch {
+      toast.error('Couldn’t move the card. Nothing was changed.')
+    }
+  }
+
+  const afterRemoved = (removedId: number) => {
+    const i = order.indexOf(removedId)
+    const next = indexAfterRemoval(order.length, i)
+    if (next == null) { onClose(); return }
+    const nextOrder = order.filter((id) => id !== removedId)
+    if (maybeFrom != null) setMaybeFrom(i < maybeFrom ? maybeFrom - 1 : maybeFrom)
+    setOrder(nextOrder)
+    setIndex(next)
+    requestAnimationFrame(() => scrollToIndex(next, false))
+  }
+
+  const slides = useMemo(() => order, [order])
+  const section = 'border-t px-4 py-3'
+  const border = { borderColor: 'var(--border-default)' }
+
+  return (
+    <>
+    <DialogPrimitive.Root open onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogPortal>
+        <DialogPrimitive.Backdrop data-testid="phone-card-scrim" className="fixed inset-0 z-50 bg-black/50" />
+        <DialogPrimitive.Popup
+          data-testid="phone-card-overlay"
+          aria-label={`Details for ${name}`}
+          style={{ bottom: bottom + 8 }}
+          className="fixed inset-x-2 top-16 z-50 flex flex-col overflow-hidden rounded-[18px] border bg-background text-foreground outline-none"
+        >
+          <DialogPrimitive.Title className="sr-only">{`Details for ${name}`}</DialogPrimitive.Title>
+          <DialogPrimitive.Description className="sr-only">Swipe sideways to see the next card in this deck.</DialogPrimitive.Description>
+          <div className="grid shrink-0 grid-cols-[44px_1fr_44px] items-center px-1 pt-1">
+            <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-full text-muted-foreground">
+              <X className="size-5" aria-hidden="true" />
+            </button>
+            <div className="text-center text-[length:var(--fs-sm)] font-semibold" data-testid="phone-card-position">
+              {index + 1} / {order.length}
+              {inMaybe && <span className="ml-2 rounded-full border border-dashed px-2 py-0.5 text-[length:var(--fs-xs)] font-normal text-muted-foreground">Maybeboard</span>}
+            </div>
+            <button type="button" aria-label="More actions" disabled={!card} onClick={() => setSheet(true)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground disabled:opacity-40">
+              <Ellipsis className="size-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div
+            ref={scroller}
+            onScroll={onScroll}
+            data-testid="phone-card-carousel"
+            className="flex shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto px-12 pb-2.5 pt-3 [scroll-padding-inline:3rem] [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
+            style={{ containerType: 'inline-size' }}
+          >
+            {slides.map((id, i) => {
+              const c = cards.find((x) => x.id === id)
+              const near = Math.abs(i - index) <= 1
+              const sid = i === index ? (previewId ?? overview?.slot.scryfallId ?? c?.scryfall_id) : c?.scryfall_id
+              return (
+                <div
+                  key={id}
+                  data-testid="phone-card-slide"
+                  aria-hidden={i !== index}
+                  className="aspect-[5/7] snap-center snap-always overflow-hidden rounded-xl bg-muted"
+                  style={{ flex: '0 0 calc(100cqw - 96px)', opacity: i === index ? 1 : 0.55 }}
+                >
+                  {near && sid && <CardImage scryfallId={sid} alt={c?.card_name ?? names[id] ?? ''} width={488} height={680} className="h-full w-full" noPreview priority={i === index} />}
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto" key={cardId} data-testid="phone-card-details">
+            {!card ? (
+              <p data-testid="card-details-gone" className="px-4 py-6 text-center text-[length:var(--fs-sm)] text-muted-foreground">
+                {name ? `${name} isn’t in this deck any more.` : 'This card isn’t in this deck any more.'} Swipe to see the others.
+              </p>
+            ) : (
+              <>
+                <div className="px-4 pb-3">
+                  <h2 className="text-[length:var(--fs-lg)] font-semibold leading-tight">
+                    {name}
+                    {card.quantity > 1 && <span className="ml-1.5 font-normal text-muted-foreground">×{card.quantity}</span>}
+                  </h2>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[length:var(--fs-sm)] text-muted-foreground">
+                    {(overview ? overview.facts?.manaCost : card.mana_cost) && <ManaCost cost={overview ? overview.facts?.manaCost : card.mana_cost} />}
+                    <span>{overview ? overview.facts?.typeLine : card.type_line}</span>
+                  </div>
+                  <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[length:var(--fs-sm)]">
+                    <dt className="text-muted-foreground">Printing</dt>
+                    <dd>{slotRow ? `${setLabel(slotRow.setCode, slotRow.collectorNumber)}${finishSuffix(slotRow.finish)}` : setLabel(overview?.slot.setCode, null)}</dd>
+                    <dt className="text-muted-foreground">Price</dt>
+                    <dd data-testid="phone-card-price">
+                      {priceKnown ? (slotRow?.priceUsd == null ? '—' : formatPrice(slotRow.priceUsd)) : <span className="inline-block h-4 w-14 animate-pulse rounded bg-muted align-middle motion-reduce:animate-none" aria-hidden="true" />}
+                    </dd>
+                  </dl>
+                  {showBadge && <div className="mt-2"><CardSlotBadge status={status} lifecycle={lifecycle} variant="badge" /></div>}
+                </div>
+
+                {data && data.whyAvailable && <div className={section} style={border}><WhyField deckId={deckId} cardId={cardId} initial={data.why ?? ''} /></div>}
+
+                <div className={`${section} flex items-center justify-between gap-3`} style={border}>
+                  <div className="min-w-0 text-[length:var(--fs-sm)]">
+                    <span className="text-muted-foreground">Category </span>
+                    <span>{parsed ? [parsed.primary_category, ...parsed.additional_categories].join(', ') : ''}</span>
+                  </div>
+                  <button type="button" onClick={() => setCategoryOpen(!categoryOpen)} className="min-h-11 shrink-0 px-3 text-[length:var(--fs-sm)] font-medium">
+                    {categoryOpen ? 'Done' : 'Edit'}
+                  </button>
+                </div>
+                {categoryOpen && data && (
+                  <div className="px-4 pb-3">
+                    <InThisDeck deckId={deckId} card={card} data={data} availableCategories={availableCategories} onSaveCategories={onSaveCategories} onGoToCopies={() => setFold('copies')} hideWhy hideHint />
+                  </div>
+                )}
+
+                {data ? (
+                  <>
+                    {([['copies', 'Copies', collection ? collection.copies.length : null], ['printings', 'Printings', collection ? new Set(collection.printings.map((p) => p.scryfallId)).size : null], ['rulings', 'Rulings', rulings ? rulings.length : null]] as const).map(([key, label, count]) => (
+                      <div key={key} className="border-t" style={border}>
+                        <button type="button" aria-expanded={fold === key} onClick={() => setFold(fold === key ? null : key)} className="flex min-h-12 w-full items-center justify-between px-4 text-left text-[length:var(--fs-md)]">
+                          <span>{label}{count != null ? ` (${count})` : ''}</span>
+                          <ChevronDown className={`size-4 transition-transform ${fold === key ? 'rotate-180' : ''}`} aria-hidden="true" />
+                        </button>
+                        {fold === key && (
+                          <div className="px-4 pb-3">
+                            {key === 'copies' && <CopiesTab deckId={deckId} cardId={cardId} data={data} />}
+                            {key === 'printings' && <PrintingsTab deckId={deckId} cardId={cardId} data={data} onPreview={(sid) => setPreview({ id: cardId, sid })} />}
+                            {key === 'rulings' && <RulingsTab data={data} />}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </>
+                ) : overviewQuery.isError ? (
+                  <p role="alert" className="px-4 py-3 text-[length:var(--fs-sm)] text-muted-foreground">
+                    Couldn’t load this card’s details. <button type="button" className="underline" onClick={() => void overviewQuery.refetch()}>Try again</button>
+                  </p>
+                ) : null}
+                <div className="border-t px-4 py-2" style={border}>
+                  <button type="button" onClick={() => setRemoving(true)} className="flex min-h-12 items-center gap-2 text-[length:var(--fs-md)] text-destructive">
+                    <Trash2 className="size-4" aria-hidden="true" />{L.removeFromDeck}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </DialogPrimitive.Popup>
+      </DialogPortal>
+    </DialogPrimitive.Root>
+
+      {card && (
+        <BottomSheet open={sheet} onOpenChange={setSheet} title={name}>
+          {EditInstanceDialog && <SheetRow icon={<Pencil className="size-5" />} onClick={() => { setSheet(false); setEditing(true) }}>Edit card instance</SheetRow>}
+          <SheetRow icon={<Heart className="size-5" />} onClick={() => { setSheet(false); wishlist.toggle(name, deckId) }}>
+            {wished ? 'Remove from wishlist' : 'Add to wishlist'}
+          </SheetRow>
+          {parsed?.primary_category === 'Maybeboard' ? (
+            <SheetRow icon={<ArrowRightLeft className="size-5" />} onClick={() => void moveTo('Other', `Moved ${name} to deck`)}>Move to deck</SheetRow>
+          ) : (
+            <SheetRow icon={<ArrowRightLeft className="size-5" />} onClick={() => void moveTo('Maybeboard', `Moved ${name} to Maybeboard`)}>Move to Maybeboard</SheetRow>
+          )}
+          <SheetRow icon={<Trash2 className="size-5" />} danger onClick={() => { setSheet(false); setRemoving(true) }}>{L.removeFromDeck}</SheetRow>
+        </BottomSheet>
+      )}
+      {card && (
+        <RemoveCardDialog deckId={deckId} card={card} open={removing} onOpenChange={setRemoving} onRemoved={() => afterRemoved(card.id)} />
+      )}
+      {card && editing && EditInstanceDialog && <EditInstanceDialog card={card} deckId={deckId} onClose={() => setEditing(false)} />}
+    </>
+  )
+}

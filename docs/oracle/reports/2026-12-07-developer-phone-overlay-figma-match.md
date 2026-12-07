@@ -48,3 +48,10 @@ On a phone, the card overlay now floats over the deck list with a lighter, blurr
 - vitest run --dir src — 3995 passed
 - Browser 390x844 on deck "A rot to process" (Sol Ring) — all tabs checked visually
 - Not verified: real-device swipe down (only simulated touch events in tests), swipe-down in the browser
+
+## Round: focus lag, drag-to-dismiss, handle size
+- The focused card and the details now update the moment a swipe crosses the halfway point (the old ~80ms wait was removed), so the previous card un-highlights immediately.
+- Dragging down now moves the whole overlay with the finger and fades the scrim; letting go past about 120px (or a quick flick) slides it off and closes, otherwise it springs back. It only starts when the details are scrolled to the top and ignores sideways gestures.
+- The grab handle is now 36x5px, fully rounded, 8px from the sheet top, subtle grey.
+- Verified at 390x844 with touch input: handle measured 36x5, overlay followed the finger (translateY 120px, scrim opacity 0.76), a fast flick closed it. Typecheck, lint and full tests pass.
+- Not verified: real-device drag feel and flick thresholds.

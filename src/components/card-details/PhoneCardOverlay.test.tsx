@@ -167,15 +167,20 @@ describe('phone overlay tabs and dismissal', () => {
     expect(screen.getByTestId('phone-card-printing')).toBeInTheDocument()
   })
 
-  it('closes on a downward swipe but not on a sideways one', async () => {
+  it('follows the finger on a downward drag and closes past the threshold, but not on a sideways one', async () => {
     setWidth(true)
     renderList([A, B, C])
     fireEvent.click(screen.getByText('open 1'))
     const overlay = await screen.findByTestId('phone-card-overlay')
     fireEvent.touchStart(overlay, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchMove(overlay, { touches: [{ clientX: 260, clientY: 130 }] })
     fireEvent.touchEnd(overlay, { changedTouches: [{ clientX: 260, clientY: 130 }] })
     expect(screen.getByTestId('phone-card-overlay')).toBeInTheDocument()
+    expect(overlay.style.transform).toBe('')
     fireEvent.touchStart(overlay, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchMove(overlay, { touches: [{ clientX: 105, clientY: 180 }] })
+    fireEvent.touchMove(overlay, { touches: [{ clientX: 110, clientY: 260 }] })
+    expect(overlay.style.transform).toBe('translateY(160px)')
     fireEvent.touchEnd(overlay, { changedTouches: [{ clientX: 110, clientY: 260 }] })
     await waitFor(() => expect(screen.queryByTestId('phone-card-overlay')).not.toBeInTheDocument())
   })

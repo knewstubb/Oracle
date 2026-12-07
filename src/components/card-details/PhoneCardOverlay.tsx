@@ -66,7 +66,6 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   const [index, setIndex] = useState(startIndex)
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const scroller = useRef<HTMLDivElement>(null)
-  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [sheet, setSheet] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -105,23 +104,19 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   // Warm every card's details and images in the background so swiping never waits.
   usePhonePreload(deckId, order, index, (id) => cards.find((c) => c.id === id)?.scryfall_id)
 
-  useEffect(() => () => clearTimeout(settle.current), [])
-
+  // Follow the scroll position directly so the focused card and the details update as soon as another card is nearest.
   const onScroll = () => {
-    clearTimeout(settle.current)
-    settle.current = setTimeout(() => {
-      const el = scroller.current
-      if (!el) return
-      const mid = el.scrollLeft + el.clientWidth / 2
-      let best = 0
-      let bestDist = Infinity
-      for (let i = 0; i < el.children.length; i++) {
-        const s = el.children[i] as HTMLElement
-        const d = Math.abs(s.offsetLeft + s.clientWidth / 2 - mid)
-        if (d < bestDist) { best = i; bestDist = d }
-      }
-      setIndex(best)
-    }, 80)
+    const el = scroller.current
+    if (!el) return
+    const mid = el.scrollLeft + el.clientWidth / 2
+    let best = index
+    let bestDist = Infinity
+    for (let i = Math.max(0, index - 3); i <= Math.min(el.children.length - 1, index + 3); i++) {
+      const s = el.children[i] as HTMLElement
+      const d = Math.abs(s.offsetLeft + s.clientWidth / 2 - mid)
+      if (d < bestDist) { best = i; bestDist = d }
+    }
+    if (best !== index) setIndex(best)
   }
 
   const overviewQuery = useDeckOverview(deckId, cardId)
@@ -149,21 +144,79 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   const [tabState, setTabState] = useState<{ id: number; tab: Tab }>({ id: cardId, tab: 'overview' })
   const tab: Tab = tabState.id === cardId ? tabState.tab : 'overview'
   const setTab = (t: Tab) => setTabState({ id: cardId, tab: t })
-  const swipe = useRef<{ x: number; y: number } | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
-  const onTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0]
-    const inDetails = detailsRef.current?.contains(e.target as Node)
-    swipe.current = inDetails && (detailsRef.current?.scrollTop ?? 0) > 0 ? null : { x: t.clientX, y: t.clientY }
-  }
-  const onTouchEnd = (e: React.TouchEvent) => {
-    const start = swipe.current
-    swipe.current = null
-    if (!start) return
-    const t = e.changedTouches[0]
-    const dy = t.clientY - start.y
-    if (dy > 80 && dy > Math.abs(t.clientX - start.x) * 1.5) onClose()
-  }
+  const [popupEl, setPopupEl] = useState<HTMLDivElement | null>(null)
+  const scrimRef = useRef<HTMLDivElement>(null)
+
+  // Drag down to close: the whole overlay follows the finger and the scrim fades with it.
+  useEffect(() => {
+    const el = popupEl
+    if (!el) return
+    let start: { x: number; y: number; t: number } | null = null
+    let dragging = false
+    let dy = 0
+    let lastY = 0
+    let lastT = 0
+    let velocity = 0
+    const apply = (y: number, animate: boolean) => {
+      el.style.transition = animate && !reduce ? 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1)' : 'none'
+      el.style.transform = y ? `translateY(${y}px)` : ''
+      if (scrimRef.current) {
+        scrimRef.current.style.transition = animate && !reduce ? 'opacity 240ms ease-out' : 'none'
+        scrimRef.current.style.opacity = String(Math.max(0, 1 - y / (window.innerHeight * 0.6)))
+      }
+    }
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0]
+      const inDetails = detailsRef.current?.contains(e.target as Node)
+      start = inDetails && (detailsRef.current?.scrollTop ?? 0) > 0 ? null : { x: t.clientX, y: t.clientY, t: e.timeStamp }
+      dragging = false
+      dy = 0
+      lastY = t.clientY
+      lastT = e.timeStamp
+      velocity = 0
+    }
+    const onMove = (e: TouchEvent) => {
+      if (!start) return
+      const t = e.touches[0]
+      const mx = t.clientX - start.x
+      const my = t.clientY - start.y
+      if (!dragging) {
+        if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) { start = null; return }
+        if (my > 10 && my > Math.abs(mx)) dragging = true
+        else return
+      }
+      if (e.cancelable) e.preventDefault()
+      dy = Math.max(0, my)
+      const dt = e.timeStamp - lastT
+      if (dt > 0) velocity = (t.clientY - lastY) / dt
+      lastY = t.clientY
+      lastT = e.timeStamp
+      apply(dy, false)
+    }
+    const onEnd = (e: TouchEvent) => {
+      const wasDragging = dragging
+      start = null
+      dragging = false
+      if (!wasDragging) return
+      if (e.type === 'touchend' && (dy > 120 || (velocity > 0.5 && dy > 40))) {
+        apply(window.innerHeight, true)
+        window.setTimeout(onClose, reduce ? 0 : 220)
+      } else {
+        apply(0, true)
+      }
+    }
+    el.addEventListener('touchstart', onStart, { passive: true })
+    el.addEventListener('touchmove', onMove, { passive: false })
+    el.addEventListener('touchend', onEnd)
+    el.addEventListener('touchcancel', onEnd)
+    return () => {
+      el.removeEventListener('touchstart', onStart)
+      el.removeEventListener('touchmove', onMove)
+      el.removeEventListener('touchend', onEnd)
+      el.removeEventListener('touchcancel', onEnd)
+    }
+  }, [onClose, reduce, popupEl])
   const [catState, setCatState] = useState<{ id: number; open: boolean }>({ id: cardId, open: false })
   const categoryOpen = catState.id === cardId && catState.open
   const setCategoryOpen = (open: boolean) => setCatState({ id: cardId, open })
@@ -200,12 +253,11 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
     <>
     <DialogPrimitive.Root open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogPortal>
-        <DialogPrimitive.Backdrop data-testid="phone-card-scrim" className="fixed inset-0 z-50 bg-neutral-500/35 backdrop-blur-md" />
+        <DialogPrimitive.Backdrop ref={scrimRef} data-testid="phone-card-scrim" className="fixed inset-0 z-50 bg-neutral-500/35 backdrop-blur-md" />
         <DialogPrimitive.Popup
           data-testid="phone-card-overlay"
           aria-label={`Details for ${name}`}
-          onTouchStart={onTouchStart}
-          onTouchEnd={onTouchEnd}
+          ref={setPopupEl}
           className="fixed inset-0 z-50 flex flex-col text-foreground outline-none"
         >
           <DialogPrimitive.Title className="sr-only">{`Details for ${name}`}</DialogPrimitive.Title>
@@ -273,8 +325,8 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
             })}
           </div>
 
-          <div className="relative mt-2 flex min-h-0 flex-1 flex-col rounded-t-2xl border border-b-0 bg-background pb-[env(safe-area-inset-bottom)]" style={border}>
-          <div aria-hidden="true" className="mx-auto mt-1.5 h-1 w-[132px] max-w-[40%] shrink-0 rounded-full bg-muted-foreground/50" />
+          <div className="relative mt-2 flex min-h-0 flex-1 flex-col overscroll-contain rounded-t-2xl border border-b-0 bg-background pb-[env(safe-area-inset-bottom)]" style={border}>
+          <div aria-hidden="true" className="mx-auto mt-2 h-[5px] w-9 shrink-0 rounded-full bg-muted-foreground/40" />
           <div ref={detailsRef} className="min-h-0 flex-1 overflow-y-auto pt-1.5" key={cardId} data-testid="phone-card-details">
             {!card ? (
               <p data-testid="card-details-gone" className="px-4 py-6 text-center text-[length:var(--fs-sm)] text-muted-foreground">

@@ -12,6 +12,12 @@ On a phone, the card overlay now floats over the deck list with a lighter, blurr
 - Replaces the earlier note about keeping Remove on every tab.
 - Verification: tsc and eslint clean; overlay tests pass; one desktop CardDetails test (Why it's here reopen) fails in this folder, and it also fails without my changes. Re-screenshot at 390x844 done.
 
+## Second pass: follow Figma 383:962 exactly
+- Cards float directly over the blurred grey scrim (no panel behind them). The dark sheet starts below the cards with a grab handle and rounded top, runs to the bottom edge, and holds the details plus the floating tab pill.
+- Details now: name, set icon and set line, status chip and price chip, Role, Category chips with a + button. Type line, divider and Remove row are gone.
+- Close and more-actions buttons float over the scrim in the top corners (not in Figma, kept so the overlay can be closed and a card removed). The visible n / total is hidden from sight but kept for screen readers.
+- Side by side with Figma: docs/oracle/reports/screens/2026-12-07-phone-overlay-figma-vs-app.png
+
 ## Changed files
 - src/components/card-details/PhoneCardOverlay.tsx — grey blurred scrim, muted neighbours, Role label, tab pill replacing the expanding sections, swipe-down close
 - src/components/card-details/PhoneCardOverlay.test.tsx — tests for Role, tabs not repeating the header, muted neighbours, swipe down

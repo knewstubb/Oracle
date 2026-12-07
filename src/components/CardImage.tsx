@@ -20,7 +20,7 @@ interface CardImageProps {
   face?: 'front' | 'back'
 }
 
-function getScryfallNormalUrl(scryfallId: string, face: 'front' | 'back' = 'front'): string {
+export function getScryfallNormalUrl(scryfallId: string, face: 'front' | 'back' = 'front'): string {
   const a = scryfallId.charAt(0)
   const b = scryfallId.charAt(1)
   return `https://cards.scryfall.io/normal/${face}/${a}/${b}/${scryfallId}.jpg`

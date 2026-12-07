@@ -18,6 +18,13 @@ On a phone, the card overlay now floats over the deck list with a lighter, blurr
 - Close and more-actions buttons float over the scrim in the top corners (not in Figma, kept so the overlay can be closed and a card removed). The visible n / total is hidden from sight but kept for screen readers.
 - Side by side with Figma: docs/oracle/reports/screens/2026-12-07-phone-overlay-figma-vs-app.png
 
+## Preloading for smooth swiping
+- When the overlay opens, every card's details are fetched in the background, nearest to the current card first, two requests at a time. The nearest seven cards also get printings, copies and rulings. Results go in the existing query cache, so swipes show no loading state.
+- Card images: nearest nine load at once; the rest load one every 120 ms. Carousel mounts images for two cards either side (was one). Nothing extra is kept in memory beyond the browser's image cache.
+- Measured at 390x844 on "A rot to process" (82 cards): 17 detail requests in the first 8 s (throttled by design, nearest first), 0 loading flashes over 10 quick swipes.
+- Not verified: real-device smoothness and the behaviour on slow mobile networks (far cards may still load when first reached if the user swipes much faster than two requests at a time).
+- Files: usePhonePreload.ts (new), its test, PhoneCardOverlay.tsx, CardImage.tsx (URL helper exported).
+
 ## Changed files
 - src/components/card-details/PhoneCardOverlay.tsx — grey blurred scrim, muted neighbours, Role label, tab pill replacing the expanding sections, swipe-down close
 - src/components/card-details/PhoneCardOverlay.test.tsx — tests for Role, tabs not repeating the header, muted neighbours, swipe down

@@ -4,7 +4,6 @@
  * for the card in view sit underneath. Swipe order is a snapshot taken when the overlay opened.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Check, Plus, RefreshCw, Ellipsis, Heart, Pencil, Trash2, X, ArrowRightLeft } from 'lucide-react'
@@ -26,7 +25,8 @@ import { PrintingsTab } from './PrintingsTab'
 import { CopiesTab } from './CopiesTab'
 import { RulingsTab } from './RulingsTab'
 import { finishSuffix, setLabel } from './shared'
-import { prefetchDeckOverview, useDeckCollection, useDeckOverview, useDeckRulings } from './useCardDetailsData'
+import { usePhonePreload } from './usePhonePreload'
+import { useDeckCollection, useDeckOverview, useDeckRulings } from './useCardDetailsData'
 
 const STATUS_LABEL: Partial<Record<CardSlotStatus, string>> = { original: 'Original', proxy: 'Proxy', available: 'Available', alternate: 'Alternate', claimed: 'In decks', unowned: 'Unowned', in_hand: 'In your hand' }
 
@@ -55,7 +55,6 @@ export interface PhoneCardOverlayProps {
 
 export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
   const { deckId, cards, statusMap, lifecycleMap, availableCategories, onSaveCategories, EditInstanceDialog, onClose } = props
-  const queryClient = useQueryClient()
   const [order, setOrder] = useState(props.order)
   const [maybeFrom, setMaybeFrom] = useState(props.maybeboardFrom)
   const [names] = useState<Record<number, string>>(() => {
@@ -103,10 +102,8 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
     return () => cancelAnimationFrame(raf)
   }, [resync]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Warm the neighbours' details so a swipe lands on a ready card.
-  useEffect(() => {
-    for (const i of [index - 1, index + 1]) if (order[i] != null) prefetchDeckOverview(queryClient, deckId, order[i])
-  }, [index, order, deckId, queryClient])
+  // Warm every card's details and images in the background so swiping never waits.
+  usePhonePreload(deckId, order, index, (id) => cards.find((c) => c.id === id)?.scryfall_id)
 
   useEffect(() => () => clearTimeout(settle.current), [])
 
@@ -238,7 +235,7 @@ export function PhoneCardOverlay(props: PhoneCardOverlayProps) {
           >
             {slides.map((id, i) => {
               const c = cards.find((x) => x.id === id)
-              const near = Math.abs(i - index) <= 1
+              const near = Math.abs(i - index) <= 2
               const sid = i === index ? (previewId ?? overview?.slot.scryfallId ?? c?.scryfall_id) : c?.scryfall_id
               return (
                 <div

@@ -138,6 +138,20 @@ describe('phone overlay details', () => {
   })
 })
 
+describe('phone overlay preload', () => {
+  it('loads the overview of every card in the deck after opening', async () => {
+    setWidth(true)
+    const fetchMock = vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (String(url).includes('part=overview') ? { deckId: 4, deckName: 'D', deckCardId: 1, cardName: 'X', oracleId: null, slot: { scryfallId: null, setCode: null, copyId: null, finish: null }, facts: null, tags: [], slotPrintings: [], commanderLegality: null, whyAvailable: false, why: null } : {}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderList([A, B, C])
+    fireEvent.click(screen.getByText('open 1'))
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls.map((c) => String(c[0]))
+      for (const id of [1, 2, 3]) expect(urls.some((u) => u.includes(`/cards/${id}/details?part=overview`))).toBe(true)
+    })
+  })
+})
+
 describe('phone overlay tabs and dismissal', () => {
   it('switches tabs without repeating the card header, and mutes neighbours', async () => {
     setWidth(true)

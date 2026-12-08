@@ -11,6 +11,7 @@
 import { NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
+import { syncDeckCommanderArt } from '@/lib/commander-card-flag'
 import {
   assertAtomicRpcCount,
   assertAtomicRpcId,
@@ -129,7 +130,7 @@ export async function PATCH(
   // Verify ownership
   const { data: row } = await supabase
     .from('deck_cards')
-    .select('id, deck_id, copy_id, decks!deck_cards_deck_id_fkey(user_id)')
+    .select('id, deck_id, copy_id, card_name, is_commander, command_zone_role, decks!deck_cards_deck_id_fkey(user_id, commander_name)')
     .eq('id', deckCardsId)
     .eq('deck_id', deckId)
     .maybeSingle()
@@ -137,7 +138,7 @@ export async function PATCH(
   if (!row) {
     return Response.json({ error: 'Card not found' }, { status: 404 })
   }
-  const deck = row.decks as unknown as { user_id: string } | null
+  const deck = row.decks as unknown as { user_id: string; commander_name: string | null } | null
   if (!deck || deck.user_id !== userId) {
     return Response.json({ error: 'Card not found' }, { status: 404 })
   }
@@ -183,6 +184,7 @@ export async function PATCH(
     if (error) {
       return Response.json({ error: error.message }, { status: 500 })
     }
+    await syncDeckCommanderArt(supabase, deckId, row, deck.commander_name, update.scryfall_id)
   }
 
   if (copyId != null && Object.keys(copyUpdate).length > 0) {

@@ -139,3 +139,39 @@ export function withCommanderSection<T extends { id: number }>(
   }
   return [['Commander', section], ...rest]
 }
+
+/**
+ * Art ids for the deck header and page background, taken from the commander cards themselves so a printing swap shows
+ * at once. `decks.commander_scryfall_id` is only a fallback (old decks with no commander card on the list).
+ * The second id is set only for a different commander card (partner / background), never for the same card.
+ */
+export function commanderArtIds<T extends FlagRow & { scryfall_id?: string | null }>(
+  rows: T[],
+  commanderName: string | null | undefined,
+  deckScryfallId: string | null | undefined
+): { primary: string | null; second: string | null } {
+  const commanders = findCommanderCards(rows, commanderName)
+  const primaryCard =
+    (commanderName ? findCommanderTarget(rows, commanderName) : null) ?? commanders.find((c) => !isSecondCommander(c)) ?? null
+  const primary = (primaryCard ? commanders.find((c) => c.id === primaryCard.id)?.scryfall_id : null) ?? deckScryfallId ?? null
+  const second = commanders.find((c) => c.id !== primaryCard?.id && c.scryfall_id)?.scryfall_id ?? null
+  return { primary, second: second && second !== primary ? second : null }
+}
+
+/**
+ * When the primary commander card's printing changes, keep `decks.commander_scryfall_id` (used by the deck list and
+ * other screens) in step. Does nothing for any other card.
+ */
+export async function syncDeckCommanderArt(
+  supabase: FlagClient,
+  deckId: number,
+  card: { card_name?: string | null; is_commander?: boolean | number | null; command_zone_role?: string | null },
+  commanderName: string | null | undefined,
+  scryfallId: unknown
+): Promise<void> {
+  if (typeof scryfallId !== 'string' || !scryfallId) return
+  const isPrimary = (!!card.is_commander || (!!commanderName && card.card_name === commanderName)) &&
+    !isCompanion(card as FlagRow) && !isSecondCommander(card as FlagRow)
+  if (!isPrimary || (commanderName && card.card_name !== commanderName)) return
+  await supabase.from('decks').update({ commander_scryfall_id: scryfallId }).eq('id', deckId)
+}

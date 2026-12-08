@@ -29,7 +29,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { CardHoverPreview, useCardHoverPreview, showCardPreview, updateCardPreviewPosition, hideCardPreview } from '@/components/CardHoverPreview'
-import { PrintingPicker } from '@/components/PrintingPicker'
+import { PrintingPicker, summariseOwnedCopies } from '@/components/PrintingPicker'
 import { GenericArtPicker } from '@/components/GenericArtPicker'
 import { StatusChipPopover } from '@/components/StatusChipPopover'
 import { CardSlotBadge } from '@/components/CardSlotBadge'
@@ -688,6 +688,7 @@ export function EditCardInstanceDialog({
         cardName={card.card_name}
         deckCardsId={card.id}
         deckId={deckId}
+        currentScryfallId={printing?.scryfallId ?? card.scryfall_id}
         onSelect={(p) => {
           setPrinting({ scryfallId: p.scryfallId, setCode: p.setCode, setName: p.setName })
           setPickerOpen(false)
@@ -1331,6 +1332,7 @@ function CardRowKebab({
         cardName={cardName}
         deckCardsId={deckCardsId}
         deckId={deckId}
+        currentScryfallId={card?.scryfall_id}
         onSelect={async (printing) => {
           const res = await fetch('/api/cards/update-printing', {
             method: 'POST',
@@ -1367,6 +1369,7 @@ function PrintingPickerWithOwned({
   cardName,
   deckCardsId,
   deckId,
+  currentScryfallId,
   onSelect,
   onClose,
 }: {
@@ -1374,10 +1377,11 @@ function PrintingPickerWithOwned({
   cardName: string
   deckCardsId: number
   deckId: number
+  currentScryfallId?: string | null
   onSelect: (printing: { scryfallId: string; setCode: string; collectorNumber: string; setName: string }) => void
   onClose: () => void
 }) {
-  const { data: ownedData } = useQuery<{ printingIds: string[]; printings?: Array<{ scryfallPrintingId: string; location: string }> }>({
+  const { data: ownedData } = useQuery<{ printingIds: string[]; printings?: Array<{ scryfallPrintingId: string; location: string; finish?: string }> }>({
     queryKey: ['owned-printings', cardName],
     queryFn: () => fetch(`/api/cards/owned-printings?cardName=${encodeURIComponent(cardName)}`).then(r => r.json()),
     enabled: open,
@@ -1392,13 +1396,16 @@ function PrintingPickerWithOwned({
     }
     return map
   }, [ownedData])
+  const ownedCopies = useMemo(() => summariseOwnedCopies(ownedData?.printings ?? []), [ownedData])
 
   return (
     <PrintingPicker
       open={open}
       cardName={cardName}
+      currentScryfallId={currentScryfallId}
       ownedPrintingIds={ownedSet}
       ownedLocations={ownedLocations}
+      ownedCopies={ownedCopies}
       onSelect={onSelect}
       onClose={onClose}
     />

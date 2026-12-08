@@ -8,7 +8,7 @@ import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DeckViewSkeleton } from '@/components/DeckViewSkeleton'
 import { cardStatusesQueryOptions } from '@/lib/deck-card-statuses-query'
-import { findCommanderCards } from '@/lib/commander-card-flag'
+import { commanderArtIds, findCommanderCards } from '@/lib/commander-card-flag'
 import { LegalityBanner } from '@/components/LegalityBanner'
 import { DeckRail } from '@/components/deck-rail/DeckRail'
 import { DeckMenu } from '@/components/deck-rail/DeckMenu'
@@ -195,6 +195,7 @@ export default function DeckViewPage() {
   const totalValue = activeCards.reduce((sum, c) => sum + ((c.price_usd ?? 0) * (c.quantity || 1)), 0)
 
   const commanderCards = findCommanderCards(cards, deck.commander_name)
+  const artIds = commanderArtIds(cards, deck.commander_name, deck.commander_scryfall_id)
   const hasCommanderFormat = getFormatConfig(deck.format).hasCommander
   const commanders: RailCommanderRow[] = !hasCommanderFormat
     ? []
@@ -211,14 +212,14 @@ export default function DeckViewPage() {
   return (
     <div className="@container relative h-full overflow-y-auto @[800px]:overflow-hidden">
       {/* Blurred commander art background with parallax — hidden on mobile */}
-      {deck.commander_scryfall_id && (
+      {artIds.primary && (
         <div
           className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden sm:block"
           aria-hidden="true"
           data-page-art
         >
           <img
-            src={`https://cards.scryfall.io/art_crop/front/${deck.commander_scryfall_id.charAt(0)}/${deck.commander_scryfall_id.charAt(1)}/${deck.commander_scryfall_id}.jpg`}
+            src={`https://cards.scryfall.io/art_crop/front/${artIds.primary.charAt(0)}/${artIds.primary.charAt(1)}/${artIds.primary}.jpg`}
             alt=""
             className="absolute inset-0 h-full w-full object-cover will-change-transform"
             style={{
@@ -244,7 +245,7 @@ export default function DeckViewPage() {
         deck={{
           id: deck.id,
           name: deck.name,
-          commander_scryfall_id: deck.commander_scryfall_id,
+          commander_scryfall_id: artIds.primary,
           colour_identity: deck.colour_identity,
           deck_type: deck.deck_type,
           is_precon_mod: deck.deck_type === 'Precon Mod',
@@ -254,7 +255,7 @@ export default function DeckViewPage() {
         totalCards={totalCards}
         deckSize={getFormatConfig(deck.format).deckSize}
         allCards={cards}
-        secondCommanderScryfallId={commanderCards.find((c) => c.scryfall_id && c.scryfall_id !== deck.commander_scryfall_id)?.scryfall_id}
+        secondCommanderScryfallId={artIds.second}
         totalValue={totalValue}
         strategySlot={<StrategyBlock deckId={deck.id} />}
         menuSlot={<DeckMenu deckId={deck.id} deckName={deck.name} cards={cards} onOpenHistory={() => setHistoryOpen(true)} />}

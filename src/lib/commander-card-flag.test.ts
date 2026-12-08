@@ -5,6 +5,7 @@ import {
   findCommanderCards,
   withCommanderSection,
   markCommanderCard,
+  commanderArtIds,
   type FlagRow,
 } from './commander-card-flag'
 
@@ -92,5 +93,26 @@ describe('markCommanderCard', () => {
     const { client, updates } = fake([row(1, 'Old', { is_commander: true })])
     expect((await markCommanderCard(client, 7, 'u', 'Nope')).markedId).toBeNull()
     expect(updates).toEqual([])
+  })
+})
+
+describe('commanderArtIds', () => {
+  const withArt = (r: FlagRow, scryfall_id: string) => ({ ...r, scryfall_id })
+
+  it('uses the commander card printing, not the stale deck value, and shows no second image', () => {
+    const rows = [withArt(row(1, 'Isshin', { is_commander: true }), 'new-print')]
+    expect(commanderArtIds(rows, 'Isshin', 'old-print')).toEqual({ primary: 'new-print', second: null })
+  })
+
+  it('shows a second image only for a different partner card', () => {
+    const rows = [
+      withArt(row(1, 'Tymna', { is_commander: true }), 'a'),
+      withArt(row(2, 'Thrasios', { is_commander: true, command_zone_role: 'partner' }), 'b'),
+    ]
+    expect(commanderArtIds(rows, 'Tymna', 'a')).toEqual({ primary: 'a', second: 'b' })
+  })
+
+  it('falls back to the deck value when no commander card is on the list', () => {
+    expect(commanderArtIds([], 'Isshin', 'deck-print')).toEqual({ primary: 'deck-print', second: null })
   })
 })

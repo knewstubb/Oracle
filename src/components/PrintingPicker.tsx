@@ -40,6 +40,29 @@ export interface PrintingSelection {
   setName: string
 }
 
+/** Copies owned of one printing: total and a label such as "1 foil, 1 nonfoil". */
+export interface OwnedCopies {
+  total: number
+  finishLabel: string
+}
+
+/** Groups the user's copies by printing, counting each finish. */
+export function summariseOwnedCopies(copies: ReadonlyArray<{ scryfallPrintingId: string; finish?: string | null }>): Map<string, OwnedCopies> {
+  const perPrinting = new Map<string, Map<string, number>>()
+  for (const c of copies) {
+    const finishes = perPrinting.get(c.scryfallPrintingId) ?? new Map<string, number>()
+    const f = c.finish ?? 'nonfoil'
+    finishes.set(f, (finishes.get(f) ?? 0) + 1)
+    perPrinting.set(c.scryfallPrintingId, finishes)
+  }
+  const out = new Map<string, OwnedCopies>()
+  for (const [id, finishes] of perPrinting) {
+    const parts = [...finishes].map(([f, n]) => `${n} ${f}`)
+    out.set(id, { total: [...finishes.values()].reduce((a, b) => a + b, 0), finishLabel: parts.join(', ') })
+  }
+  return out
+}
+
 interface PrintingPickerProps {
   open: boolean
   cardName: string
@@ -49,6 +72,8 @@ interface PrintingPickerProps {
   ownedPrintingIds?: Set<string>
   /** Map of scryfall_printing_id → location string for owned cards */
   ownedLocations?: Map<string, string>
+  /** Per-printing copy counts, shown as "Own 2" on each printing */
+  ownedCopies?: Map<string, OwnedCopies>
   onSelect: (printing: PrintingSelection) => void
   onClose: () => void
 }
@@ -63,6 +88,7 @@ export function PrintingPicker({
   currentScryfallId,
   ownedPrintingIds,
   ownedLocations,
+  ownedCopies,
   onSelect,
   onClose,
 }: PrintingPickerProps) {
@@ -151,7 +177,7 @@ export function PrintingPicker({
         {/* Grid */}
         <div className="flex-1 overflow-y-auto p-4" style={{ minHeight: '60vh' }}>
           {isLoading ? (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
               {Array.from({ length: 10 }).map((_, i) => (
                 <div key={i} className="space-y-2">
                   <div className="aspect-[5/7] animate-pulse rounded-lg bg-white/[0.06]" />
@@ -177,7 +203,7 @@ export function PrintingPicker({
                         <h3 className="mb-3 text-[length:var(--fs-xs)] font-medium uppercase tracking-wide text-muted-foreground">
                           In your collection ({owned.length})
                         </h3>
-                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
                           {owned.map(printing => (
                             <PrintingCard
                               key={printing.id}
@@ -185,6 +211,7 @@ export function PrintingPicker({
                               cardName={cardName}
                               isCurrent={printing.id === currentScryfallId}
                               isOwned={true}
+                              owned={ownedCopies?.get(printing.id)}
                               location={ownedLocations?.get(printing.id)}
                               onSelect={onSelect}
                             />
@@ -198,7 +225,7 @@ export function PrintingPicker({
                         <h3 className="mb-3 text-[length:var(--fs-xs)] font-medium uppercase tracking-wide text-muted-foreground">
                           All printings ({others.length})
                         </h3>
-                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
                           {others.map(printing => (
                             <PrintingCard
                               key={printing.id}
@@ -238,6 +265,7 @@ function PrintingCard({
   cardName,
   isCurrent,
   isOwned,
+  owned,
   location,
   onSelect,
 }: {
@@ -245,10 +273,11 @@ function PrintingCard({
   cardName: string
   isCurrent: boolean
   isOwned: boolean
+  owned?: OwnedCopies
   location?: string
   onSelect: (printing: PrintingSelection) => void
 }) {
-  const imageUrl = printing.image_uris?.normal ?? printing.card_faces?.[0]?.image_uris?.normal ?? printing.image_uris?.small ?? printing.card_faces?.[0]?.image_uris?.small
+  const imageUrl = printing.image_uris?.small ?? printing.card_faces?.[0]?.image_uris?.small ?? printing.image_uris?.normal ?? printing.card_faces?.[0]?.image_uris?.normal
 
   return (
     <button
@@ -260,7 +289,7 @@ function PrintingCard({
         setName: printing.set_name,
       })}
       className={cn(
-        'group relative flex flex-col overflow-hidden rounded-lg border-2 text-left transition-all hover:scale-[1.02] hover:shadow-lg',
+        'group relative flex flex-col overflow-hidden rounded-lg border-2 text-left transition-all hover:shadow-lg',
         isCurrent ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/30' :
         isOwned ? 'border-[var(--signal-success)]/50' :
         'border-transparent hover:border-white/20'
@@ -281,31 +310,36 @@ function PrintingCard({
           </div>
         )}
 
-        {/* Current indicator */}
         {isCurrent && (
-          <div className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-[var(--accent-primary)] shadow">
-            <Check className="size-3.5 text-white" />
+          <div className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-[var(--accent-primary)] shadow" title="Current printing">
+            <Check className="size-3 text-white" />
           </div>
         )}
 
-        {/* Owned badge */}
-        {isOwned && !isCurrent && (
-          <div className="absolute left-1.5 top-1.5 rounded-full bg-[var(--signal-success)] px-2 py-0.5 text-[10px] font-bold text-white shadow">
-            OWNED
+        {isOwned && (
+          <div
+            data-testid="printing-owned-badge"
+            title={owned?.finishLabel}
+            className="absolute left-1 top-1 rounded-full bg-[var(--signal-success)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow"
+          >
+            Own {owned?.total ?? 1}
           </div>
         )}
       </div>
 
       {/* Set info below image */}
-      <div className="px-2 py-1.5" style={{ backgroundColor: 'var(--bg-card)' }}>
+      <div className="px-1.5 py-1" style={{ backgroundColor: 'var(--bg-card)' }}>
         <span className="block truncate text-[length:var(--fs-xs)] font-medium text-foreground">
           {printing.set_name}
         </span>
-        <span className="block text-[length:var(--fs-xs)] text-muted-foreground">
+        <span className="block truncate text-[length:var(--fs-xs)] text-muted-foreground">
           #{printing.collector_number} · {printing.set.toUpperCase()}
           {printing.prices?.usd && ` · $${printing.prices.usd}`}
         </span>
-        {location && (
+        {owned && (
+          <span className="block truncate text-[length:var(--fs-xs)] text-[var(--signal-success)]">{owned.finishLabel}</span>
+        )}
+        {location && !owned && (
           <span className="block truncate text-[length:var(--fs-xs)] text-[var(--accent-primary-text)]">
             {location}
           </span>

@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth'
 import { lookupByName } from '@/lib/card-lookup'
 import { parseListText } from '@/lib/import-text-parser'
 import { pickPrice, totalOf, freshness, type PriceRow } from '@/lib/wishlist/pricing'
+import { displayShortName } from '@/lib/deck-short-name'
 import { isFetchEnabled } from '@/lib/wishlist/fetcher'
 
 interface Row {
@@ -20,7 +21,7 @@ export async function GET() {
   const [{ data: all }, { data: arrivals }, { data: decks }] = await Promise.all([
     db.from('wishlist_items').select('*').eq('user_id', auth.id).order('created_at', { ascending: false }).limit(1000),
     db.from('wishlist_arrivals').select('id, card_name, quantity, fully_removed, created_at').eq('user_id', auth.id).is('seen_at', null),
-    db.from('decks').select('id, name').eq('user_id', auth.id),
+    db.from('decks').select('id, name, short_name, commander_name').eq('user_id', auth.id),
   ])
   const rows = (all ?? []) as Row[]
   const active = rows.filter((r) => !r.removed_at)
@@ -35,10 +36,11 @@ export async function GET() {
   const aucklandIds = new Set<number>((settings ?? []).filter((s: any) => s.is_auckland).map((s: any) => s.store_id))
   const storeName = new Map<number, string>((stores ?? []).map((s: any) => [s.id, s.name]))
   const deckName = new Map<number, string>((decks ?? []).map((d: any) => [d.id, d.name]))
+  const deckShort = new Map<number, string>((decks ?? []).map((d: any) => [d.id, displayShortName(d)]))
   const cacheRows = (cache ?? []) as PriceRow[]
   const items = active.map((r) => {
     const price = pickPrice(r, cacheRows.filter((c) => c.oracle_id === r.oracle_id), aucklandIds)
-    return { ...r, deck_name: r.deck_id ? deckName.get(r.deck_id) ?? null : null, price: { ...price, storeName: price.storeId ? storeName.get(price.storeId) ?? null : null, freshness: freshness(price.fetchedAt) } }
+    return { ...r, deck_name: r.deck_id ? deckName.get(r.deck_id) ?? null : null, deck_short_name: r.deck_id ? deckShort.get(r.deck_id) ?? null : null, price: { ...price, storeName: price.storeId ? storeName.get(price.storeId) ?? null : null, freshness: freshness(price.fetchedAt) } }
   })
   return Response.json({
     items,

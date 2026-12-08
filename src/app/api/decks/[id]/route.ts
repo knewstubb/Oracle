@@ -10,6 +10,7 @@ import type { Database } from '@/types/supabase'
 import { syncDeckColourIdentity } from '@/lib/deck-colour-identity'
 import type { PatchDeckCommanderBody } from '../../../../../docs/oracle/contracts/manabox-import.types'
 import type { DeckRenameError } from '../../../../../docs/oracle/contracts/deck-rename-and-reorder.types'
+import { checkShortName, displayShortName } from '@/lib/deck-short-name'
 import { checkDeckName, hasNameClash } from '@/lib/deck-name'
 
 export const runtime = 'nodejs'
@@ -327,6 +328,21 @@ export async function PATCH(
   }
 
   const supabase = createAdminClient()
+
+  if (body && typeof body === 'object' && 'short_name' in body) {
+    const checked = checkShortName((body as { short_name?: unknown }).short_name)
+    if ('error' in checked) return Response.json({ error: checked.error }, { status: 400 })
+    const { data, error } = await supabase
+      .from('decks')
+      .update({ short_name: checked.value })
+      .eq('id', deckId)
+      .eq('user_id', authResult.id)
+      .select('name, short_name, commander_name')
+      .maybeSingle()
+    if (error) return Response.json({ error: 'save_failed' }, { status: 500 })
+    if (!data) return Response.json({ error: 'Deck not found' }, { status: 404 })
+    return Response.json({ short_name: data.short_name, display: displayShortName(data) })
+  }
 
   if (body && typeof body === 'object' && 'name' in body) {
     return renameDeck(supabase, authResult.id, deckId, (body as { name?: unknown }).name)

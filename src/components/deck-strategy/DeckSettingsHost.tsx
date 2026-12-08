@@ -9,6 +9,7 @@ import type { SaveResult, WindowValues } from './StrategyWindow'
 import { DeckSettingsWindow, type SettingsTab } from './DeckSettingsWindow'
 import type { HealthCardInput } from './DeckHealthTab'
 import { useOnlineStatus } from './useOnlineStatus'
+import { ShortNameField } from './ShortNameField'
 import { BuildSelector } from '@/components/BuildSelector'
 
 export const strategyKey = (deckId: number) => [...deckKeys.detail(deckId), 'strategy-window'] as const
@@ -101,7 +102,7 @@ export function DeckSettingsHost({ deckId, deckName, cards, showBuild = false, o
         deckId={deckId}
         initialTab={tab ?? lastTab}
         cards={cards}
-        build={showBuild ? <BuildSelector deckId={deckId} layout="field" /> : undefined}
+        build={<>{showBuild && <BuildSelector deckId={deckId} layout="field" />}<ShortNameField deckId={deckId} /></>}
         deckName={deckName}
         data={data}
         online={online}

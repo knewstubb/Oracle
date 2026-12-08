@@ -1,20 +1,21 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Heart, MoreHorizontal, Minus, Plus, RefreshCw, Trash2, Undo2 } from 'lucide-react'
+import { MoreHorizontal, RefreshCw, Undo2 } from 'lucide-react'
 import { BAR_CONTROL_CLASS } from '@/components/collection/CollectionToolbar'
-import { PageBar, PageFooter, PageRail, PageShell, type PageRailGroup } from '@/components/layout/PageRail'
+import { BarSearch, PageBar, PageFooter, PageShell, RailHeader } from '@/components/layout/PageRail'
 import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
-import { SwipeRow } from '@/components/layout/SwipeRow'
+import { SectionLabel, railItemClass } from '@/components/storage/BindersRail'
+import { ShortRow, WantedRow, StatusIcon, STATUS_SHORT, type DeckNames, type WantedItem } from '@/components/wishlist/WishlistRows'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useWishlist } from '@/hooks/useWishlist'
+import { cn } from '@/lib/utils'
 import { formatNzd } from '@/lib/wishlist/pricing'
+import type { ShortInDecksResponse } from '@/app/api/wishlist/short/route'
 
-interface Item {
-  id: number; card_name: string; quantity: number; deck_id: number | null; deck_name: string | null; note: string | null
-  added_by: string; removed_reason?: string | null
-  price: { state: 'auckland' | 'elsewhere' | 'none'; cents: number | null; storeName: string | null; cheaperElsewhereCents: number | null; freshness: 'fresh' | 'dated' | 'stale' | 'none' }
-}
+type Item = WantedItem & { removed_reason?: string | null }
 interface Data {
   items: Item[]
   total: { cents: number; pricedCount: number; unpricedCount: number }
@@ -24,35 +25,32 @@ interface Data {
   lastRefresh: { finished_at: string } | null
 }
 interface Store { id: number; name: string; isAuckland: boolean; isNew: boolean }
-type Filter = 'all' | 'general' | 'deck' | 'claude' | `deck:${number}`
+type Mode = 'wanted' | 'short'
+type Filter = 'all' | 'none' | `deck:${number}`
 
 const send = (method: string, url: string, body?: unknown) =>
   fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json())
 
-function PriceCell({ p, quantity }: { p: Item['price']; quantity: number }) {
-  if (p.cents == null) return <span className="text-muted-foreground text-sm">No price yet</span>
-  return (
-    <div className={p.freshness === 'stale' ? 'opacity-50' : ''}>
-      <div className="text-sm font-medium">{formatNzd(p.cents * quantity)}{quantity > 1 && <span className="text-muted-foreground"> ({formatNzd(p.cents)} each)</span>}</div>
-      <div className="text-xs text-muted-foreground">
-        {p.storeName}{p.state === 'elsewhere' && ' · Not in Auckland'}
-        {p.cheaperElsewhereCents != null && ` · Cheaper elsewhere (${formatNzd(p.cheaperElsewhereCents)})`}
-      </div>
-    </div>
-  )
+export default function WishlistPage() {
+  return <Suspense fallback={null}><WishlistView /></Suspense>
 }
 
-export default function WishlistPage() {
+function WishlistView() {
   const qc = useQueryClient()
+  const params = useSearchParams()
+  const [mode, setMode] = useState<Mode>(params.get('mode') === 'short' ? 'short' : 'wanted')
   const [filter, setFilter] = useState<Filter>('all')
+  const [search, setSearch] = useState('')
   const isPhone = useIsMobile(768)
-  const [openId, setOpenId] = useState<number | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [showAdd, setShowAdd] = useState(false)
   const [name, setName] = useState('')
   const [paste, setPaste] = useState('')
   const [showPaste, setShowPaste] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const wish = useWishlist()
   const { data, isLoading } = useQuery<Data>({ queryKey: ['wishlist'], queryFn: () => fetch('/api/wishlist').then((r) => r.json()) })
+  const { data: shortData, isLoading: shortLoading, isError: shortError } = useQuery<ShortInDecksResponse>({ queryKey: ['wishlist-short'], queryFn: () => fetch('/api/wishlist/short').then((r) => { if (!r.ok) throw new Error('failed'); return r.json() }) })
   const { data: storeData } = useQuery<{ stores: Store[] }>({ queryKey: ['wishlist-stores'], queryFn: () => fetch('/api/wishlist/stores').then((r) => r.json()) })
   const refresh = () => qc.invalidateQueries({ queryKey: ['wishlist'] })
 
@@ -80,66 +78,120 @@ export default function WishlistPage() {
   })
   const seen = useMutation({ mutationFn: () => send('POST', '/api/wishlist/arrivals'), onSuccess: refresh })
 
+  const q = search.trim().toLowerCase()
   const all = data?.items ?? []
+  const shortCards = shortData?.cards ?? []
+  const shortDecks = shortData?.decks ?? []
+  const deckNames: DeckNames = Object.fromEntries(shortDecks.map((d) => [d.deckId, { shortName: d.shortName, deckName: d.deckName }]))
+
+  const wantedDecks = new Map<number, { shortName: string; deckName: string }>()
+  for (const i of all) if (i.deck_id) wantedDecks.set(i.deck_id, { shortName: i.deck_short_name ?? i.deck_name ?? '', deckName: i.deck_name ?? '' })
+  const railDecks = (mode === 'short'
+    ? shortDecks.map((d) => ({ id: d.deckId, shortName: d.shortName, deckName: d.deckName, count: shortCards.filter((c) => c.entries.some((e) => e.deckId === d.deckId)).length }))
+    : [...wantedDecks.entries()].map(([id, d]) => ({ id, ...d, count: all.filter((i) => i.deck_id === id).length }))
+  ).sort((a, b) => a.shortName.localeCompare(b.shortName))
+  const noDeckCount = all.filter((i) => !i.deck_id).length
+
   const items = all.filter((i) => {
-    if (filter === 'general') return !i.deck_id
-    if (filter === 'deck') return !!i.deck_id
-    if (filter === 'claude') return i.added_by === 'claude'
+    if (q && !i.card_name.toLowerCase().includes(q)) return false
+    if (filter === 'none') return !i.deck_id
     if (filter.startsWith('deck:')) return i.deck_id === Number(filter.slice(5))
     return true
   })
-  const count = all.length
-  const byDeck = [...new Map(all.filter((i) => i.deck_id && i.deck_name).map((i) => [i.deck_id as number, i.deck_name as string])).entries()]
-    .sort((a, b) => a[1].localeCompare(b[1]))
-  const groups: PageRailGroup[] = [
-    {
-      label: 'Show',
-      items: [
-        { key: 'all', label: 'All', count },
-        { key: 'general', label: 'General', count: all.filter((i) => !i.deck_id).length },
-        { key: 'deck', label: 'For a deck', count: all.filter((i) => !!i.deck_id).length },
-        { key: 'claude', label: 'Added by Claude', count: all.filter((i) => i.added_by === 'claude').length },
-      ],
-    },
-    ...(byDeck.length > 0
-      ? [{ label: 'Decks', items: byDeck.map(([id, deckName]) => ({ key: `deck:${id}`, label: deckName, count: all.filter((i) => i.deck_id === id).length })) }]
-      : []),
-  ]
-  const filterLabel = groups.flatMap((g) => g.items).find((i) => i.key === filter)?.label ?? 'All'
+  const shown = shortCards.filter((c) => {
+    if (q && !c.cardName.toLowerCase().includes(q)) return false
+    if (filter.startsWith('deck:')) return c.entries.some((e) => e.deckId === Number(filter.slice(5)))
+    return true
+  })
+
+  const pickMode = (m: Mode) => { setMode(m); setFilter('all'); setSearch('') }
+  const filterLabel = filter === 'all' ? 'All decks' : filter === 'none' ? 'No deck' : railDecks.find((d) => `deck:${d.id}` === filter)?.shortName ?? 'All decks'
+  const heading = `${mode === 'wanted' ? 'Wanted' : 'Short in decks'} · ${filterLabel}`
+  const toggleShort = (c: (typeof shortCards)[number]) => {
+    const ids = [...new Set(c.entries.map((e) => e.deckId))]
+    wish.toggle(c.cardName, ids.length === 1 ? ids[0] : null, c.shortBy)
+  }
+  const copiesNeeded = shown.reduce((n, c) => n + c.shortBy, 0)
+
+  const railBtn = (key: Filter, label: string, count: number, title?: string) => (
+    <button key={key} type="button" title={title ?? label} aria-current={filter === key ? 'true' : undefined} onClick={() => setFilter(key)} className={cn(railItemClass(filter === key), 'w-full')}>
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      <span className="shrink-0 text-[length:var(--fs-xs)] tabular-nums">{count}</span>
+    </button>
+  )
+  const modeBtn = (m: Mode, label: string, count: number) => (
+    <button key={m} type="button" aria-current={mode === m ? 'true' : undefined} onClick={() => pickMode(m)} className={cn(railItemClass(mode === m), 'w-full')}>
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      <span className="shrink-0 text-[length:var(--fs-xs)] tabular-nums">{count}</span>
+    </button>
+  )
+  const chip = (active: boolean, label: string, onClick: () => void, key: string) => (
+    <button key={key} type="button" aria-pressed={active} onClick={onClick} className={cn('h-9 shrink-0 rounded-full border px-3.5 text-[length:var(--fs-sm)]', active ? 'border-[#7138CC] bg-[#7138CC]/25 text-foreground' : 'border-[var(--border-default)] text-muted-foreground')}>{label}</button>
+  )
 
   return (
     <PageShell
       rail={(
-        <PageRail
-          title="Wishlist"
-          subtitle={isLoading ? 'Loading…' : `${count} card${count === 1 ? '' : 's'}`}
-          ariaLabel="Wishlist groups"
-          groups={groups}
-          activeKey={filter}
-          onSelect={(k) => setFilter(k as Filter)}
-        />
+        <>
+          <nav aria-label="Wishlist" className="hidden w-60 shrink-0 flex-col border-r md:flex" style={{ borderColor: 'var(--border-default)' }}>
+            <RailHeader title="Wishlist" subtitle={isLoading ? 'Loading…' : `${all.length} wanted · ${shortCards.length} short`} />
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+              <div className="flex flex-col gap-0.5">
+                {modeBtn('wanted', 'Wanted', all.length)}
+                {modeBtn('short', 'Short in decks', shortCards.length)}
+              </div>
+              <SectionLabel>Decks</SectionLabel>
+              <div className="flex flex-col gap-0.5">
+                {railBtn('all', 'All', mode === 'wanted' ? all.length : shortCards.length)}
+                {railDecks.map((d) => railBtn(`deck:${d.id}`, d.shortName, d.count, d.deckName))}
+                {mode === 'wanted' && railBtn('none', 'No deck', noDeckCount)}
+              </div>
+            </div>
+          </nav>
+          <div className="flex shrink-0 items-center gap-2 overflow-x-auto px-3 py-2 md:hidden" role="group" aria-label="Wishlist views">
+            {chip(mode === 'wanted', 'Wanted', () => pickMode('wanted'), 'm-wanted')}
+            {chip(mode === 'short', 'Short in decks', () => pickMode('short'), 'm-short')}
+            <span aria-hidden="true" className="h-5 w-px shrink-0 bg-white/10" />
+            {chip(filter === 'all', 'All', () => setFilter('all'), 'f-all')}
+            {railDecks.map((d) => chip(filter === `deck:${d.id}`, d.shortName, () => setFilter(`deck:${d.id}`), `f-${d.id}`))}
+            {mode === 'wanted' && chip(filter === 'none', 'No deck', () => setFilter('none'), 'f-none')}
+          </div>
+        </>
       )}
     >
       <PageBar>
-        <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate({ items: [{ card_name: name.trim() }] }) }}>
-          <input className="h-7 min-w-0 flex-1 rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-2.5 text-[length:var(--fs-sm)] sm:max-w-[280px]" placeholder="Add a card by name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Card name" />
-          <button className={BAR_CONTROL_CLASS} disabled={add.isPending}>Add</button>
-        </form>
-        {isPhone ? (
-          <button type="button" aria-label="More wishlist actions" onClick={() => setMenuOpen(true)} className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-default)]">
-            <MoreHorizontal className="size-5" aria-hidden="true" />
-          </button>
-        ) : (
+        <h2 className="min-w-0 max-w-[40%] truncate text-[length:var(--fs-md)] font-semibold max-md:hidden">{heading}</h2>
+        <BarSearch value={search} onChange={setSearch} placeholder="Search cards" label="Search wishlist" />
+        {mode === 'wanted' && (
           <>
-            <button className={BAR_CONTROL_CLASS} onClick={() => setShowPaste((v) => !v)}>Paste a list</button>
-            <button className={BAR_CONTROL_CLASS} onClick={() => priceRefresh.mutate()} disabled={priceRefresh.isPending}>
-              <RefreshCw className="size-3.5" aria-hidden="true" /> Refresh prices
-            </button>
+            <button className={BAR_CONTROL_CLASS} onClick={() => setShowAdd((v) => !v)} aria-expanded={showAdd}>Add card</button>
+            {isPhone ? (
+              <button type="button" aria-label="More wishlist actions" onClick={() => setMenuOpen(true)} className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-default)]">
+                <MoreHorizontal className="size-5" aria-hidden="true" />
+              </button>
+            ) : (
+              <>
+                <button className={BAR_CONTROL_CLASS} onClick={() => setShowPaste((v) => !v)}>Paste a list</button>
+                <button className={BAR_CONTROL_CLASS} onClick={() => priceRefresh.mutate()} disabled={priceRefresh.isPending}>
+                  <RefreshCw className="size-3.5" aria-hidden="true" /> Refresh prices
+                </button>
+              </>
+            )}
           </>
         )}
       </PageBar>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 max-md:p-3">
+        {mode === 'wanted' && showAdd && (
+          <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate({ items: [{ card_name: name.trim() }] }) }}>
+            <input autoFocus className="h-8 min-w-0 flex-1 rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-2.5 text-[length:var(--fs-sm)] max-md:h-11 sm:max-w-[320px]" placeholder="Card name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Card name" />
+            <button className={BAR_CONTROL_CLASS} disabled={add.isPending}>Add</button>
+          </form>
+        )}
+        {message && <div className="rounded-lg border border-border p-2 text-sm" role="status">{message}</div>}
+
+        {mode === 'wanted' && (
+          <>
       {(data?.arrivals.length ?? 0) > 0 && (
         <div className="flex items-center justify-between rounded-lg border border-[#E8C14A]/40 bg-[#E8C14A]/10 p-3 text-sm">
           <span>
@@ -154,7 +206,6 @@ export default function WishlistPage() {
           Prices are switched off for now. Your wishlist works the same without them.
         </div>
       )}
-      {message && <div className="rounded-lg border border-border p-2 text-sm" role="status">{message}</div>}
 
       {showPaste && (
         <div className="space-y-2">
@@ -163,52 +214,14 @@ export default function WishlistPage() {
         </div>
       )}
 
-      {!isLoading && items.length === 0 && (
-        <p className="py-8 text-center text-muted-foreground">Nothing here yet. Add a card above, or ask Claude to wishlist cards while you upgrade a deck.</p>
-      )}
-
-      <ul className="divide-y divide-border rounded-lg border border-border">
-        {isPhone && items.map((i) => (
-          <li key={i.id}>
-            <SwipeRow
-              onTap={() => setOpenId(i.id)}
-              actions={[
-                ...(i.quantity > 1 ? [{ label: 'One fewer', onAction: () => change.mutate({ id: i.id, quantity: i.quantity - 1 }), tone: 'neutral' as const }] : []),
-                { label: 'Remove', onAction: () => remove.mutate(i.id), tone: 'danger' as const },
-              ]}
-              className="bg-card"
-            >
-              <div className="flex min-h-14 items-center gap-3 px-3 py-2">
-                <Heart className="h-4 w-4 shrink-0 text-[#E8C14A]" fill="#E8C14A" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{i.quantity > 1 && <span className="text-muted-foreground">{i.quantity}× </span>}{i.card_name}</div>
-                  <div className="truncate text-xs text-muted-foreground">{i.deck_name ? `For ${i.deck_name}` : 'General'}</div>
-                </div>
-                <div className="shrink-0 text-sm tabular-nums">{i.price.cents == null ? <span className="text-muted-foreground">—</span> : formatNzd(i.price.cents * i.quantity)}</div>
-              </div>
-            </SwipeRow>
-          </li>
-        ))}
-        {!isPhone && items.map((i) => (
-          <li key={i.id} className="flex items-center gap-3 p-3">
-            <Heart className="h-4 w-4 shrink-0 text-[#E8C14A]" fill="#E8C14A" aria-hidden />
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-medium">{i.card_name}</div>
-              <div className="text-xs text-muted-foreground">
-                {i.deck_name ? `For ${i.deck_name}` : 'General'}{i.added_by === 'claude' && ' · Added by Claude'}{i.note && ` · ${i.note}`}
-              </div>
+            {!isLoading && items.length === 0 && (
+              <p className="py-8 text-center text-muted-foreground">{all.length === 0 ? 'Nothing wanted yet. Use Add card, tap a heart in Short in decks, or ask Claude to wishlist cards while you upgrade a deck.' : 'No cards match.'}</p>
+            )}
+            <div className="rounded-lg border border-border">
+              {items.map((i) => (
+                <WantedRow key={i.id} item={i} onQuantity={(quantity) => change.mutate({ id: i.id, quantity })} onNote={(note) => change.mutate({ id: i.id, note })} onRemove={() => remove.mutate(i.id)} />
+              ))}
             </div>
-            <div className="flex items-center gap-1">
-              <button aria-label="Fewer" disabled={i.quantity <= 1} onClick={() => change.mutate({ id: i.id, quantity: i.quantity - 1 })} className="rounded border border-border p-1 disabled:opacity-40"><Minus className="h-3 w-3" /></button>
-              <span className="w-6 text-center text-sm">{i.quantity}</span>
-              <button aria-label="More" disabled={i.quantity >= 99} onClick={() => change.mutate({ id: i.id, quantity: i.quantity + 1 })} className="rounded border border-border p-1 disabled:opacity-40"><Plus className="h-3 w-3" /></button>
-            </div>
-            <div className="w-44 text-right"><PriceCell p={i.price} quantity={i.quantity} /></div>
-            <button aria-label={`Remove ${i.card_name}`} onClick={() => remove.mutate(i.id)} className="text-muted-foreground hover:text-foreground"><Trash2 className="h-4 w-4" /></button>
-          </li>
-        ))}
-      </ul>
-
       {(data?.history.length ?? 0) > 0 && (
         <details className="rounded-lg border border-border p-3 text-sm">
           <summary className="cursor-pointer">Recently removed or got it</summary>
@@ -238,31 +251,29 @@ export default function WishlistPage() {
           {(storeData?.stores.length ?? 0) === 0 && <li className="text-muted-foreground">No shops yet.</li>}
         </ul>
       </details>
-      </div>
-      {isPhone && (() => {
-        const it = items.find((x) => x.id === openId)
-        return (
-          <BottomSheet open={!!it} onOpenChange={(o) => { if (!o) setOpenId(null) }} title={it?.card_name ?? 'Wishlist card'}>
-            {it && (
-              <>
-                <p className="mb-3 text-[length:var(--fs-sm)] text-muted-foreground">
-                  {it.deck_name ? `For ${it.deck_name}` : 'General'}{it.added_by === 'claude' && ' · Added by Claude'}{it.note && ` · ${it.note}`}
-                </p>
-                <div className="mb-3 flex items-center justify-between">
-                  <span>Quantity</span>
-                  <div className="flex items-center gap-2">
-                    <button aria-label="Fewer" disabled={it.quantity <= 1} onClick={() => change.mutate({ id: it.id, quantity: it.quantity - 1 })} className="flex size-11 items-center justify-center rounded-lg border border-border disabled:opacity-40"><Minus className="size-4" /></button>
-                    <span className="w-8 text-center tabular-nums">{it.quantity}</span>
-                    <button aria-label="More" disabled={it.quantity >= 99} onClick={() => change.mutate({ id: it.id, quantity: it.quantity + 1 })} className="flex size-11 items-center justify-center rounded-lg border border-border disabled:opacity-40"><Plus className="size-4" /></button>
-                  </div>
-                </div>
-                <div className="mb-3"><PriceCell p={it.price} quantity={it.quantity} /></div>
-                <SheetRow danger icon={<Trash2 className="size-4" />} aria-label={`Remove ${it.card_name}`} onClick={() => { remove.mutate(it.id); setOpenId(null) }}>Remove from wishlist</SheetRow>
-              </>
+          </>
+        )}
+
+        {mode === 'short' && (
+          <>
+            {shortLoading && <p className="py-8 text-center text-muted-foreground">Checking your decks…</p>}
+            {shortError && <p className="py-8 text-center text-muted-foreground">Could not load the short list. Try again in a moment.</p>}
+            {!shortLoading && !shortError && shown.length === 0 && (
+              <p className="py-8 text-center text-muted-foreground">{shortCards.length === 0 ? 'Every card in your decks is covered by a copy you own.' : 'No cards match.'}</p>
             )}
-          </BottomSheet>
-        )
-      })()}
+            {shown.length > 0 && (
+              <div className="rounded-lg border border-border">
+                {shown.map((c) => (
+                  <ShortRow key={c.cardName} card={c} decks={deckNames} wanted={wish.has(c.cardName)} onToggleWanted={() => toggleShort(c)} />
+                ))}
+              </div>
+            )}
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[length:var(--fs-xs)] text-muted-foreground">
+              {(['inuse', 'proxy', 'unowned'] as const).map((s) => <span key={s} className="inline-flex items-center gap-1.5"><StatusIcon status={s} />{STATUS_SHORT[s]}</span>)}
+            </p>
+          </>
+        )}
+      </div>
       {isPhone && (
         <BottomSheet open={menuOpen} onOpenChange={setMenuOpen} title="Wishlist actions">
           <SheetRow onClick={() => { setShowPaste(true); setMenuOpen(false) }}>Paste a list</SheetRow>
@@ -270,11 +281,17 @@ export default function WishlistPage() {
         </BottomSheet>
       )}
       <PageFooter data-testid="wishlist-footer" className="max-md:py-1.5">
-        <span>Showing {items.length.toLocaleString()} of {count.toLocaleString()} cards{filter !== 'all' ? ` · ${filterLabel}` : ''}</span>
-        <span aria-hidden="true">·</span>
-        {data && data.total.pricedCount > 0
-          ? <span>Total at least <strong className="text-foreground">{formatNzd(data.total.cents)}</strong>{data.total.unpricedCount > 0 && ` (${data.total.unpricedCount} card${data.total.unpricedCount === 1 ? '' : 's'} without a price)`}</span>
-          : <span>No prices yet</span>}
+        {mode === 'wanted' ? (
+          <>
+            <span>Showing {items.length.toLocaleString()} of {all.length.toLocaleString()} cards</span>
+            <span aria-hidden="true">·</span>
+            {data && data.total.pricedCount > 0
+              ? <span>Total at least <strong className="text-foreground">{formatNzd(data.total.cents)}</strong>{data.total.unpricedCount > 0 && ` (${data.total.unpricedCount} card${data.total.unpricedCount === 1 ? '' : 's'} without a price)`}</span>
+              : <span>No prices yet</span>}
+          </>
+        ) : (
+          <span>{shown.length.toLocaleString()} card{shown.length === 1 ? '' : 's'} · {copiesNeeded.toLocaleString()} cop{copiesNeeded === 1 ? 'y' : 'ies'} needed</span>
+        )}
       </PageFooter>
     </PageShell>
   )

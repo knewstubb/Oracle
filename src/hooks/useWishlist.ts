@@ -21,8 +21,8 @@ export function useWishlist() {
   }
   const done = () => qc.invalidateQueries({ queryKey: ['wishlist'] })
   const add = useMutation({
-    mutationFn: ({ cardName, deckId }: { cardName: string; deckId: number | null }) =>
-      fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ card_name: cardName, deck_id: deckId }] }) }),
+    mutationFn: ({ cardName, deckId, quantity }: { cardName: string; deckId: number | null; quantity?: number }) =>
+      fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ card_name: cardName, deck_id: deckId, ...(quantity ? { quantity } : {}) }] }) }),
     onSuccess: done,
   })
   const remove = useMutation({
@@ -30,12 +30,12 @@ export function useWishlist() {
     onSuccess: done,
   })
   const has = useCallback((name: string) => byName.has(name.toLowerCase()), [byName])
-  const toggle = (cardName: string, deckId: number | null) => {
+  const toggle = (cardName: string, deckId: number | null, quantity?: number) => {
     const ids = byName.get(cardName.toLowerCase())
     if (ids?.length) {
       remove.mutate(ids, { onSuccess: () => toast.success(`Removed ${cardName} from your wishlist`) })
     } else {
-      add.mutate({ cardName, deckId }, { onSuccess: () => toast.success(`Added ${cardName} to your wishlist`) })
+      add.mutate({ cardName, deckId, quantity }, { onSuccess: () => toast.success(`Added ${cardName} to your wishlist`) })
     }
   }
   const entriesFor = (name: string) => (data?.items ?? []).filter((i) => i.card_name.toLowerCase() === name.toLowerCase())

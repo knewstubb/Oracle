@@ -899,6 +899,7 @@ export type Database = {
           name: string
           precon_url: string | null
           raw_json: string | null
+          short_name: string | null
           source_platform: string | null
           source_url: string | null
           status: string
@@ -923,6 +924,7 @@ export type Database = {
           name: string
           precon_url?: string | null
           raw_json?: string | null
+          short_name?: string | null
           source_platform?: string | null
           source_url?: string | null
           status?: string
@@ -947,6 +949,7 @@ export type Database = {
           name?: string
           precon_url?: string | null
           raw_json?: string | null
+          short_name?: string | null
           source_platform?: string | null
           source_url?: string | null
           status?: string

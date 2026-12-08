@@ -1,15 +1,22 @@
 /**
- * Reconcile — overused cards.
+ * Wishlist → Short in decks (formerly the Reconcile page). Rule D-037 as amended 2026-12-09.
  *
- * A card is overused when more deck slots want an original copy of it than the
- * user owns originals of. Proxies never count: a slot filled by a proxy adds no
- * demand, and a proxy copy adds no supply. Basic lands (they are interchangeable),
- * Maybeboard cards and cards the user owns no original of are left out.
+ * A card is short when more main-deck slots want it than you own original copies of. Proxies never count as supply, and a
+ * slot filled by a proxy still counts as demand. Basic lands and Maybeboard cards are left out. Nothing is stored.
+ *
+ * Which decks are listed: slots holding a real copy are covered and left out. Real copies not placed in any deck
+ * (spare) cover empty slots first, then proxy slots. What is left is short, each tagged:
+ *   proxy   = the slot holds a proxy
+ *   inuse   = the slot is empty and you own the card, but every real copy is in another deck
+ *   unowned = the slot is empty and you own no real copy at all
  */
 import { createAdminClient } from '@/lib/supabase'
 import { isBasicLand } from '@/lib/basic-lands'
+import { displayShortName } from '@/lib/deck-short-name'
 
 const PAGE_SIZE = 1000
+
+export type ShortStatus = 'inuse' | 'proxy' | 'unowned'
 
 export interface OveruseSlot {
   cardName: string
@@ -24,85 +31,82 @@ export interface OveruseSlot {
 export interface OveruseDeck {
   deckId: number
   deckName: string
+  shortName: string
   isActive: boolean
 }
 
-export interface OveruseDeckEntry extends OveruseDeck {
-  /** Slots in this deck that want an original of the card. */
-  slots: number
-  /** How many of those slots already have a copy placed in the deck. */
-  sleeved: number
+export interface ShortEntry {
+  deckId: number
+  status: ShortStatus
 }
 
-export interface OverusedCard {
+export interface ShortCard {
   cardName: string
   scryfallId: string | null
   originalsOwned: number
-  slotsWanting: number
-  overBy: number
-  decks: OveruseDeckEntry[]
+  /** Copies still needed: one per entry. */
+  shortBy: number
+  entries: ShortEntry[]
 }
 
 export interface OveruseResult {
-  cards: OverusedCard[]
+  cards: ShortCard[]
+  decks: OveruseDeck[]
 }
 
 function isMaybeboard(categories: string | null): boolean {
   return (categories ?? '').includes('Maybeboard')
 }
 
+type SlotKind = 'original' | 'proxy' | 'empty'
+
 export function buildOveruse(
   slots: readonly OveruseSlot[],
   decks: readonly OveruseDeck[],
   originalsByName: ReadonlyMap<string, number>
 ): OveruseResult {
-  const deckById = new Map(decks.map((d) => [d.deckId, d]))
-  const byCard = new Map<string, OverusedCard>()
+  const deckIds = new Set(decks.map((d) => d.deckId))
+  const byCard = new Map<string, { scryfallId: string | null; slots: { deckId: number; kind: SlotKind }[] }>()
 
   for (const slot of slots) {
-    if (isMaybeboard(slot.categories)) continue
-    if (isBasicLand(slot.cardName)) continue
-    if (slot.ownershipStatus === 'proxy') continue
-
-    const deck = deckById.get(slot.deckId)
-    if (!deck) continue
-
-    const quantity = Math.max(1, slot.quantity ?? 1)
+    if (isMaybeboard(slot.categories) || isBasicLand(slot.cardName) || !deckIds.has(slot.deckId)) continue
     let card = byCard.get(slot.cardName)
     if (!card) {
-      card = {
-        cardName: slot.cardName,
-        scryfallId: slot.scryfallId,
-        originalsOwned: originalsByName.get(slot.cardName) ?? 0,
-        slotsWanting: 0,
-        overBy: 0,
-        decks: [],
-      }
+      card = { scryfallId: slot.scryfallId, slots: [] }
       byCard.set(slot.cardName, card)
     }
     if (!card.scryfallId && slot.scryfallId) card.scryfallId = slot.scryfallId
+    const kind: SlotKind = slot.ownershipStatus === 'proxy' ? 'proxy' : slot.copyId !== null ? 'original' : 'empty'
+    for (let i = 0; i < Math.max(1, slot.quantity ?? 1); i++) card.slots.push({ deckId: slot.deckId, kind })
+  }
 
-    let entry = card.decks.find((d) => d.deckId === slot.deckId)
-    if (!entry) {
-      entry = { ...deck, slots: 0, sleeved: 0 }
-      card.decks.push(entry)
+  const cards: ShortCard[] = []
+  for (const [cardName, card] of byCard) {
+    const owned = originalsByName.get(cardName) ?? 0
+    const demand = card.slots.length
+    if (demand - owned <= 0) continue
+    const placed = card.slots.filter((s) => s.kind === 'original').length
+    let spare = Math.max(0, owned - placed)
+    const uncovered: { deckId: number; kind: SlotKind }[] = []
+    for (const kind of ['empty', 'proxy'] as const) {
+      for (const s of card.slots) {
+        if (s.kind !== kind) continue
+        if (spare > 0) spare -= 1
+        else uncovered.push(s)
+      }
     }
-    entry.slots += quantity
-    if (slot.copyId !== null) entry.sleeved += quantity
-    card.slotsWanting += quantity
+    const entries: ShortEntry[] = uncovered.map((s) => ({
+      deckId: s.deckId,
+      status: s.kind === 'proxy' ? 'proxy' : owned > 0 ? 'inuse' : 'unowned',
+    }))
+    if (entries.length === 0) continue
+    const deckName = new Map(decks.map((d) => [d.deckId, d.shortName]))
+    entries.sort((a, b) => (deckName.get(a.deckId) ?? '').localeCompare(deckName.get(b.deckId) ?? ''))
+    cards.push({ cardName, scryfallId: card.scryfallId, originalsOwned: owned, shortBy: entries.length, entries })
   }
 
-  const cards: OverusedCard[] = []
-  for (const card of byCard.values()) {
-    if (card.originalsOwned < 1) continue
-    card.overBy = card.slotsWanting - card.originalsOwned
-    if (card.overBy <= 0) continue
-    card.decks.sort((a, b) => a.deckName.localeCompare(b.deckName))
-    cards.push(card)
-  }
-
-  cards.sort((a, b) => b.overBy - a.overBy || a.cardName.localeCompare(b.cardName))
-  return { cards }
+  cards.sort((a, b) => a.cardName.localeCompare(b.cardName))
+  return { cards, decks: decks.filter((d) => cards.some((c) => c.entries.some((e) => e.deckId === d.deckId))) }
 }
 
 async function fetchAll<T>(
@@ -126,7 +130,7 @@ export async function fetchOveruse(userId: string): Promise<OveruseResult> {
   const [deckRows, slotRows, cardRows, copyRows] = await Promise.all([
     fetchAll(
       (from, to) =>
-        supabase.from('decks').select('id, name, is_active').eq('user_id', userId).order('id').range(from, to),
+        supabase.from('decks').select('id, name, short_name, commander_name, is_active').eq('user_id', userId).order('id').range(from, to),
       'decks'
     ),
     fetchAll(
@@ -169,6 +173,7 @@ export async function fetchOveruse(userId: string): Promise<OveruseResult> {
   const decks: OveruseDeck[] = deckRows.map((d) => ({
     deckId: d.id,
     deckName: d.name,
+    shortName: displayShortName(d),
     isActive: d.is_active === true,
   }))
 

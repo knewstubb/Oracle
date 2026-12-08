@@ -42,6 +42,12 @@ const nextConfig: NextConfig = {
     },
   ],
   redirects: async () => [
+    // Reconcile moved into the Wishlist (Short in decks).
+    {
+      source: '/reconcile',
+      destination: '/wishlist?mode=short',
+      permanent: true,
+    },
     // Card Management was retired; Collection's Roll up view replaces it.
     {
       source: '/shared-cards',

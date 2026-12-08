@@ -31,11 +31,13 @@ describe('AppNav', () => {
   it('labels every destination and marks the active one', () => {
     mockPath = '/collection'
     render(<AppNav />)
-    for (const name of ['Decks', 'Collection', 'Wishlist', 'Picklist', 'Reconcile', 'New Deck', 'Search', 'Settings', 'Account and sign out']) {
+    for (const name of ['Decks', 'Collection', 'Wishlist', 'Picklist', 'New Deck', 'Search', 'Settings', 'Account and sign out']) {
       expect(screen.getAllByLabelText(name).length).toBeGreaterThan(0)
     }
     const current = screen.getAllByRole('link', { hidden: true }).filter((l) => l.getAttribute('aria-current') === 'page')
     expect(current.map((l) => l.getAttribute('aria-label'))).toEqual(['Collection'])
+    // Reconcile moved into Wishlist -> Short in decks.
+    expect(screen.queryAllByLabelText('Reconcile')).toHaveLength(0)
     // Card Management is retired; Collection's Roll up view replaces it.
     expect(screen.queryAllByLabelText('Card Management')).toHaveLength(0)
     // Binders live inside Collection now.

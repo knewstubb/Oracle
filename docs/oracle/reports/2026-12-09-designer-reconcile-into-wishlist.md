@@ -64,3 +64,22 @@ Assumptions:
 - A short three-icon key sits in the footer because the icons alone are new.
 
 Verification: Playwright screenshots at 1280×720 and 390×844 (2x) checked by eye. The heart stays on the first line on the phone.
+
+## Update 2026-12-09 (owner feedback round 3)
+Task as received (relayed): show the price on the collapsed row; give every deck a short name (for example "Rocco's Secret Sauce" → Norin, "All gas, no breaks" → Sepheroth) and use it in the rail and rows; put the needed count to the left of the card name and drop "short"; use a mask icon for Proxy, keep the padlock for In use, and a pink circle with a slash for Unowned.
+
+Summary for the owner: Rows now read "2  Sol Ring … $3.20 ♥", with short deck names everywhere and the full name shown only in an opened row. Deck short names need a small data change that you must approve first.
+
+Changed files:
+- docs/oracle/mockups/wishlist-merged-reconcile.html — short names, count on the left, price column, new icons; on phones the deck name and icons share the second line.
+- docs/oracle/mockups/screenshots/wishlist-merged-*.png — reshot.
+- docs/oracle/proposals/reconcile-into-wishlist.md — decisions 8–9, how short names are set, data change flagged for approval.
+
+New decisions made (need owner confirmation):
+- The short name starts as the commander's first name, or the full deck name if there's no commander, and you can edit it in deck settings.
+
+Assumptions:
+- [Confirmed: supabase/migrations] Decks have no short-name or nickname field today.
+- The price on a Short row is the estimated price for one copy.
+
+Verification: Playwright screenshots at 1280×720 and 390×844 (2x) checked by eye.

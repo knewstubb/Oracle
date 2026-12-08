@@ -9,8 +9,10 @@ Mockup: `docs/oracle/mockups/wishlist-merged-reconcile.html` (screenshots in `do
 3. Keep the name **Wishlist**.
 4. No "bought, waiting to arrive" step.
 5. Minimal text on screen; expandable list rows in both modes.
-6. Short in decks only lists the decks that are short. Each one shows an icon instead of a text tag: **In use** (padlock: you own it, but the copy is in another deck), **Proxy** (printer) or **Unowned** (dashed card). Decks that hold your real copy aren't shown.
+6. Short in decks only lists the decks that are short. Each one shows an icon instead of a text tag: **In use** (padlock: you own it, but the copy is in another deck), **Proxy** (mask) or **Unowned** (pink circle with a slash). Decks that hold your real copy aren't shown.
 7. Every Short row ends with a heart button. Tapping it adds the card to Wanted (filled gold) or takes it off (outline).
+8. Collapsed rows show the price, and the number of copies needed sits to the **left** of the card name, as in other lists. The word "short" is gone.
+9. Every deck gets a **short name** (nickname), used in the side rail, chips and rows. For example, "Rocco's Secret Sauce" shows as **Norin** and "All gas, no breaks" as **Sepheroth**. The full name only appears when a row is opened.
 
 ## Today, in one line each
 - **Reconcile**: worked out by the app; read-only; still on the old rule, so proxy-filled and never-owned cards are hidden. [Confirmed: src/lib/reconcile-overuse.ts]
@@ -24,11 +26,11 @@ Mockup: `docs/oracle/mockups/wishlist-merged-reconcile.html` (screenshots in `do
 - On phone the rail becomes the existing chip row: the two mode chips first, then the deck chips.
 
 **Short in decks** (worked out automatically, nothing stored)
-- Collapsed row: card name · deck name (or "3 decks") · status icon(s) · "2 short" · heart button (filled = on Wanted).
-- Expanded: est. price, then one line per short deck with its status icon. Each icon has a tooltip and a screen-reader label; the footer has a three-icon key. The heart adds the short count to Wanted, or removes it.
+- Collapsed row: copies needed · card name · deck short name (or "3 decks") · status icon(s) · est. price · heart button (filled = on Wanted).
+- Expanded: one line per short deck (short name, then the full name in grey) with its status icon. Each icon has a tooltip and a screen-reader label; the footer has a three-icon key. The heart adds the short count to Wanted, or removes it.
 
 **Wanted** (today's wishlist, same data)
-- Collapsed row: quantity × card name · deck name or "No deck" · price.
+- Collapsed row: quantity · card name · deck short name or "No deck" · price.
 - Expanded: deck, price and shop, added by, note; quantity stepper, Edit note, Remove.
 
 **A card you don't own moves through:** Short in decks (automatic) → Wanted (one tap, or added by hand/Claude) → Got it (automatic when a real copy is added) → Owned.
@@ -44,7 +46,8 @@ flowchart LR
 ```
 
 ## Long deck names
-Tested with names like "Aunie, Ool, and the Chaos Engine — Budget Brew v3".
+Deck **short names** do most of the work (decision 9); the rules below still apply when a short name is long.
+- **How a short name is set:** it's a new field on the deck, which you can edit in deck settings. It starts out as the commander's first name (for example "Norin" for Norin the Wary), or the full deck name if there's no commander. Claude and imports never overwrite a name you've edited.
 - **Side rail and phone chips:** one line, cut off with "…"; the full name shows on hover/long-press. Counts never get cut.
 - **Collapsed row:** the deck is one line, cut off with "…". A card in two or more decks says "3 decks" instead of names. Short count and price always stay visible.
 - **Expanded row:** full deck name, wrapping to at most two lines; the status icon stays on the right and never wraps.
@@ -56,7 +59,7 @@ Tested with names like "Aunie, Ool, and the Chaos Engine — Budget Brew v3".
 - Claude's buying list uses the same "short" rule, so Claude and the app agree.
 
 ## Data
-**No new tables, no migration.** Short in decks is worked out from decks, cards and copies, as Reconcile is today, but on the D-037 rule (parked task T-37). Wanted uses the existing wishlist tables. Code changes only.
+**One small data change: a short-name field on each deck** (a migration, meaning a change to how data is stored). It needs your approval before it's built. Nothing else is new. Short in decks is worked out from decks, cards and copies, as Reconcile is today, but on the D-037 rule (parked task T-37). Wanted uses the existing wishlist tables. 
 
 ## Options considered
 - **A. Two modes in one Wishlist (chosen).**
@@ -72,5 +75,6 @@ Order tracking, price alerts, choosing printings, changing deck Unowned labels, 
 - The gold heart matches by card name, so one general wish for Sol Ring hearts it in every deck.
 
 ## Still to decide
+0. Approve the deck short-name data change (decision 9).
 1. Which mode opens first when you tap Wishlist? Recommend **Wanted** (your shopping list); Short in decks is one tap away.
 2. Should "Add to Wanted" tie the wish to a deck? Recommend: if the card is short in one deck, use that deck; if in several, "No deck".

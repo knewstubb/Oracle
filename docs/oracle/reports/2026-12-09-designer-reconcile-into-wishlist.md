@@ -47,3 +47,20 @@ The mockup now has two modes, Short in decks and Wanted, switched in the side ra
 
 ### Verification
 - Playwright screenshots at 1280×720 and 390×844 of both modes; checked by eye: names cut off, counts and buttons stay visible, no overlap.
+
+## Update 2026-12-09 (owner feedback round 2)
+Task as received: "I don't think we should show the original copy in the short list, just in use/proxy/unowned. Use icons instead of text pills. Have a wishlist button on each row at the end of the row that can be toggled which adds/removes the card from the wanted list."
+
+Summary for the owner: Short in decks now lists only the decks that are short. Each one shows an icon (padlock for In use, printer for Proxy, dashed card for Unowned) in place of a text tag. A heart at the end of every row adds the card to Wanted or takes it off.
+
+Changed files:
+- docs/oracle/mockups/wishlist-merged-reconcile.html — status icons (with tooltip and accessible label), footer key, heart toggle per row, and "Add N to Wanted" / "View in Wanted" buttons removed; no Real copy rows.
+- docs/oracle/mockups/screenshots/wishlist-merged-{short,wanted}-{desktop,phone}.png — reshot.
+- docs/oracle/proposals/reconcile-into-wishlist.md — decisions 6–7, row description, long-name line.
+
+Assumptions:
+- "In use" means you own the card but every real copy is in other decks. A proxy-filled slot shows Proxy even when you own a copy elsewhere.
+- Turning the heart on adds the full short count. If the card is short in one deck, the wish is tied to that deck; otherwise it goes under No deck (still open question 2). Turning it off removes the wish.
+- A short three-icon key sits in the footer because the icons alone are new.
+
+Verification: Playwright screenshots at 1280×720 and 390×844 (2x) checked by eye. The heart stays on the first line on the phone.

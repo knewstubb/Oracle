@@ -9,6 +9,8 @@ Mockup: `docs/oracle/mockups/wishlist-merged-reconcile.html` (screenshots in `do
 3. Keep the name **Wishlist**.
 4. No "bought, waiting to arrive" step.
 5. Minimal text on screen; expandable list rows in both modes.
+6. Short in decks only lists the decks that are short. Each one shows an icon instead of a text tag: **In use** (padlock: you own it, but the copy is in another deck), **Proxy** (printer) or **Unowned** (dashed card). Decks that hold your real copy aren't shown.
+7. Every Short row ends with a heart button. Tapping it adds the card to Wanted (filled gold) or takes it off (outline).
 
 ## Today, in one line each
 - **Reconcile**: worked out by the app; read-only; still on the old rule, so proxy-filled and never-owned cards are hidden. [Confirmed: src/lib/reconcile-overuse.ts]
@@ -22,8 +24,8 @@ Mockup: `docs/oracle/mockups/wishlist-merged-reconcile.html` (screenshots in `do
 - On phone the rail becomes the existing chip row: the two mode chips first, then the deck chips.
 
 **Short in decks** (worked out automatically, nothing stored)
-- Collapsed row: card name · gold heart if already wanted · deck name (or "3 decks") · "2 short".
-- Expanded: Own 1 · Need 3 · 1 wanted · Est. price; one line per deck with **Real copy / Proxy / Empty**; button **Add N to Wanted** (N = short minus already wanted), or **View in Wanted** when fully covered.
+- Collapsed row: card name · deck name (or "3 decks") · status icon(s) · "2 short" · heart button (filled = on Wanted).
+- Expanded: est. price, then one line per short deck with its status icon. Each icon has a tooltip and a screen-reader label; the footer has a three-icon key. The heart adds the short count to Wanted, or removes it.
 
 **Wanted** (today's wishlist, same data)
 - Collapsed row: quantity × card name · deck name or "No deck" · price.
@@ -45,7 +47,7 @@ flowchart LR
 Tested with names like "Aunie, Ool, and the Chaos Engine — Budget Brew v3".
 - **Side rail and phone chips:** one line, cut off with "…"; the full name shows on hover/long-press. Counts never get cut.
 - **Collapsed row:** the deck is one line, cut off with "…". A card in two or more decks says "3 decks" instead of names. Short count and price always stay visible.
-- **Expanded row:** full deck name, wrapping to at most two lines; the Real copy / Proxy / Empty tag stays on the right and never wraps.
+- **Expanded row:** full deck name, wrapping to at most two lines; the status icon stays on the right and never wraps.
 - **Bar title** (desktop): mode and deck, cut off with "…".
 
 ## What goes

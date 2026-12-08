@@ -26,10 +26,7 @@ export async function GET(request: NextRequest) {
 
   const supabase = createAdminClient()
 
-  // Fetch all user copies with their card names and printing info
-  // Join user_copies → user_cards (for card_name) → ref_printings (for current price)
   const PAGE_SIZE = 1000
-  let offset = 0
   let totalMarketValue = 0
   const totalPurchaseValue = 0
   let cardCount = 0
@@ -39,89 +36,100 @@ export async function GET(request: NextRequest) {
     { count: number; pricedCount: number; maxPrice: number; totalValue: number; scryfallId: string | null }
   >()
 
-  while (true) {
-    const { data: copies, error } = await supabase
+  // user_copies → user_cards (card_name). Paging needs a fixed order (id) or rows
+  // can repeat/go missing between pages and the totals drift.
+  const fetchCopiesPage = (offset: number) =>
+    supabase
       .from('user_copies')
-      .select(`
+      .select(
+        `
         id,
         printing_id,
-        acquired_at,
         is_proxy,
         user_cards!user_copies_card_id_fkey!inner(card_name)
-      `)
+      `,
+        offset === 0 ? { count: 'exact' } : undefined,
+      )
       .eq('user_id', userId)
+      .order('id', { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1)
 
-    if (error) {
-      return Response.json({ error: error.message }, { status: 500 })
+  const first = await fetchCopiesPage(0)
+  if (first.error) {
+    return Response.json({ error: first.error.message }, { status: 500 })
+  }
+  type CopyRow = NonNullable<typeof first.data>[number]
+  const copies: CopyRow[] = [...(first.data ?? [])]
+
+  const total = first.count ?? copies.length
+  if (total > PAGE_SIZE) {
+    const offsets: number[] = []
+    for (let o = PAGE_SIZE; o < total; o += PAGE_SIZE) offsets.push(o)
+    const pages = await Promise.all(offsets.map(fetchCopiesPage))
+    for (const page of pages) {
+      if (page.error) {
+        return Response.json({ error: page.error.message }, { status: 500 })
+      }
+      copies.push(...(page.data ?? []))
     }
-    if (!copies || copies.length === 0) break
+  }
 
-    // Collect printing_ids for price lookup
-    const printingIds = copies
-      .map(c => c.printing_id)
-      .filter((id): id is string => id !== null)
-
-    // Fetch prices from ref_printings
-    const priceMap = new Map<string, number>()
-    // Chunked: one .in() with ~1000 ids exceeds the request URL limit and fails.
-    const uniqueIds = [...new Set(printingIds)]
-    for (let i = 0; i < uniqueIds.length; i += PRICE_LOOKUP_CHUNK) {
-      const { data: printings, error: priceError } = await supabase
+  // Price lookups run side by side. Chunked: one .in() with ~1000 ids exceeds the request URL limit.
+  const uniqueIds = [
+    ...new Set(copies.map(c => c.printing_id).filter((id): id is string => id !== null)),
+  ]
+  const priceMap = new Map<string, number>()
+  const chunkResults = await Promise.all(
+    Array.from({ length: Math.ceil(uniqueIds.length / PRICE_LOOKUP_CHUNK) }, (_, i) =>
+      supabase
         .from('ref_printings')
         .select('scryfall_id, price_usd')
-        .in('scryfall_id', uniqueIds.slice(i, i + PRICE_LOOKUP_CHUNK))
-        .not('price_usd', 'is', null)
-
-      if (priceError) {
-        return Response.json({ error: priceError.message }, { status: 500 })
-      }
-      for (const p of printings ?? []) {
-        if (p.price_usd) priceMap.set(p.scryfall_id, p.price_usd)
-      }
+        .in('scryfall_id', uniqueIds.slice(i * PRICE_LOOKUP_CHUNK, (i + 1) * PRICE_LOOKUP_CHUNK))
+        .not('price_usd', 'is', null),
+    ),
+  )
+  for (const { data: printings, error: priceError } of chunkResults) {
+    if (priceError) {
+      return Response.json({ error: priceError.message }, { status: 500 })
     }
-
-    for (const copy of copies) {
-      // Skip proxies for value calculation
-      if (copy.is_proxy) continue
-
-      cardCount++
-      // Note: acquired_price was renamed to purchase_price in schema
-      // But for now use acquired_at as timestamp
-
-      const cardName = (copy as { user_cards?: { card_name?: string } | null }).user_cards?.card_name
-      if (!cardName) continue
-
-      // Get price from ref_printings via printing_id. `undefined` means we do
-      // not know the price — it must never be presented as a real $0.00.
-      const price = copy.printing_id ? priceMap.get(copy.printing_id) : undefined
-      if (price === undefined) {
-        unpricedCardCount++
-      }
-      totalMarketValue += price ?? 0
-
-      // Track for top cards
-      const existing = cardValueMap.get(cardName)
-      if (existing) {
-        existing.count++
-        if (price !== undefined) {
-          existing.pricedCount++
-          existing.maxPrice = Math.max(existing.maxPrice, price)
-          existing.totalValue += price
-        }
-      } else {
-        cardValueMap.set(cardName, {
-          count: 1,
-          pricedCount: price !== undefined ? 1 : 0,
-          maxPrice: price ?? 0,
-          totalValue: price ?? 0,
-          scryfallId: copy.printing_id,
-        })
-      }
+    for (const p of printings ?? []) {
+      if (p.price_usd) priceMap.set(p.scryfall_id, p.price_usd)
     }
+  }
 
-    if (copies.length < PAGE_SIZE) break
-    offset += PAGE_SIZE
+  for (const copy of copies) {
+    // Skip proxies for value calculation
+    if (copy.is_proxy) continue
+
+    cardCount++
+
+    const cardName = (copy as { user_cards?: { card_name?: string } | null }).user_cards?.card_name
+    if (!cardName) continue
+
+    // `undefined` means we do not know the price — it must never be presented as a real $0.00.
+    const price = copy.printing_id ? priceMap.get(copy.printing_id) : undefined
+    if (price === undefined) {
+      unpricedCardCount++
+    }
+    totalMarketValue += price ?? 0
+
+    const existing = cardValueMap.get(cardName)
+    if (existing) {
+      existing.count++
+      if (price !== undefined) {
+        existing.pricedCount++
+        existing.maxPrice = Math.max(existing.maxPrice, price)
+        existing.totalValue += price
+      }
+    } else {
+      cardValueMap.set(cardName, {
+        count: 1,
+        pricedCount: price !== undefined ? 1 : 0,
+        maxPrice: price ?? 0,
+        totalValue: price ?? 0,
+        scryfallId: copy.printing_id,
+      })
+    }
   }
 
   // Top 10 most valuable. Unknown prices sort last and display as null (em

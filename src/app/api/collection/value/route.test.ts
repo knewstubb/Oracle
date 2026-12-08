@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
   }>,
   printings: [] as Array<{ scryfall_id: string; price_usd: number | null }>,
   lastCopiesSelect: '' as string,
+  orderedBy: '' as string,
 }))
 
 vi.mock('@/lib/auth', () => ({
@@ -26,7 +27,12 @@ vi.mock('@/lib/supabase', () => ({
             return chain
           },
           eq: () => chain,
-          range: () => Promise.resolve({ data: db.copies, error: null }),
+          order: (col: string) => {
+            db.orderedBy = col
+            return chain
+          },
+          range: (from: number, to: number) =>
+            Promise.resolve({ data: db.copies.slice(from, to + 1), count: db.copies.length, error: null }),
         }
         return chain
       }
@@ -53,9 +59,26 @@ beforeEach(() => {
   db.copies = []
   db.printings = []
   db.lastCopiesSelect = ''
+  db.orderedBy = ''
 })
 
 describe('GET /api/collection/value', () => {
+  it('reads every page of copies in a fixed order and counts each copy once', async () => {
+    db.copies = Array.from({ length: 2500 }, (_, i) => ({
+      id: i + 1,
+      printing_id: 'pa',
+      is_proxy: false,
+      user_cards: { card_name: 'Sol Ring' },
+    }))
+    db.printings = [{ scryfall_id: 'pa', price_usd: 2 }]
+
+    const body = await (await callGET()).json()
+
+    expect(db.orderedBy).toBe('id')
+    expect(body.cardCount).toBe(2500)
+    expect(body.totalMarketValue).toBe(5000)
+  })
+
   it('counts unknown prices as 0 in the total but reports them separately', async () => {
     db.copies = [
       { id: 1, printing_id: 'pa', is_proxy: false, user_cards: { card_name: 'Sol Ring' } },

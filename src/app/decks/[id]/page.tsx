@@ -19,7 +19,12 @@ import { CombosPanel } from '@/components/CombosPanel'
 import { PicklistV2 } from '@/components/PicklistV2'
 import { VersionHistoryPanel } from '@/components/VersionHistoryPanel'
 import { StrategyBlock } from '@/components/deck-strategy/StrategyBlock'
-import { DeckSettingsHost } from '@/components/deck-strategy/DeckSettingsHost'
+import { DeckSettingsHost, fetchStrategy, strategyKey } from '@/components/deck-strategy/DeckSettingsHost'
+import { legalityQueryOptions } from '@/lib/deck-legality-query'
+import { deckHealthQueryOptions } from '@/hooks/useDeckHealth'
+import { wishlistQueryOptions } from '@/hooks/useWishlist'
+import { combosQueryOptions } from '@/components/CombosPanel'
+import { picklistQueryOptions } from '@/components/PicklistV2'
 import { LiveChangeNote } from '@/components/LiveChangeNote'
 import { useLiveDeckRefresh } from '@/hooks/useLiveRefresh'
 import { getFormatConfig } from '@/lib/format-config'
@@ -116,6 +121,24 @@ export default function DeckViewPage() {
     ...cardStatusesQueryOptions(deckId),
     enabled: !!deckId,
   })
+
+  // Start the deck's side requests now, in parallel with the deck itself, instead of after it
+  // lands. Same query keys and freshness windows the panels use, so they pick these up from the
+  // cache; prefetch skips anything already fresh, and edits still refresh through invalidation.
+  useEffect(() => {
+    if (!deckId) return
+    const id = Number(deckId)
+    void queryClient.prefetchQuery(legalityQueryOptions(id))
+    void queryClient.prefetchQuery(deckHealthQueryOptions(id))
+    void queryClient.prefetchQuery(wishlistQueryOptions())
+    void queryClient.prefetchQuery(combosQueryOptions(id))
+    void queryClient.prefetchQuery(picklistQueryOptions(id))
+    void queryClient.prefetchQuery({
+      queryKey: strategyKey(id),
+      queryFn: () => fetchStrategy(id),
+      staleTime: 60 * 1000,
+    })
+  }, [deckId, queryClient])
 
   // Live refresh: while this deck is open and the tab is visible, notice when Claude changed it and refetch quietly.
   const live = useLiveDeckRefresh(deckId ? Number(deckId) : undefined)

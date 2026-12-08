@@ -8,10 +8,10 @@ vi.mock('./supabase-server', () => ({
 
 import { createAuthServerClient } from './supabase-server'
 
-const mockGetUser = vi.fn()
+const mockGetClaims = vi.fn()
 const mockSupabaseClient = {
   auth: {
-    getUser: mockGetUser,
+    getClaims: mockGetClaims,
   },
 }
 
@@ -24,19 +24,19 @@ beforeEach(() => {
 
 describe('getAuthUser', () => {
   it('returns the user when session is valid', async () => {
-    const mockUser = { id: 'user-123', email: 'brad@example.com' }
-    mockGetUser.mockResolvedValue({ data: { user: mockUser }, error: null })
+    const mockUser = { id: 'user-123', email: 'brad@example.com', app_metadata: {}, user_metadata: {} }
+    mockGetClaims.mockResolvedValue({ data: { claims: { sub: 'user-123', email: 'brad@example.com' } }, error: null })
 
     const result = await getAuthUser()
 
     expect(result).toEqual(mockUser)
     expect(createAuthServerClient).toHaveBeenCalledOnce()
-    expect(mockGetUser).toHaveBeenCalledOnce()
+    expect(mockGetClaims).toHaveBeenCalledOnce()
   })
 
-  it('returns null when getUser returns an error', async () => {
-    mockGetUser.mockResolvedValue({
-      data: { user: null },
+  it('returns null when getClaims returns an error', async () => {
+    mockGetClaims.mockResolvedValue({
+      data: null,
       error: { message: 'session expired' },
     })
 
@@ -46,7 +46,7 @@ describe('getAuthUser', () => {
   })
 
   it('returns null when user is null (no session)', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null }, error: null })
+    mockGetClaims.mockResolvedValue({ data: null, error: null })
 
     const result = await getAuthUser()
 
@@ -56,8 +56,8 @@ describe('getAuthUser', () => {
 
 describe('requireAuth', () => {
   it('returns the user object when authenticated', async () => {
-    const mockUser = { id: 'user-456', email: 'player@example.com' }
-    mockGetUser.mockResolvedValue({ data: { user: mockUser }, error: null })
+    const mockUser = { id: 'user-456', email: 'player@example.com', app_metadata: {}, user_metadata: {} }
+    mockGetClaims.mockResolvedValue({ data: { claims: { sub: 'user-456', email: 'player@example.com' } }, error: null })
 
     const result = await requireAuth()
 
@@ -66,7 +66,7 @@ describe('requireAuth', () => {
   })
 
   it('returns a 401 Response when no session exists', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null }, error: null })
+    mockGetClaims.mockResolvedValue({ data: null, error: null })
 
     const result = await requireAuth()
 
@@ -77,9 +77,9 @@ describe('requireAuth', () => {
     expect(body).toEqual({ error: 'Unauthorized' })
   })
 
-  it('returns a 401 Response when getUser errors', async () => {
-    mockGetUser.mockResolvedValue({
-      data: { user: null },
+  it('returns a 401 Response when getClaims errors', async () => {
+    mockGetClaims.mockResolvedValue({
+      data: null,
       error: { message: 'invalid token' },
     })
 

@@ -6,14 +6,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 export interface WishItem { id: number; card_name: string; deck_id?: number | null; deck_name?: string | null }
 
+export const wishlistQueryOptions = () => ({
+  queryKey: ['wishlist'] as const,
+  queryFn: (): Promise<{ items: WishItem[] }> => fetch('/api/wishlist').then((r) => r.json()),
+  staleTime: 60_000,
+})
+
 /** Which cards are on the wishlist (by name), with add / remove. Shares the wishlist page's cache. */
 export function useWishlist() {
   const qc = useQueryClient()
-  const { data } = useQuery<{ items: WishItem[] }>({
-    queryKey: ['wishlist'],
-    queryFn: () => fetch('/api/wishlist').then((r) => r.json()),
-    staleTime: 60_000,
-  })
+  const { data } = useQuery<{ items: WishItem[] }>(wishlistQueryOptions())
   const byName = new Map<string, number[]>()
   for (const i of data?.items ?? []) {
     const k = i.card_name.toLowerCase()

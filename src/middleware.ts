@@ -50,9 +50,12 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  // Refresh session — calling getUser() triggers token refresh and validates session.
+  // Refresh session — getClaims() refreshes an expired token and verifies the token locally.
   // 'unavailable' means Supabase could not be reached; the session may still be fine.
-  let state = await checkAuthSession(() => supabase.auth.getUser())
+  let state = await checkAuthSession(async () => {
+    const { data, error } = await supabase.auth.getClaims()
+    return { data: data?.claims?.sub ? { user: data.claims } : null, error }
+  })
   if (state === 'signed-out' && autoLogin && (await attemptLocalAutoLogin(supabase, autoLogin))) {
     state = 'signed-in'
   }

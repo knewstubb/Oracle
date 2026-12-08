@@ -28,3 +28,22 @@ Recommend one Wishlist page with two parts: "Short in your decks", which the app
 - Audit sources read: src/app/reconcile/page.tsx, src/lib/reconcile-overuse.ts, src/components/reconcile/OverusedCardRow.tsx, src/app/wishlist/page.tsx, src/app/api/wishlist/route.ts, supabase/migrations/20261201100000_wishlist.sql, src/lib/connector/tools/get-buying-list.ts, docs/oracle/briefs/wishlist.md, docs/oracle/specs/reconcile-original-shortages.md, backlog-details (T-29, T-37, CC-18).
 - grep confirmed src/components/reconciliation/ReconciliationNav.tsx has no importers (dead code).
 - No app code, database or migration touched.
+
+## Update 2026-12-09 (owner feedback round 1)
+Status: DONE
+Task as received: owner feedback 1–8 (side rail toggles two modes; ignore proxies; keep "Wishlist"; no "bought" step; less explainer text; handle long deck names; expandable-row lists for both modes), relayed by Gene.
+
+### Summary for the owner
+The mockup now has two modes, Short in decks and Wanted, switched in the side rail (chips on phone). Both are plain lists whose rows open to show details and actions. Long deck names are cut off with "…" on one line in lists and wrap to two lines when a row is open. Two small questions remain: which mode opens first, and which deck a wish is tied to.
+
+### Changed files
+- docs/oracle/proposals/reconcile-into-wishlist.md — rewritten shorter; owner decisions recorded; long-name rules added
+- docs/oracle/mockups/wishlist-merged-reconcile.html — rebuilt: two modes, expandable rows, realistic long names, no explainer text, phone layout; app colours and rail sizes
+- docs/oracle/mockups/screenshots/wishlist-merged-{short,wanted}-{desktop,phone}.png — 1280px and 390px screenshots
+
+### Open questions
+- Default mode on open (recommend Wanted).
+- Deck for "Add to Wanted" when the card is short in several decks (recommend No deck).
+
+### Verification
+- Playwright screenshots at 1280×720 and 390×844 of both modes; checked by eye: names cut off, counts and buttons stay visible, no overlap.

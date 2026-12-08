@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup — Wishlist with "Short in your decks" (Reconcile merged)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0f1115; --surface:#171a21; --border:#2a2f3a; --muted:#8b93a3; --text:#e6e8ee; --gold:#E8C14A; --warn:#ef9f27; --teal:#14b8a6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  .note { background:#2b2410; color:var(--gold); padding:8px 16px; font-size:12px; }
+  .shell { display:flex; min-height:100vh; }
+  nav.app { width:56px; border-right:1px solid var(--border); padding:12px 0; display:flex; flex-direction:column; align-items:center; gap:14px; color:var(--muted); font-size:11px; }
+  nav.app .on { color:var(--gold); }
+  nav.app s { color:#555; }
+  aside { width:220px; border-right:1px solid var(--border); padding:16px 12px; }
+  aside h1 { font-size:16px; margin:0 0 2px; }
+  aside .sub { color:var(--muted); font-size:12px; margin-bottom:14px; }
+  aside .grp { color:var(--muted); font-size:11px; text-transform:uppercase; margin:14px 0 4px; }
+  aside a { display:flex; justify-content:space-between; padding:6px 8px; border-radius:6px; color:var(--text); text-decoration:none; }
+  aside a.sel { background:rgba(255,255,255,.07); }
+  aside a span { color:var(--muted); }
+  main { flex:1; padding:0 20px 40px; max-width:900px; }
+  .bar { display:flex; gap:8px; padding:12px 0; border-bottom:1px solid var(--border); }
+  .bar input { flex:1; max-width:280px; background:rgba(255,255,255,.05); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:5px 8px; }
+  button { background:transparent; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 10px; font:inherit; cursor:pointer; }
+  button.primary { border-color:var(--gold); color:var(--gold); }
+  h2 { font-size:14px; margin:22px 0 4px; display:flex; align-items:center; gap:8px; }
+  h2 small { color:var(--muted); font-weight:normal; }
+  .help { color:var(--muted); font-size:12px; margin:0 0 10px; }
+  .row { display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); margin-bottom:8px; }
+  .thumb { width:36px; height:50px; border-radius:4px; background:#2a2f3a; flex:none; }
+  .main { flex:1; min-width:0; }
+  .name { font-weight:600; }
+  .meta { color:var(--muted); font-size:12px; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:999px; font-weight:600; }
+  .short { color:var(--warn); background:rgba(239,159,39,.15); }
+  .decks { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .deck { font-size:11px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,.06); }
+  .deck.proxy { border:1px dashed var(--warn); background:none; }
+  .deck.empty { border:1px dashed var(--muted); background:none; color:var(--muted); }
+  .heart { color:var(--gold); }
+  .price { width:120px; text-align:right; font-size:13px; }
+  .price small { display:block; color:var(--muted); font-size:11px; }
+  footer { color:var(--muted); font-size:12px; border-top:1px solid var(--border); padding-top:10px; margin-top:16px; }
+  .legend { font-size:11px; color:var(--muted); display:flex; gap:12px; margin-bottom:8px; }
+</style>
+</head>
+<body>
+<div class="note">Low-fidelity mockup for the proposal "Merge Reconcile into the Wishlist" (Option A). Not built. Example data only.</div>
+<div class="shell">
+  <nav class="app" aria-label="Main navigation (sketch)">
+    <div>Decks</div><div>Collection</div><div class="on">♥ Wishlist</div><div>Picklist</div><div><s>Reconcile</s><br>removed</div><div>Settings</div>
+  </nav>
+
+  <aside>
+    <h1>Wishlist</h1>
+    <div class="sub">4 short in decks · 3 wanted</div>
+    <a class="sel" href="#">All <span>7</span></a>
+    <a href="#">Short in decks <span>4</span></a>
+    <a href="#">Wanted <span>3</span></a>
+    <a href="#">Added by Claude <span>1</span></a>
+    <div class="grp">Decks</div>
+    <a href="#">Atraxa <span>3</span></a>
+    <a href="#">Korvold <span>2</span></a>
+    <a href="#">Prosper <span>3</span></a>
+    <a href="#">General (no deck) <span>1</span></a>
+  </aside>
+
+  <main>
+    <div class="bar">
+      <input placeholder="Add a card by name" aria-label="Card name">
+      <button>Add</button><button>Paste a list</button><button>Refresh prices</button>
+    </div>
+
+    <h2>Short in your decks <small>worked out from your decks</small></h2>
+    <p class="help">Your decks need more real copies of these than you own. Proxies don't count as real copies. Adding to your wishlist doesn't change any deck.</p>
+    <div class="legend"><span><span class="deck">Deck</span> real copy</span><span><span class="deck proxy">Deck</span> proxy in slot</span><span><span class="deck empty">Deck</span> empty slot</span></div>
+
+    <div class="row">
+      <div class="thumb"></div>
+      <div class="main">
+        <div class="name">Sol Ring <span class="pill short">2 more needed</span></div>
+        <div class="meta">Needed in 3 decks · you own 1 real copy · <span class="heart">♥ 1 on wishlist</span></div>
+        <div class="decks"><span class="deck">Korvold</span><span class="deck proxy">Atraxa</span><span class="deck proxy">Prosper</span></div>
+      </div>
+      <button class="primary">Add 1 more</button>
+    </div>
+
+    <div class="row">
+      <div class="thumb"></div>
+      <div class="main">
+        <div class="name">Mana Crypt <span class="pill short">1 more needed</span></div>
+        <div class="meta">Needed in 1 deck · no real copy owned</div>
+        <div class="decks"><span class="deck proxy">Atraxa</span></div>
+      </div>
+      <button class="primary">Add to wishlist</button>
+    </div>
+
+    <div class="row">
+      <div class="thumb"></div>
+      <div class="main">
+        <div class="name">Smothering Tithe <span class="pill short">1 more needed</span></div>
+        <div class="meta">Needed in 2 decks · you own 1 real copy</div>
+        <div class="decks"><span class="deck">Korvold</span><span class="deck empty">Prosper</span></div>
+      </div>
+      <button class="primary">Add to wishlist</button>
+    </div>
+
+    <div class="row">
+      <div class="thumb"></div>
+      <div class="main">
+        <div class="name">Dockside Extortionist <span class="pill short">1 more needed</span></div>
+        <div class="meta">Needed in 1 deck · no real copy owned · <span class="heart">♥ on wishlist</span></div>
+        <div class="decks"><span class="deck proxy">Prosper</span></div>
+      </div>
+      <span class="meta">Covered</span>
+    </div>
+
+    <h2><span class="heart">♥</span> Wanted <small>kept by you and Claude</small></h2>
+    <div class="row">
+      <span class="heart">♥</span>
+      <div class="main"><div class="name">Sol Ring</div><div class="meta">For Atraxa</div></div>
+      <span>− 1 +</span>
+      <div class="price">$4.50<small>Card Merchant · Auckland</small></div>
+      <button aria-label="Remove">🗑</button>
+    </div>
+    <div class="row">
+      <span class="heart">♥</span>
+      <div class="main"><div class="name">Dockside Extortionist</div><div class="meta">For Prosper · Added by Claude</div></div>
+      <span>− 1 +</span>
+      <div class="price">$95.00<small>Shop B · Not in Auckland</small></div>
+      <button aria-label="Remove">🗑</button>
+    </div>
+    <div class="row">
+      <span class="heart">♥</span>
+      <div class="main"><div class="name">The One Ring</div><div class="meta">General · "for a future deck"</div></div>
+      <span>− 1 +</span>
+      <div class="price"><small>No price yet</small></div>
+      <button aria-label="Remove">🗑</button>
+    </div>
+
+    <p class="meta">▸ Recently removed or got it · ▸ Auckland shops</p>
+    <footer>Showing 7 · Wanted total at least $99.50 (1 card without a price)</footer>
+  </main>
+</div>
+</body>
+</html>

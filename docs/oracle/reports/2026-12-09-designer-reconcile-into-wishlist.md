@@ -83,3 +83,12 @@ Assumptions:
 - The price on a Short row is the estimated price for one copy.
 
 Verification: Playwright screenshots at 1280×720 and 390×844 (2x) checked by eye.
+
+## Update 2026-12-09 (owner answers)
+Task as received (relayed): Wishlist opens on "Wanted" first; "Add to Wanted" uses no deck when a card is short in several decks. Record both as decided and set the mockup's default mode to Wanted.
+
+Summary for the owner: Both answers are recorded as decisions 10 and 11. The mockup now opens on Wanted, which is listed first in the side menu. The only thing left to decide is approving the deck short-name data change.
+
+Changed files: proposal (decisions 10–11, open questions trimmed), mockup (default mode and mode order), screenshots (reshot).
+
+Verification: opening the mockup with no settings shows the Wanted title on both desktop and phone.

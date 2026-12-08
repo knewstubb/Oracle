@@ -13,6 +13,8 @@ Mockup: `docs/oracle/mockups/wishlist-merged-reconcile.html` (screenshots in `do
 7. Every Short row ends with a heart button. Tapping it adds the card to Wanted (filled gold) or takes it off (outline).
 8. Collapsed rows show the price, and the number of copies needed sits to the **left** of the card name, as in other lists. The word "short" is gone.
 9. Every deck gets a **short name** (nickname), used in the side rail, chips and rows. For example, "Rocco's Secret Sauce" shows as **Norin** and "All gas, no breaks" as **Sepheroth**. The full name only appears when a row is opened.
+10. Wishlist opens on **Wanted**; Short in decks is one tap away.
+11. Adding a card to Wanted ties it to the deck if it's short in one deck only; if it's short in several, it goes under **No deck**.
 
 ## Today, in one line each
 - **Reconcile**: worked out by the app; read-only; still on the old rule, so proxy-filled and never-owned cards are hidden. [Confirmed: src/lib/reconcile-overuse.ts]
@@ -21,7 +23,7 @@ Mockup: `docs/oracle/mockups/wishlist-merged-reconcile.html` (screenshots in `do
 
 ## The design
 **Wishlist side rail**
-- Modes: **Short in decks** · **Wanted** (each with a count).
+- Modes: **Wanted** (opens first) · **Short in decks** (each with a count).
 - Below: **Decks** (All, one entry per deck, and "No deck" in Wanted). The deck filter applies to whichever mode is open.
 - On phone the rail becomes the existing chip row: the two mode chips first, then the deck chips.
 
@@ -75,6 +77,4 @@ Order tracking, price alerts, choosing printings, changing deck Unowned labels, 
 - The gold heart matches by card name, so one general wish for Sol Ring hearts it in every deck.
 
 ## Still to decide
-0. Approve the deck short-name data change (decision 9).
-1. Which mode opens first when you tap Wishlist? Recommend **Wanted** (your shopping list); Short in decks is one tap away.
-2. Should "Add to Wanted" tie the wish to a deck? Recommend: if the card is short in one deck, use that deck; if in several, "No deck".
+1. Approve the deck short-name data change (decision 9).

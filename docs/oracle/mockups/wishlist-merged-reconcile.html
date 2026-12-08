@@ -171,7 +171,7 @@ const SLOT = { inuse:'In use in another deck', proxy:'Proxy', unowned:'Unowned' 
 const SHORTLBL = { inuse:'In use', proxy:'Proxy', unowned:'Unowned' };
 const stIcon = (k) => `<span class="st ${k}" role="img" aria-label="${SLOT[k]}" title="${SLOT[k]}">${ICON[k]}</span>`;
 const params = new URLSearchParams(location.search);
-let mode = params.get('mode') === 'wanted' ? 'wanted' : 'short';
+let mode = params.get('mode') === 'short' ? 'short' : 'wanted';
 let deck = params.get('deck') || 'all';
 const open = new Set([mode === 'short' ? 'Sol Ring' : 'Dockside Extortionist']);
 
@@ -193,7 +193,7 @@ function deckSummary(keys) { return keys.length === 1 ? DN(keys[0]) : `${keys.le
 function render() {
   const counts = deckCounts();
   const deckKeys = Object.keys(counts).filter(k => k !== 'general').sort((a, b) => DN(a).localeCompare(DN(b)));
-  const modes = [['short', 'Short in decks', SHORT.length], ['wanted', 'Wanted', WANTED.length]];
+  const modes = [['wanted', 'Wanted', WANTED.length], ['short', 'Short in decks', SHORT.length]];
   const deckItems = [['all', 'All', mode === 'short' ? SHORT.length : WANTED.length], ...deckKeys.map(k => [k, DN(k), counts[k], DECKS[k].name]), ...(counts.general ? [['general', 'No deck', counts.general]] : [])];
 
   document.getElementById('rail').innerHTML =

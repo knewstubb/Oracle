@@ -207,6 +207,7 @@ function CardGridTile({
             alt={row.cardName}
             width={244}
             height={340}
+            sizes="(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1023px) 25vw, 244px"
             className="aspect-[5/7] w-full rounded-t-lg object-cover"
             noPreview
           />

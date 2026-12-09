@@ -10,6 +10,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button'
 import { validateDeckCount } from '@/lib/format-config'
 import { cn } from '@/lib/utils'
+import { useAwaitingFreshData } from '@/lib/persisted-cache'
+import { deckDetailQueryOptions } from '@/lib/deck-detail-query'
+import { cardStatusesQueryOptions } from '@/lib/deck-card-statuses-query'
 import { useDeleteDeck } from '@/hooks/useDeleteDeck'
 import { useRenameDeck } from '@/hooks/useRenameDeck'
 import { BottomSheet, SheetChip, SheetLabel, SheetRow } from '@/components/layout/BottomSheet'
@@ -92,8 +95,11 @@ export function DeckTile({
   hasBrew,
   folderId,
   folders = [],
-  dragLocked = false,
+  dragLocked: dragLockedProp = false,
 }: DeckTileProps) {
+  // Tiles drawn from the saved copy cannot be edited until fresh data arrives.
+  const awaitingFresh = useAwaitingFreshData()
+  const dragLocked = dragLockedProp || awaitingFresh
   const sorted = COLOUR_ORDER.filter((c) => colourIdentity.includes(c))
   const colourLabel = sorted.map((c) => COLOUR_BAR_MAP[c]?.label).filter(Boolean).join(', ')
   
@@ -146,13 +152,20 @@ export function DeckTile({
 
   const [showMoveSubmenu, setShowMoveSubmenu] = useState(false)
 
+  // Hover, keyboard focus or a press starts loading the deck so it is often ready on open.
+  // Fresh data is skipped, and edits refresh the same entries.
+  const prefetchDeck = () => {
+    void queryClient.prefetchQuery(deckDetailQueryOptions(id))
+    void queryClient.prefetchQuery(cardStatusesQueryOptions(id))
+  }
+
   // Phones: press and hold (or the long-press context menu) opens a bottom sheet instead of the floating menu.
   const isPhone = useIsMobile(768)
   const [sheetOpen, setSheetOpen] = useState(false)
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const held = useRef(false)
   const startHold = (e: React.PointerEvent) => {
-    if (!isPhone || e.pointerType !== 'touch') return
+    if (!isPhone || e.pointerType !== 'touch' || awaitingFresh) return
     held.current = false
     holdTimer.current = setTimeout(() => { held.current = true; setSheetOpen(true) }, 500)
   }
@@ -163,6 +176,7 @@ export function DeckTile({
 
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault()
+    if (awaitingFresh) return
     if (isPhone) { setSheetOpen(true); return }
     setContextMenuPos({ x: e.clientX, y: e.clientY })
     setShowMoveSubmenu(false)
@@ -186,6 +200,7 @@ export function DeckTile({
   }
 
   const handleRenameClick = () => {
+    if (awaitingFresh) return
     setContextMenuPos(null)
     nameField.current?.startEditing()
   }
@@ -208,7 +223,9 @@ export function DeckTile({
           border: '1px solid rgba(255, 255, 255, 0.1)',
         }}
         onContextMenu={handleContextMenu}
-        onPointerDown={startHold}
+        onPointerEnter={prefetchDeck}
+        onFocus={prefetchDeck}
+        onPointerDown={(e) => { prefetchDeck(); startHold(e) }}
         onPointerMove={cancelHold}
         onPointerUp={cancelHold}
         onPointerCancel={cancelHold}
@@ -220,7 +237,7 @@ export function DeckTile({
         aria-label={`${name} — ${commanderName}`}
         draggable={false}
         onKeyDown={(e) => {
-          if (e.key === 'F2') {
+          if (e.key === 'F2' && !awaitingFresh) {
             e.preventDefault()
             nameField.current?.startEditing()
           }
@@ -284,6 +301,7 @@ export function DeckTile({
               name={name}
               onSave={renameDeck}
               onEditingChange={setRenaming}
+              locked={awaitingFresh}
               textClassName="text-[14px] font-semibold text-white leading-[18px] max-md:text-[13px] max-md:leading-[16px]"
             />
           </h3>

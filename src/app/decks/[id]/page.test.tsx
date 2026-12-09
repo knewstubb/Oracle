@@ -12,7 +12,6 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/contexts/OracleContext', () => ({ useOracle: () => ({ setContext: vi.fn() }) }))
-vi.mock('@/hooks/useDeckHoverPreload', () => ({ useDeckHoverPreload: () => {} }))
 vi.mock('@/components/LegalityBanner', () => ({ LegalityBanner: () => null }))
 vi.mock('@/components/BuildSelector', () => ({ BuildSelector: () => <button type="button">Build picker</button> }))
 vi.mock('@/components/VersionHistoryPanel', () => ({

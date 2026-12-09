@@ -18,6 +18,21 @@ interface CardImageProps {
   artCrop?: boolean
   /** Which face of a double-faced card to draw (default front). */
   face?: 'front' | 'back'
+  /**
+   * Tells the browser how wide the picture is drawn (CSS `sizes`). With it, the browser picks
+   * the small Scryfall picture when that is enough and the normal one only when it needs it.
+   */
+  sizes?: string
+}
+
+const SMALL_WIDTH = 146
+const NORMAL_WIDTH = 488
+
+function scryfallSizedLoader(scryfallId: string, face: 'front' | 'back') {
+  const a = scryfallId.charAt(0)
+  const b = scryfallId.charAt(1)
+  return ({ width }: { src: string; width: number }) =>
+    `https://cards.scryfall.io/${width <= SMALL_WIDTH ? 'small' : 'normal'}/${face}/${a}/${b}/${scryfallId}.jpg`
 }
 
 export function getScryfallNormalUrl(scryfallId: string, face: 'front' | 'back' = 'front'): string {
@@ -48,6 +63,7 @@ export function CardImage({
   noPreview = false,
   artCrop = false,
   face = 'front',
+  sizes,
 }: CardImageProps) {
   const [error, setError] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
@@ -96,7 +112,9 @@ export function CardImage({
         placeholder="blur"
         blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjI4MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjI4MCIgZmlsbD0iIzk5OSIvPjwvc3ZnPg=="
         onError={() => setError(true)}
-        unoptimized
+        {...(sizes && !artCrop
+          ? { sizes, loader: scryfallSizedLoader(scryfallId, face) }
+          : { unoptimized: true })}
       />
       {showPreview && (
         <span

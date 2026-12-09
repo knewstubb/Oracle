@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { logout } from '@/app/actions/auth'
+import { clearPersistedCache } from '@/lib/persisted-cache'
 import { CardDataLastUpdate } from '@/components/CardDataLastUpdate'
 import { OVERLAY_BACKDROP } from '@/lib/overlay-classes'
 import { useNewDeck } from '@/contexts/NewDeckContext'
@@ -150,7 +151,7 @@ export function AppNav() {
               Settings
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() => logout()}
+              onClick={() => { clearPersistedCache(); logout() }}
               className="flex items-center gap-2 text-destructive focus:text-destructive"
             >
               <LogOut className="h-4 w-4" />
@@ -298,7 +299,7 @@ export function AppTabBar() {
               <li>
                 <button
                   type="button"
-                  onClick={() => { logout(); setMoreOpen(false) }}
+                  onClick={() => { clearPersistedCache(); logout(); setMoreOpen(false) }}
                   className="flex h-12 w-full items-center gap-3.5 rounded-lg px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   <LogOut className="h-[22px] w-[22px] text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />

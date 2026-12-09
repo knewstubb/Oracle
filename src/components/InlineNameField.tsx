@@ -22,6 +22,8 @@ interface InlineNameFieldProps {
   reach?: 'tile' | 'page'
   /** Tells the parent while a field is open so it can stop its own click (opening the deck). */
   onEditingChange?: (open: boolean) => void
+  /** True while the name may not be changed (e.g. the screen still shows saved, not fresh, data). */
+  locked?: boolean
 }
 
 const REFUSAL_COPY: Record<Exclude<DeckRenameError, 'save_failed' | 'not_found'>, string> = {
@@ -38,7 +40,7 @@ type Phase = 'idle' | 'editing' | 'saving' | 'refused'
  * message; failures and refusals put the old name back and say why (D-030).
  */
 export const InlineNameField = forwardRef<InlineNameFieldHandle, InlineNameFieldProps>(function InlineNameField(
-  { name, onSave, textClassName, reach = 'tile', onEditingChange },
+  { name, onSave, textClassName, reach = 'tile', onEditingChange, locked = false },
   ref
 ) {
   const [phase, setPhase] = useState<Phase>('idle')
@@ -67,11 +69,11 @@ export const InlineNameField = forwardRef<InlineNameFieldHandle, InlineNameField
 
   const startEditing = useCallback(
     (text?: string) => {
-      if (phaseRef.current !== 'idle') return
+      if (phaseRef.current !== 'idle' || locked) return
       setDraft(text ?? name)
       move('editing')
     },
-    [move, name]
+    [move, name, locked]
   )
 
   useImperativeHandle(ref, () => ({ startEditing: () => startEditing() }), [startEditing])

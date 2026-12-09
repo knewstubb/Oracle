@@ -7,6 +7,7 @@ import { useParams, useSearchParams } from 'next/navigation'
 import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DeckViewSkeleton } from '@/components/DeckViewSkeleton'
+import { deckDetailQueryOptions } from '@/lib/deck-detail-query'
 import { cardStatusesQueryOptions } from '@/lib/deck-card-statuses-query'
 import { commanderArtIds, findCommanderCards } from '@/lib/commander-card-flag'
 import { LegalityBanner } from '@/components/LegalityBanner'
@@ -28,7 +29,6 @@ import { picklistQueryOptions } from '@/components/PicklistV2'
 import { LiveChangeNote } from '@/components/LiveChangeNote'
 import { useLiveDeckRefresh } from '@/hooks/useLiveRefresh'
 import { getFormatConfig } from '@/lib/format-config'
-import { useDeckHoverPreload } from '@/hooks/useDeckHoverPreload'
 import type { DeckCard } from '@/components/CardGrid'
 import { deckKeys, createDeckInvalidators } from '@/hooks/useDeckQueryKeys'
 import { isSecondCommander, parseCommandZoneRole } from '@/lib/command-zone'
@@ -104,14 +104,8 @@ export default function DeckViewPage() {
 
   const queryClient = useQueryClient()
 
-  const { data, isLoading, error, refetch } = useQuery<DeckResponse>({
-    queryKey: deckKeys.detail(deckId),
-    queryFn: () =>
-      fetch(`/api/decks/${deckId}`).then((r) => {
-        if (!r.ok) throw new Error('Failed to load deck')
-        return r.json()
-      }),
-    staleTime: 5 * 60 * 1000,
+  const { data, isLoading, error, refetch } = useQuery({
+    ...deckDetailQueryOptions<DeckResponse>(deckId),
     enabled: !!deckId,
   })
 
@@ -142,9 +136,6 @@ export default function DeckViewPage() {
 
   // Live refresh: while this deck is open and the tab is visible, notice when Claude changed it and refetch quietly.
   const live = useLiveDeckRefresh(deckId ? Number(deckId) : undefined)
-
-  // Quietly preload hover-preview images in the background so the first hover is instant.
-  useDeckHoverPreload(deckId, data?.cards)
 
   // Fresh import: delayed refetch to pick up auto-assign results
   // Auto-assign runs fire-and-forget after import — this gives it time to complete

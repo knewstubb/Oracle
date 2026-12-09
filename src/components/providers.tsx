@@ -6,6 +6,7 @@ import { PageHeaderProvider } from '@/contexts/PageHeaderContext'
 import { NewDeckProvider } from '@/contexts/NewDeckContext'
 import { useState } from 'react'
 import { useRefreshOnTabReturn } from '@/hooks/useRefreshOnTabReturn'
+import { PersistedCacheBridge } from '@/components/PersistedCacheBridge'
 import { useReloadOnNewDeploy } from '@/hooks/useReloadOnNewDeploy'
 
 function RefreshOnTabReturn() {
@@ -32,6 +33,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <RefreshOnTabReturn />
+      <PersistedCacheBridge />
       <TooltipProvider>
         <PageHeaderProvider>
           <NewDeckProvider>{children}</NewDeckProvider>

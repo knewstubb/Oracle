@@ -5,6 +5,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { SmartSearch } from "@/components/SmartSearch";
 import { CardLocator } from "@/components/CardLocator";
 import { MainContentWrapper } from "@/components/MainContentWrapper";
+import "mana-font/css/mana.min.css";
+import "keyrune/css/keyrune.min.css";
 import "./globals.css";
 
 // Marks the page once the icon font has loaded (globals.css hides icons until then). If the font
@@ -56,14 +58,6 @@ export default function RootLayout({
         />
         {/* Icons stay invisible until the icon font is ready, so an icon name never shows as text. */}
         <script dangerouslySetInnerHTML={{ __html: ICON_FONT_READY_SCRIPT }} />
-        <link
-          rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/mana-font@latest/css/mana.min.css"
-        />
-        <link
-          rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/keyrune@latest/css/keyrune.min.css"
-        />
       </head>
       <body className="flex h-dvh flex-col overflow-hidden md:flex-row font-sans" suppressHydrationWarning>
         <Providers>

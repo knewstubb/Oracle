@@ -402,5 +402,5 @@ Proposed retirements, in **new** documents only (older documents keep their word
 - **job** (the Card jobs idea is dropped in the proposal).
 - **strategy point** (dropped in the proposal; the free-text box is called Strategy).
 
-Also proposed for the new Strategy window (not new vocabulary rows, listed so they are decided together): bracket names 1 Exhibition, 2 Core, 3 Upgraded, 4 Optimized, 5 cEDH; "Target bracket" for the bracket the owner sets.
+Also proposed for the new Strategy window (not new vocabulary rows, listed so they are decided together): bracket names 1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited (renamed 2026-12-15; earlier text used 2 Core, 3 Upgraded, 4 Optimized, 5 cEDH); "Target bracket" for the bracket the owner sets.
 

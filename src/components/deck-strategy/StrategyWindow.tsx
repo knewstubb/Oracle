@@ -8,7 +8,7 @@ import { AlertTriangle, Check, Sparkles, WifiOff, X, XCircle } from 'lucide-reac
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { SaveStatus } from '@/components/SaveStatus'
 import { cn } from '@/lib/utils'
-import { BRACKETS } from '@/lib/deck-bracket'
+import { BRACKETS, bracketReviewNote } from '@/lib/deck-bracket'
 import { STRATEGY_BUSY, useLiveRefreshBusy } from '@/lib/live-refresh-holds'
 import { useAutosave, type SaveResult } from '@/hooks/useAutosave'
 import { PLAYGROUP_MAX, STRATEGY_MAX, SUMMARY_MAX, bracketWarning, shortDateText, type StrategyWindowData } from '@/lib/deck-strategy-window'
@@ -317,6 +317,17 @@ export function StrategyWindow(props: StrategyWindowProps) {
                   )
                 })}
               </div>
+              {draft.bracket !== null && (
+                <p className="text-[length:var(--fs-xs)] text-muted-foreground" data-testid="bracket-rules">
+                  {BRACKETS.find((b) => b.number === draft.bracket)?.rules}
+                </p>
+              )}
+              {data?.bracketNeedsReview && data.bracket !== null && (
+                <div className="flex gap-2 rounded-md border-[0.5px] border-amber-400 p-2.5 text-[length:var(--fs-sm)] text-amber-300" data-testid="bracket-review-note">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <p>{bracketReviewNote(data.bracket)} Pick a bracket below (even the same one) to confirm it.</p>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[length:var(--fs-xs)] text-muted-foreground">The bracket you are aiming for.</p>
                 <button type="button" onClick={() => pickBracket(null)} className={cn(BTN, 'px-2 text-[length:var(--fs-xs)] underline', FOCUS_RING)}>

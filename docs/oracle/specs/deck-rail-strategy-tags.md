@@ -78,7 +78,7 @@ The whole block is one `button` (`aria-haspopup="dialog"`), at least 44 px high,
 | State | What the block shows |
 |-------|----------------------|
 | Empty (all 21 decks today) | Dashed outline. Amber-outlined chip with icon: "Target bracket: Not set". Italic prompt: "Add a one-line summary of how this deck plays" |
-| Set | Solid outline. Chip "Target bracket 4 · Optimized". The summary text. No warning when the calculated bracket is lower than or equal to the target |
+| Set | Solid outline. Chip "Target bracket 4 · High-Power". The summary text. No warning when the calculated bracket is lower than or equal to the target |
 | Bracket exceeded | As Set, plus an amber line with a triangle icon and the words: "Cards in this deck imply at least Bracket 4. Your target is Bracket 3." (the wireframe's shorter "Cards imply at least Bracket 4" is replaced by the full sentence so both places read the same) |
 | Loading | Chip replaced by "Loading strategy…", two grey placeholder lines, `aria-busy`. Not openable |
 | Failed (load) | Not a button. Red-bordered box with icon, "Couldn't load your strategy.", "Nothing was changed. Your saved strategy is safe.", and a "Try again" button |
@@ -90,7 +90,7 @@ Failed save is shown in the window, not the block (the block keeps the last save
 One window, 560 px wide on desktop. Title "Strategy", subtitle "Yedora, the Explorer. Claude reads this when it advises you.", Close (X) button.
 
 Fields, in order:
-1. **Target bracket.** Radio group of five buttons: 1 Exhibition, 2 Core, 3 Upgraded, 4 Optimized, 5 cEDH (US spelling). Selected = thick outline, tinted fill and a tick mark (not colour alone). Arrow keys move and select. Helper "The bracket you are aiming for." plus a "Clear target" text button (44 px) that returns to Not set.
+1. **Target bracket.** Radio group of five buttons: 1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited (renamed 2026-12-15; earlier text used 2 Core, 3 Upgraded, 4 Optimized, 5 cEDH) (US spelling). Selected = thick outline, tinted fill and a tick mark (not colour alone). Arrow keys move and select. Helper "The bracket you are aiming for." plus a "Clear target" text button (44 px) that returns to Not set.
 2. **Warning region** directly under the picker (`role="status"`, polite). Shown only when the calculated bracket is higher than the target: icon, "Cards in this deck imply at least Bracket N. Your target is Bracket M.", and a second small line "Based on: 4 Game Changers." (what the check found). When the calculated bracket is equal or lower, or no target is set, nothing is shown and no space is left. It updates live as the picker changes. Until RQ-14 exists the region is absent.
 3. **One-line summary.** Single line, optional, hard limit 120 characters, counter "73 / 120" (text, always visible; at the limit it reads "120 / 120 · limit reached"). Helper "Shown on the deck page."
 4. **Strategy.** Multi-line, optional. Placeholder: "How the deck wins, what your commander does for it, and any cards Claude should never suggest cutting. Plain sentences are fine."

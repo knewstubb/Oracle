@@ -6,8 +6,8 @@ import { fetchAllIn, type ToolContext } from './common'
 export { parseBracket }
 /** No target bracket yet: Claude asks the owner. It never assumes one, and a missing bracket never limits what Claude may suggest. */
 export const BRACKET_WHY_EMPTY: NonNullable<BracketInfo['whyEmpty']> =
-  'No target bracket is set for this deck. Ask the owner which bracket they are aiming for (1 Exhibition, 2 Core, 3 Upgraded, 4 Optimized, 5 cEDH) instead of assuming one. Once they say, Claude can set it with set_deck_setup. The bracket never limits which cards Claude may suggest.'
-/** The owner's name for a bracket number, for example "Upgraded" for 3. Null for a number that is not a bracket. */
+  'No target bracket is set for this deck. Ask the owner which bracket they are aiming for (1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited; renamed and re-defined on 14 Dec 2026, old 4 Optimized and 5 cEDH are now 5 Unlimited) instead of assuming one. Once they say, Claude can set it with set_deck_setup. The bracket never limits which cards Claude may suggest.'
+/** The owner's name for a bracket number, for example "Clash" for 3. Null for a number that is not a bracket. */
 export { bracketName }
 export function resolveBracket(strategyBracket: unknown, deckRowBracket: unknown): BracketInfo {
   const fromStrategy = parseBracket(strategyBracket)

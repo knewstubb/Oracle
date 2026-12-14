@@ -9,7 +9,7 @@ import { buildDeckHealth } from '@/lib/deck-health'
 import type { HealthSettings } from '@/lib/deck-health-settings'
 
 const json = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body })
-const STRATEGY = { configured: false, bracket: null, summary: '', strategy: '', playgroup: '', updatedBy: null, updatedAt: null, canStoreNewFields: true, implied: null }
+const STRATEGY = { configured: false, bracket: null, summary: '', strategy: '', playgroup: '', updatedBy: null, updatedAt: null, bracketNeedsReview: false, canStoreNewFields: true, implied: null }
 const HEALTH = buildDeckHealth([
   { cardName: 'Forest', quantity: 36, typeLine: 'Basic Land — Forest', oracleText: null, inMainDeck: true },
   ...Array.from({ length: 8 }, (_, i) => ({ cardName: `Rock ${i}`, quantity: 1, typeLine: 'Artifact', oracleText: '{T}: Add {G}.', inMainDeck: true })),

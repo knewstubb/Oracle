@@ -1,6 +1,6 @@
 // The Strategy window's stored fields and the rules around them (DV-02). One place for limits, wording and the
 // "Claude adds a dated paragraph, never replaces" rule, so the window, the page route and the connector agree.
-import { parseBracket } from './deck-bracket'
+import { bracketNeedsReview, parseBracket } from './deck-bracket'
 export const SUMMARY_MAX = 120
 export const STRATEGY_MAX = 4000 // equal to AI_LIMITS_NEW.strategy_notes_max_chars (a test keeps them equal)
 export const PLAYGROUP_MAX = 500
@@ -14,6 +14,8 @@ export interface StrategyWindowData {
   /** 'owner' | 'claude' | null (null when never saved, or when the database cannot say yet). */
   updatedBy: 'owner' | 'claude' | null
   updatedAt: string | null
+  /** The bracket was saved before the 14 Dec 2026 rules change and the owner has not re-confirmed it. */
+  bracketNeedsReview: boolean
   /** False until the owner applies the stored-data change: the summary and "last changed by" cannot be saved yet. */
   canStoreNewFields: boolean
   /** What the cards imply, from a bracket check (RQ-14). Null today: nothing is counted yet. */

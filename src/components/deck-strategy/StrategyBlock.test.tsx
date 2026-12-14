@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrategyBlock } from './StrategyBlock'
 import { DeckSettingsHost } from './DeckSettingsHost'
 import type { StrategyWindowData } from '@/lib/deck-strategy-window'
-const EMPTY: StrategyWindowData = { configured: false, bracket: null, summary: '', strategy: '', playgroup: '', updatedBy: null, updatedAt: null, canStoreNewFields: true, implied: null }
+const EMPTY: StrategyWindowData = { configured: false, bracket: null, summary: '', strategy: '', playgroup: '', updatedBy: null, updatedAt: null, bracketNeedsReview: false, canStoreNewFields: true, implied: null }
 const SET: StrategyWindowData = { ...EMPTY, configured: true, bracket: 4, summary: 'Plants and recursion', updatedBy: 'owner', updatedAt: '2026-11-19T10:00:00Z' }
 let getResponse: () => Promise<unknown>
 let putResponse: (body: unknown) => Promise<unknown>
@@ -110,7 +110,7 @@ describe('Strategy block', () => {
     await user.click(screen.getByRole('button', { name: 'View strategy' }))
     await screen.findByRole('dialog', { name: 'Deck settings' })
     await waitFor(() => expect(screen.getByRole('radio', { name: /1Exhibition/ })).toHaveFocus())
-    await user.click(screen.getByRole('radio', { name: /4Optimized/ }))
+    await user.click(screen.getByRole('radio', { name: /4High-Power/ }))
     const puts = () => fetchMock.mock.calls.filter((c) => c[1]?.method === 'PUT').map((c) => JSON.parse(String(c[1]!.body)))
     await waitFor(() => expect(puts()).toEqual([{ bracket: 4 }]))
     await user.type(screen.getByLabelText('One-line summary'), 'Plants and recursion')
@@ -139,9 +139,9 @@ describe('Strategy block', () => {
     const { user } = renderBlock()
     await user.click(await screen.findByRole('button', { name: 'View strategy' }))
     await screen.findByRole('dialog')
-    await user.click(screen.getByRole('radio', { name: /5cEDH/ }))
+    await user.click(screen.getByRole('radio', { name: /5Unlimited/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Bracket 5 can't be saved yet.")
-    expect(screen.getByRole('radio', { name: /5cEDH/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /5Unlimited/ })).toBeChecked()
   })
   it('Claude changing the Strategy while the window is open shows up in the window without a Refresh button', async () => {
     getResponse = async () => json(200, { ...SET, strategy: 'Old plan.' })

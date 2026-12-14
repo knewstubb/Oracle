@@ -5,7 +5,7 @@ import { StrategyWindow, type StrategyWindowProps } from './StrategyWindow'
 import type { StrategyWindowData } from '@/lib/deck-strategy-window'
 import { AUTOSAVE_PAUSE_MS } from '@/hooks/useAutosave'
 
-const EMPTY: StrategyWindowData = { configured: false, bracket: null, summary: '', strategy: '', playgroup: '', updatedBy: null, updatedAt: null, canStoreNewFields: true, implied: null }
+const EMPTY: StrategyWindowData = { configured: false, bracket: null, summary: '', strategy: '', playgroup: '', updatedBy: null, updatedAt: null, bracketNeedsReview: false, canStoreNewFields: true, implied: null }
 const SET: StrategyWindowData = { ...EMPTY, configured: true, bracket: 4, summary: 'Plants and recursion', strategy: 'Eat the graveyard.', playgroup: 'Friday pod', updatedBy: 'owner', updatedAt: '2026-11-19T10:00:00Z' }
 
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
@@ -45,14 +45,14 @@ describe('Strategy window: dialog basics', () => {
     expect(screen.getByRole('dialog', { name: 'Strategy' })).toBeInTheDocument()
     expect(dialog()).toHaveTextContent('Yedora, the Explorer. Claude reads this when it advises you.')
     const radios = within(screen.getByRole('radiogroup', { name: 'Target bracket' })).getAllByRole('radio')
-    expect(radios.map((r) => r.textContent)).toEqual(['1Exhibition', '2Core', '3Upgraded', '4Optimized', '5cEDH'])
+    expect(radios.map((r) => r.textContent)).toEqual(['1Exhibition', '2Battlecruiser', '3Clash', '4High-Power', '5Unlimited'])
   })
   it('focus starts on the first bracket when none is chosen, and on the chosen one when there is one', async () => {
     const a = await setup()
     await waitFor(() => expect(screen.getByRole('radio', { name: /1Exhibition/ })).toHaveFocus())
     a.unmount()
     await setup({ data: SET })
-    await waitFor(() => expect(screen.getByRole('radio', { name: /4Optimized/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('radio', { name: /4High-Power/ })).toHaveFocus())
   })
   it('is modal: the page behind is hidden, and Tab walks every control then reaches the trap edge, not the page', async () => {
     // jsdom has no layout, so the trap's wrap-around itself is checked in a browser (see the report); here we check
@@ -66,21 +66,21 @@ describe('Strategy window: dialog basics', () => {
       seen.push((document.activeElement as HTMLElement).getAttribute('aria-label') ?? document.activeElement!.textContent ?? '')
       await user.tab()
     }
-    expect(seen).toEqual(['4Optimized', 'Clear target', '', 'Eat the graveyard.', '', 'See in History', 'Close'])
+    expect(seen).toEqual(['4High-Power', 'Clear target', '', 'Eat the graveyard.', '', 'See in History', 'Close'])
     // Past the last control, focus is at the trap edge (a guard) or has wrapped to the window's first control (the top Close).
     expect(document.activeElement?.hasAttribute('data-base-ui-focus-guard') || dialog().contains(document.activeElement)).toBe(true)
     expect(screen.getByText('Behind the window')).not.toHaveFocus()
   })
   it('arrow keys move and select the bracket', async () => {
     const { user } = await setup({ data: SET })
-    await waitFor(() => expect(screen.getByRole('radio', { name: /4Optimized/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('radio', { name: /4High-Power/ })).toHaveFocus())
     await user.keyboard('{ArrowRight}')
-    expect(screen.getByRole('radio', { name: /5cEDH/ })).toBeChecked()
-    expect(screen.getByRole('radio', { name: /5cEDH/ })).toHaveFocus()
+    expect(screen.getByRole('radio', { name: /5Unlimited/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /5Unlimited/ })).toHaveFocus()
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('radio', { name: /1Exhibition/ })).toBeChecked()
     await user.keyboard('{ArrowLeft}')
-    expect(screen.getByRole('radio', { name: /5cEDH/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /5Unlimited/ })).toBeChecked()
   })
   it('Clear target returns to Not set and saves at once', async () => {
     const { user, props } = await setup({ data: SET })
@@ -111,7 +111,7 @@ describe('Strategy window: empty', () => {
 describe('Strategy window: set', () => {
   it('shows the saved values and "Last changed by you · 19 Nov · See in History"', async () => {
     await setup({ data: SET })
-    expect(screen.getByRole('radio', { name: /4Optimized/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /4High-Power/ })).toBeChecked()
     expect(screen.getByLabelText('One-line summary')).toHaveValue('Plants and recursion')
     expect(screen.getByLabelText('Strategy', { selector: 'textarea' })).toHaveValue('Eat the graveyard.')
     expect(screen.getByLabelText('Playgroup (optional)')).toHaveValue('Friday pod')
@@ -148,14 +148,14 @@ describe('Strategy window: bracket exceeded', () => {
     expect(region).toHaveTextContent('Cards in this deck imply at least Bracket 4. Your target is Bracket 3.')
     expect(region).toHaveTextContent('Based on: 4 Game Changers.')
     expect(region.querySelector('svg')).not.toBeNull()
-    await user.click(screen.getByRole('radio', { name: /4Optimized/ }))
+    await user.click(screen.getByRole('radio', { name: /4High-Power/ }))
     expect(region).toBeEmptyDOMElement()
-    await user.click(screen.getByRole('radio', { name: /2Core/ }))
+    await user.click(screen.getByRole('radio', { name: /2Battlecruiser/ }))
     expect(region).toHaveTextContent('Your target is Bracket 2.')
   })
   it('saving is allowed with the warning showing, and nothing about the window says anything is restricted', async () => {
     const { user, props } = await setup({ data: { ...SET, bracket: 3, implied } })
-    await user.click(screen.getByRole('radio', { name: /2Core/ }))
+    await user.click(screen.getByRole('radio', { name: /2Battlecruiser/ }))
     expect(props.onSave).toHaveBeenCalledWith({ bracket: 2 })
     expect(dialog().textContent).not.toMatch(/restrict|only suggest|recommended for your bracket|filtered/i)
   })
@@ -206,7 +206,7 @@ describe('Strategy window: autosave', () => {
   })
   it('the bracket saves the moment it is picked, alone', async () => {
     const { user, props } = await setup({ data: SET })
-    await user.click(screen.getByRole('radio', { name: /3Upgraded/ }))
+    await user.click(screen.getByRole('radio', { name: /3Clash/ }))
     expect(props.onSave).toHaveBeenCalledTimes(1)
     expect(props.onSave).toHaveBeenCalledWith({ bracket: 3 })
   })
@@ -214,7 +214,7 @@ describe('Strategy window: autosave', () => {
     let finish: (r: { ok: true }) => void = () => {}
     const onSave = vi.fn(() => new Promise<{ ok: true }>((res) => (finish = res)))
     const { user } = await setup({ data: SET, onSave })
-    await user.click(screen.getByRole('radio', { name: /3Upgraded/ }))
+    await user.click(screen.getByRole('radio', { name: /3Clash/ }))
     expect(screen.getByTestId('save-status')).toHaveTextContent('Saving…')
     await act(async () => finish({ ok: true }))
     expect(screen.getByTestId('save-status')).toHaveTextContent(/Saved at/)

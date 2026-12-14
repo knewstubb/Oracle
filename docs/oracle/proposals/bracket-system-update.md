@@ -1,6 +1,6 @@
 # Proposal: Commander Brackets update of 14 December 2026
 
-Status: PROPOSED (nothing built, no stored-data changes made)
+Status: APPROVED 2026-12-15 by the owner ("I agree with all these proposals"). Steps A, B, C built; Steps D and E not built (see report 2026-12-15-developer-bracket-update).
 Date: 2026-12-15
 Author: Gene (research and proposal)
 

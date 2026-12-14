@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, WifiOff, XCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton'
-import { bracketName } from '@/lib/deck-bracket'
+import { bracketName, oldBracketName } from '@/lib/deck-bracket'
 import { bracketWarning, type StrategyWindowData } from '@/lib/deck-strategy-window'
 import { fetchStrategy, strategyKey, useOpenDeckSettings } from './DeckSettingsHost'
 import { useOnlineStatus } from './useOnlineStatus'
@@ -84,6 +84,12 @@ export function StrategyBlock({ deckId }: StrategyBlockProps) {
           {data.summary || 'Add a bracket and a one-line summary of how this deck plays'}
         </p>
       </div>
+      {data.bracketNeedsReview && data.bracket !== null && (
+        <p className="flex gap-2 text-[length:var(--fs-sm)] text-amber-300" data-testid="bracket-review-flag">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>Set under the old rules ({data.bracket} {oldBracketName(data.bracket)}). Please confirm.</span>
+        </p>
+      )}
       {warning && (
         <p className="flex gap-2 text-[length:var(--fs-sm)] text-amber-300" data-testid="strategy-block-warning">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

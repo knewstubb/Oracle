@@ -3,12 +3,12 @@ import { BRACKETS, bracketLabel, bracketName, parseBracket } from '../deck-brack
 import { SUMMARY_MAX, STRATEGY_MAX, bracketWarning, shortDateText, validateWindowInput } from '../deck-strategy-window'
 describe('bracket names (number first)', () => {
   it('has the owner\'s five names in order', () => {
-    expect(BRACKETS.map((b) => `${b.number} ${b.name}`)).toEqual(['1 Exhibition', '2 Core', '3 Upgraded', '4 Optimized', '5 cEDH'])
+    expect(BRACKETS.map((b) => `${b.number} ${b.name}`)).toEqual(['1 Exhibition', '2 Battlecruiser', '3 Clash', '4 High-Power', '5 Unlimited'])
   })
   it('the label starts with the number and the name is optional', () => {
-    expect(bracketLabel(3)).toBe('3 Upgraded')
+    expect(bracketLabel(3)).toBe('3 Clash')
     expect(bracketLabel(3, false)).toBe('3')
-    expect(bracketName(5)).toBe('cEDH')
+    expect(bracketName(5)).toBe('Unlimited')
     expect(bracketName(6)).toBeNull()
     expect(bracketName(null)).toBeNull()
   })

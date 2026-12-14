@@ -2,7 +2,7 @@
 // The owner applies the stored-data change (summary, updated_by, bracket 5) later, so every read and write here
 // has to work before it exists: a missing column is a normal state, never an error shown to the owner.
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { parseBracket } from './deck-bracket'
+import { bracketNeedsReview, parseBracket } from './deck-bracket'
 import type { ImpliedBracket, StrategyWindowData } from './deck-strategy-window'
 const NEW_COLUMNS = 'bracket, strategy_notes, table_context, summary, updated_by, updated_at'
 const OLD_COLUMNS = 'bracket, strategy_notes, table_context, updated_at'
@@ -44,6 +44,7 @@ export function toWindowData(row: Row | null, canStoreNewFields: boolean, implie
     playgroup: row?.table_context ?? '',
     updatedBy: row?.updated_by === 'owner' || row?.updated_by === 'claude' ? row.updated_by : null,
     updatedAt: row?.updated_at ?? null,
+    bracketNeedsReview: bracketNeedsReview(parseBracket(row?.bracket), row?.updated_at),
     canStoreNewFields,
     implied,
   }
@@ -78,6 +79,12 @@ export type SaveOutcome =
 export async function saveStrategyWindow(supabase: SupabaseClient, userId: string, deckId: number, values: SaveValues, now: Date): Promise<SaveOutcome> {
   const base: Record<string, unknown> = { deck_id: deckId, user_id: userId, updated_at: now.toISOString() }
   if (values.bracket !== undefined) base.bracket = values.bracket
+  else {
+    // Editing other fields must not quietly count as re-confirming a bracket saved under the old rules.
+    const cur = await supabase.from('deck_strategy').select('bracket, updated_at').eq('deck_id', deckId).eq('user_id', userId).maybeSingle()
+    const row = cur.data as Row | null
+    if (row && bracketNeedsReview(parseBracket(row.bracket), row.updated_at)) delete base.updated_at
+  }
   if (values.strategy !== undefined) base.strategy_notes = values.strategy
   if (values.playgroup !== undefined) base.table_context = values.playgroup
   const withNew: Record<string, unknown> = { ...base, updated_by: 'owner' }

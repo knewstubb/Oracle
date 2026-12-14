@@ -55,7 +55,7 @@ describe('get_deck: deck, strategy, health, cards, in that order', () => {
   it('strategy carries the target bracket with its name, the summary, the Strategy text, the playgroup and who changed it last', async () => {
     const r = await get(strategyDb({ bracket: 3, strategy_notes: 'Eat the graveyard.', table_context: 'Friday pod', summary: 'Plants and recursion', updated_by: 'claude', updated_at: '2026-11-19T10:00:00Z' }).db)
     expect(r.strategy).toMatchObject({
-      targetBracket: { value: 3, name: 'Upgraded', source: 'deck_strategy' },
+      targetBracket: { value: 3, name: 'Clash', source: 'deck_strategy' },
       summary: 'Plants and recursion',
       strategy: 'Eat the graveyard.',
       playgroup: 'Friday pod',
@@ -63,9 +63,9 @@ describe('get_deck: deck, strategy, health, cards, in that order', () => {
     })
     expect(r.strategy.note).toBeUndefined()
   })
-  it('bracket 5 reads as 5 cEDH', async () => {
+  it('bracket 5 reads as 5 Unlimited', async () => {
     const r = await get(strategyDb({ bracket: 5 }).db)
-    expect(r.strategy.targetBracket).toMatchObject({ value: 5, name: 'cEDH' })
+    expect(r.strategy.targetBracket).toMatchObject({ value: 5, name: 'Unlimited' })
   })
   it('health is the short Deck health check; a failed check says so and is never a passing result', async () => {
     const ok = await get(strategyDb(null).db)
@@ -97,7 +97,7 @@ describe('get_deck: deck, strategy, health, cards, in that order', () => {
   it('before the stored-data update the older fields still come back, with a plain note instead of an error', async () => {
     const r = await get(strategyDb({ bracket: 2, strategy_notes: 'Keep it fun.', table_context: null, updated_at: '2026-11-19T10:00:00Z' }, { newColumns: false }).db)
     expect(r.ok).toBe(true)
-    expect(r.strategy).toMatchObject({ targetBracket: { value: 2, name: 'Core' }, strategy: 'Keep it fun.', summary: null, lastChanged: { by: null } })
+    expect(r.strategy).toMatchObject({ targetBracket: { value: 2, name: 'Battlecruiser' }, strategy: 'Keep it fun.', summary: null, lastChanged: { by: null } })
     expect(r.strategy.note).toMatch(/not stored yet/)
   })
   it('every strategy read carries the owner id', async () => {

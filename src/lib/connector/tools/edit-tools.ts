@@ -153,7 +153,7 @@ export const setDeckSetupInput = z
       .optional()
       .describe('Required with strategy. Copy strategy.version from get_deck (the time the Strategy was last changed), or the word none when get_deck shows no Strategy yet. If the Strategy changed since you read it, the rewrite is refused and nothing is changed.'),
     playgroup: z.string().trim().max(PLAYGROUP_MAX).nullable().optional().describe(`Who the owner usually plays against, at most ${PLAYGROUP_MAX} characters, or null to clear it.`),
-    bracket: z.number().int().min(BRACKET_MIN).max(BRACKET_MAX).nullable().optional().describe('The owner\'s TARGET bracket, 1 to 5 (1 Exhibition, 2 Core, 3 Upgraded, 4 Optimized, 5 cEDH), or null to clear it. When the owner has not set one, ask them; do not assume. The bracket never limits which cards you may suggest.'),
+    bracket: z.number().int().min(BRACKET_MIN).max(BRACKET_MAX).nullable().optional().describe('The owner\'s TARGET bracket, 1 to 5 (1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited), or null to clear it. When the owner has not set one, ask them; do not assume. The bracket never limits which cards you may suggest.'),
   })
   .refine((v) => v.strategy === undefined || v.based_on !== undefined, {
     message: 'Send based_on with strategy: the strategy.version from get_deck, or none when there is no Strategy yet. Nothing was changed.',

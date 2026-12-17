@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 vi.mock('@supabase/ssr', () => ({
-  createServerClient: () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }),
+  createServerClient: () => ({ auth: { getClaims: async () => ({ data: { claims: null }, error: null }) } }),
 }))
 
 import { middleware } from '@/middleware'

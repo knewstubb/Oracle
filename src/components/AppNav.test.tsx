@@ -31,7 +31,7 @@ describe('AppNav', () => {
   it('labels every destination and marks the active one', () => {
     mockPath = '/collection'
     render(<AppNav />)
-    for (const name of ['Decks', 'Collection', 'Wishlist', 'Picklist', 'New Deck', 'Search', 'Settings', 'Account and sign out']) {
+    for (const name of ['Decks', 'Collection', 'Wishlist', 'Picklist', 'Add card', 'Search', 'Settings', 'Account and sign out']) {
       expect(screen.getAllByLabelText(name).length).toBeGreaterThan(0)
     }
     const current = screen.getAllByRole('link', { hidden: true }).filter((l) => l.getAttribute('aria-current') === 'page')
@@ -81,5 +81,35 @@ describe('AppTabBar', () => {
     expect(screen.getByLabelText('More')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'New Deck', hidden: true }))
     expect(openNewDeck).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('context-aware +', () => {
+  const cases: [string, string][] = [
+    ['/', 'New Deck'],
+    ['/decks/new', 'New Deck'],
+    ['/collection', 'Add card'],
+    ['/decks/12', 'Add card'],
+  ]
+  it.each(cases)('on %s the phone + is "%s"', async (path, name) => {
+    mockPath = path
+    openNewDeck.mockClear()
+    const added = vi.fn()
+    window.addEventListener('oracle:add-card', added)
+    render(<AppTabBar />)
+    await userEvent.click(screen.getByRole('button', { name, hidden: true }))
+    expect(openNewDeck).toHaveBeenCalledTimes(name === 'New Deck' ? 1 : 0)
+    expect(added).toHaveBeenCalledTimes(name === 'Add card' ? 1 : 0)
+    window.removeEventListener('oracle:add-card', added)
+  })
+
+  it('the desktop rail + follows the same rule', async () => {
+    mockPath = '/collection'
+    const added = vi.fn()
+    window.addEventListener('oracle:add-card', added)
+    render(<AppNav />)
+    await userEvent.click(screen.getByRole('button', { name: 'Add card' }))
+    expect(added).toHaveBeenCalledTimes(1)
+    window.removeEventListener('oracle:add-card', added)
   })
 })

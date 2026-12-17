@@ -27,6 +27,7 @@ import { clearPersistedCache } from '@/lib/persisted-cache'
 import { CardDataLastUpdate } from '@/components/CardDataLastUpdate'
 import { OVERLAY_BACKDROP } from '@/lib/overlay-classes'
 import { useNewDeck } from '@/contexts/NewDeckContext'
+import { plusActionForPath, plusLabel, requestAddCard } from '@/lib/plus-action'
 
 interface NavItem {
   label: string
@@ -98,6 +99,9 @@ export function AppNav() {
   const pathname = usePathname()
   const { openNewDeck } = useNewDeck()
   if (isAuthPath(pathname)) return null
+  const plusAction = plusActionForPath(pathname)
+  const plusName = plusLabel(plusAction)
+  const onPlus = plusAction === 'add-card' ? requestAddCard : openNewDeck
 
   return (
     <>
@@ -121,13 +125,13 @@ export function AppNav() {
         ))}
         <button
           type="button"
-          onClick={openNewDeck}
-          aria-label="New Deck"
+          onClick={onPlus}
+          aria-label={plusName}
           aria-haspopup="dialog"
           className={cn(iconBtn, 'mt-1 bg-primary text-primary-foreground hover:bg-primary/85 hover:text-primary-foreground')}
         >
           <Plus className="h-[22px] w-[22px]" strokeWidth={1.6} aria-hidden="true" />
-          <Tip>New Deck</Tip>
+          <Tip>{plusName}</Tip>
         </button>
         <div className="flex-1" />
         <button type="button" onClick={openSearch} aria-label="Search" className={iconBtn}>
@@ -217,6 +221,7 @@ export function AppTabBar() {
   if (isAuthPath(pathname)) return null
 
   const moreActive = moreItems.some((i) => isNavItemActive(pathname, i.href))
+  const plusAction = plusActionForPath(pathname)
 
   return (
     <>
@@ -228,8 +233,8 @@ export function AppTabBar() {
         <TabLink item={COLLECTION} pathname={pathname} />
         <button
           type="button"
-          onClick={openNewDeck}
-          aria-label="New Deck"
+          onClick={plusAction === 'add-card' ? requestAddCard : openNewDeck}
+          aria-label={plusLabel(plusAction)}
           aria-haspopup="dialog"
           className="relative flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors focus-visible:outline-2 focus-visible:outline-primary"
         >

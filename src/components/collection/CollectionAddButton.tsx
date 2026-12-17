@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ClipboardList, FileUp, Plus, Search, TextCursorInput } from 'lucide-react'
+import { ClipboardList, FileUp, TextCursorInput } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ADD_CARD_EVENT } from '@/lib/plus-action'
 import { openCollectionImport } from '@/components/collection/CollectionImportButton'
 import type { ImportDestination } from '../../../docs/oracle/contracts/know-where-cards-are.types'
 import type { ImportCondition } from '../../../docs/oracle/contracts/import-row-editing.types'
@@ -39,35 +39,30 @@ export function destinationForBinder(binderId: number | null): ImportDestination
 }
 
 /**
- * The Add button: one card at a time, a pasted text list, or a CSV. All three end in the same review
- * window the import uses, so nothing is saved until the owner has seen it.
+ * The Add card window, opened by the app's + button (Collection page). Add one card is the default;
+ * "Paste a text list" and "Import a CSV file" are one tap away inside it. All three end in the same
+ * review window the import uses, so nothing is saved until the owner has seen it.
  */
-export function CollectionAddButton({ binderId, binderName }: { binderId: number | null; binderName: string | null }) {
+export function CollectionAddHost({ binderId, binderName }: { binderId: number | null; binderName: string | null }) {
   const [dialog, setDialog] = useState<'card' | 'list' | null>(null)
   const destination = destinationForBinder(binderId)
 
+  useEffect(() => {
+    const open = () => setDialog('card')
+    window.addEventListener(ADD_CARD_EVENT, open)
+    return () => window.removeEventListener(ADD_CARD_EVENT, open)
+  }, [])
+
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button size="sm" className="gap-1.5 text-[length:var(--fs-sm)]" aria-label="Add to collection">
-            <Plus className="size-3.5" aria-hidden="true" />
-            Add
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-56">
-          <DropdownMenuItem onClick={() => setDialog('card')}>
-            <Search className="size-4" aria-hidden="true" /> Add one card
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setDialog('list')}>
-            <ClipboardList className="size-4" aria-hidden="true" /> Paste a text list
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => openCollectionImport({ destination })}>
-            <FileUp className="size-4" aria-hidden="true" /> Import a CSV file
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <AddCardDialog open={dialog === 'card'} onClose={() => setDialog(null)} destination={destination} binderName={binderName} />
+      <AddCardDialog
+        open={dialog === 'card'}
+        onClose={() => setDialog(null)}
+        destination={destination}
+        binderName={binderName}
+        onPasteList={() => setDialog('list')}
+        onImportCsv={() => { setDialog(null); openCollectionImport({ destination }) }}
+      />
       <PasteListDialog open={dialog === 'list'} onClose={() => setDialog(null)} destination={destination} binderName={binderName} />
     </>
   )
@@ -118,7 +113,7 @@ interface DialogProps {
   binderName: string | null
 }
 
-function AddCardDialog({ open, onClose, destination, binderName }: DialogProps) {
+function AddCardDialog({ open, onClose, destination, binderName, onPasteList, onImportCsv }: DialogProps & { onPasteList: () => void; onImportCsv: () => void }) {
   const [query, setQuery] = useState('')
   const [names, setNames] = useState<string[]>([])
   const [chosen, setChosen] = useState<string | null>(null)
@@ -266,6 +261,14 @@ function AddCardDialog({ open, onClose, destination, binderName }: DialogProps) 
               </div>
             </>
           )}
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[length:var(--fs-xs)]">
+          <button type="button" onClick={() => { reset(); onPasteList() }} className="inline-flex min-h-8 items-center gap-1.5 text-muted-foreground hover:text-foreground">
+            <ClipboardList className="size-3.5" aria-hidden="true" /> Paste a text list instead
+          </button>
+          <button type="button" onClick={() => { reset(); onImportCsv() }} className="inline-flex min-h-8 items-center gap-1.5 text-muted-foreground hover:text-foreground">
+            <FileUp className="size-3.5" aria-hidden="true" /> Import a CSV file
+          </button>
         </div>
         <div className="flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={() => { reset(); onClose() }}>Cancel</Button>

@@ -2,7 +2,7 @@
 
 import { Fragment, useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Search, List, LayoutGrid, Columns3, ChevronDown, ChevronRight, Sparkles, Loader2, Check, X, Trash2, Tags, SlidersHorizontal, Plus } from 'lucide-react'
+import { Search, List, LayoutGrid, Columns3, ChevronDown, ChevronRight, Sparkles, Loader2, Check, X, Trash2, Tags, SlidersHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ import type { DeckCard } from '@/components/CardGrid'
 import type { CardSlotStatus, DeckCardLifecycle } from '@/lib/card-status'
 import { isBasicLand, isGenericSlot, isGenericSleeved, getBasicLandDefaultScryfallId } from '@/lib/basic-lands'
 import { AddCardSearch } from '@/components/AddCardSearch'
+import { ADD_CARD_EVENT } from '@/lib/plus-action'
 import { DeckImportButton } from '@/components/DeckImportButton'
 import { CardGroupSection, EditCardInstanceDialog } from '@/components/CardGroupSection'
 import { buildSwipeOrder } from '@/lib/card-details/swipe-order'
@@ -352,6 +353,15 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
   const isPhone = useIsMobile(768)
   const [displaySheetOpen, setDisplaySheetOpen] = useState(false)
   const [addSheetOpen, setAddSheetOpen] = useState(false)
+  // The app's + button asks to add a card: the sheet on phones, the inline search box on desktop.
+  useEffect(() => {
+    const onAddCard = () => {
+      if (isPhone) setAddSheetOpen(true)
+      else document.querySelector<HTMLInputElement>('input[aria-label^="Search for a card to add"]')?.focus()
+    }
+    window.addEventListener(ADD_CARD_EVENT, onAddCard)
+    return () => window.removeEventListener(ADD_CARD_EVENT, onAddCard)
+  }, [isPhone])
   // ── Derived Data ─────────────────────────────────────────────────────────────
 
   const availableCategories = useDeckCategories(cards)
@@ -981,17 +991,6 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
           )}
         </div>
       </div>
-
-      {isPhone && tabMode === 'all' && (
-        <button
-          type="button"
-          onClick={() => setAddSheetOpen(true)}
-          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex h-12 items-center gap-1.5 rounded-full bg-primary px-4 text-[length:var(--fs-sm)] font-medium text-primary-foreground shadow-lg transition-transform active:scale-95 md:hidden"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Add card
-        </button>
-      )}
 
       {isPhone && (
         <>

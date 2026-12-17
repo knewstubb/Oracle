@@ -10,7 +10,7 @@ import { useCollectionRollup } from '@/hooks/useCollectionRollup'
 import { useCollectionPrintings, useCollectionSummary } from '@/hooks/useCollectionPrintings'
 import { CollectionImportButton, CollectionImportDialogHost } from '@/components/collection/CollectionImportButton'
 import { CollectionExportButton } from '@/components/collection/CollectionExportButton'
-import { CollectionAddButton } from '@/components/collection/CollectionAddButton'
+import { CollectionAddHost } from '@/components/collection/CollectionAddButton'
 import { CollectionColumnsButton } from '@/components/collection/CollectionColumnsButton'
 import { MOBILE_COLUMN_KEY, defaultColumnIds, readColumnIds, resolveMobileColumn, saveColumnIds, type ColumnId } from '@/lib/collection-columns'
 import {
@@ -24,7 +24,7 @@ import {
 import { CopyRowActions, allCopyIds } from '@/components/collection/CopyRowActions'
 import { PrintingTileGrid } from '@/components/collection/PrintingTileGrid'
 import { RailHeader, PageFooter } from '@/components/layout/PageRail'
-import { BindersRail } from '@/components/storage/BindersRail'
+import { BindersRail, BinderMenuSection, ManageBindersDialog } from '@/components/storage/BindersRail'
 import { BinderBulkBar, type BinderKind } from '@/components/storage/BinderBulkBar'
 import { buildRailItems, locationParamForKey, type RailItem, type SystemCounts } from '@/components/storage/binder-rail-items'
 import { useStorageOverview } from '@/components/storage/useStorageOverview'
@@ -95,6 +95,7 @@ function CollectionPageInner() {
 
   // Compact rows (remembered)
   const [compact, setCompact] = useState(false)
+  const [manageBindersOpen, setManageBindersOpen] = useState(false)
   // Ticked rows (keys); cleared whenever the list itself changes
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -428,8 +429,6 @@ function CollectionPageInner() {
   const contextLabel = activeRailItem?.label ?? (inBinder ? 'Binder' : 'Full collection')
   const contextColor = activeRailItem?.color ?? null
 
-  const addButton = <CollectionAddButton binderId={addBinderId} binderName={addBinderId === null ? null : contextLabel} />
-
   const railHeader = (
     <RailHeader
       title="Collection"
@@ -437,7 +436,6 @@ function CollectionPageInner() {
       subtitle={
         fullCount === null ? 'Loading…' : `${fullCount.toLocaleString()} owned${collectionValue !== null ? ` · ${formatPrice(collectionValue)} value` : ''}`
       }
-      actions={addButton}
     />
   )
 
@@ -547,6 +545,8 @@ function CollectionPageInner() {
   return (
     <div className="flex h-full flex-col bg-[var(--bg-canvas)]">
       <CollectionImportDialogHost />
+      <ManageBindersDialog open={manageBindersOpen} onOpenChange={setManageBindersOpen} />
+      <CollectionAddHost binderId={addBinderId} binderName={addBinderId === null ? null : contextLabel} />
       <div className="mx-auto flex h-full min-h-0 w-full max-w-[var(--content-max-width)] flex-col md:flex-row">
         <BindersRail
           system={railItems.system}
@@ -555,9 +555,7 @@ function CollectionPageInner() {
           activeKey={binderKey}
           fullCount={fullCount}
           header={railHeader}
-          mobileActions={
-addButton
-          }
+          hidePhoneHeader
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {activeIsPriceStale && !isPrintingView && (
@@ -566,6 +564,19 @@ addButton
             </div>
           )}
           <CollectionToolbar
+            phoneTitle="Collection"
+            phoneSubtitle={fullCount !== null ? `${fullCount.toLocaleString()} cards` : undefined}
+            phoneMenuLabel={contextLabel}
+            phoneMenuSection={(close) => (
+              <BinderMenuSection
+                system={railItems.system}
+                custom={railItems.custom}
+                activeKey={binderKey}
+                fullCount={fullCount}
+                onNavigate={close}
+                onManage={() => setManageBindersOpen(true)}
+              />
+            )}
             context={
               <div className="flex min-w-0 items-center gap-2" data-testid="collection-context">
                 {inBinder ? (

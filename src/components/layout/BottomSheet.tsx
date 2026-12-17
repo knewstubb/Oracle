@@ -72,7 +72,7 @@ export function SheetChip({ active, onClick, children, ...rest }: { active?: boo
 }
 
 /** Full-width tappable row for sheet menus. */
-export function SheetRow({ icon, children, trailing, danger, ...rest }: {
+export function SheetRow({ icon, children, trailing, danger, className, ...rest }: {
   icon?: React.ReactNode
   trailing?: React.ReactNode
   danger?: boolean
@@ -81,14 +81,15 @@ export function SheetRow({ icon, children, trailing, danger, ...rest }: {
     <button
       type="button"
       className={cn(
-        'flex min-h-12 w-full items-center gap-3 border-b border-[var(--border-default)] px-1 text-left text-[length:var(--fs-md)] last:border-b-0',
-        danger && 'text-destructive'
+        'flex min-h-12 w-full items-center gap-3 border-b border-[var(--border-default)] px-1 py-1.5 text-left text-[length:var(--fs-md)] last:border-b-0',
+        danger && 'text-destructive',
+        className
       )}
       {...rest}
     >
-      {icon && <span className="shrink-0 text-muted-foreground" aria-hidden="true">{icon}</span>}
-      <span className="min-w-0 flex-1">{children}</span>
-      {trailing}
+      {icon && <span className="flex w-5 shrink-0 justify-center text-muted-foreground" aria-hidden="true">{icon}</span>}
+      <span className="min-w-0 flex-1 break-words">{children}</span>
+      {trailing && <span className="ml-2 shrink-0">{trailing}</span>}
     </button>
   )
 }

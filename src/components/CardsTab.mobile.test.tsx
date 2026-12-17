@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CardsTab } from './CardsTab'
@@ -143,12 +143,12 @@ describe('CardsTab mobile layout', () => {
     expect(within(viewGroup).getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('opens the Add card sheet from the floating pill with search input and Maybeboard toggle', async () => {
+  it('opens the Add card sheet from the app + button (no floating pill) with search input and Maybeboard toggle', async () => {
     const user = userEvent.setup()
     renderCardsTab()
 
-    const fab = screen.getByRole('button', { name: 'Add card' })
-    await user.click(fab)
+    expect(screen.queryByRole('button', { name: 'Add card' })).toBeNull()
+    act(() => { window.dispatchEvent(new CustomEvent('oracle:add-card')) })
 
     const dialog = await screen.findByRole('dialog', { name: 'Add card' })
     expect(within(dialog).getByRole('combobox', { name: 'Search for a card to add' })).toBeInTheDocument()

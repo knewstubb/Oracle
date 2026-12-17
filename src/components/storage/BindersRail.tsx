@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Skeleton } from '@/components/ui/skeleton'
 import { StorageLocationsSettings } from '@/components/settings/storage-locations-settings'
 import { cn } from '@/lib/utils'
-import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
+import { BottomSheet, SheetLabel, SheetRow } from '@/components/layout/BottomSheet'
 import { PhoneHeader } from '@/components/layout/PageRail'
 import { binderHref, type RailItem } from './binder-rail-items'
 
@@ -65,6 +65,77 @@ export function SectionLabel({ children, action }: { children: React.ReactNode; 
   )
 }
 
+export function ManageBindersDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const queryClient = useQueryClient()
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next)
+        if (!next) void queryClient.invalidateQueries({ queryKey: ['storage'] })
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Manage binders</DialogTitle>
+        </DialogHeader>
+        <StorageLocationsSettings />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/**
+ * Phone: the binder choice (Full collection, each binder with its card count, Manage binders) as one
+ * block for the Collection menu sheet. Each row stacks the name and the count apart so neither runs into the other.
+ */
+export function BinderMenuSection({ system, custom, activeKey, fullCount, onNavigate, onManage }: {
+  system: RailItem[]
+  custom: RailItem[]
+  activeKey: string | null
+  fullCount: number | null
+  /** Called after a binder is chosen (closes the sheet). */
+  onNavigate?: () => void
+  /** Opens the Manage binders window (kept by the page, since this block closes with the sheet). */
+  onManage: () => void
+}) {
+  const router = useRouter()
+  const go = (href: string) => { onNavigate?.(); router.push(href, { scroll: false }) }
+  const countOf = (n: number | null) => (n !== null ? <span className="text-muted-foreground tabular-nums">{n.toLocaleString()}</span> : undefined)
+  return (
+    <div data-testid="binder-menu-section">
+      <SheetLabel>Binder</SheetLabel>
+      <SheetRow
+        onClick={() => go(binderHref(null))}
+        icon={<Layers className="size-4" />}
+        trailing={countOf(fullCount)}
+        aria-current={activeKey === null ? 'true' : undefined}
+        className={activeKey === null ? 'font-semibold text-primary' : undefined}
+      >
+        Full collection
+      </SheetRow>
+      {[...system, ...custom].map((i) => (
+        <SheetRow
+          key={i.key}
+          onClick={() => go(i.href)}
+          icon={<RailIconMark item={i} />}
+          trailing={countOf(i.count)}
+          aria-current={i.key === activeKey ? 'true' : undefined}
+          className={i.key === activeKey ? 'font-semibold text-primary' : undefined}
+        >
+          {i.label}
+        </SheetRow>
+      ))}
+      <SheetRow
+        onClick={() => { onNavigate?.(); onManage() }}
+        icon={<Settings2 className="size-4" />}
+      >
+        Manage binders
+      </SheetRow>
+    </div>
+  )
+}
+
 export function BindersRail({
   system,
   custom,
@@ -73,6 +144,7 @@ export function BindersRail({
   fullCount,
   header,
   mobileActions,
+  hidePhoneHeader = false,
 }: {
   system: RailItem[]
   custom: RailItem[]
@@ -85,23 +157,22 @@ export function BindersRail({
   header?: React.ReactNode
   /** Extra buttons beside the phone dropdown (Add). */
   mobileActions?: React.ReactNode
+  /** The page draws its own phone header and binder menu (BinderMenuSection), so skip this one. */
+  hidePhoneHeader?: boolean
 }) {
   const router = useRouter()
   const active = activeKey
   const [manageOpen, setManageOpen] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const go = (href: string) => { setSheetOpen(false); router.push(href, { scroll: false }) }
-  const queryClient = useQueryClient()
   const all = [...system, ...custom]
 
   const openManage = () => setManageOpen(true)
-  const onManageChange = (open: boolean) => {
-    setManageOpen(open)
-    if (!open) void queryClient.invalidateQueries({ queryKey: ['storage'] })
-  }
 
   return (
     <>
+      {!hidePhoneHeader && (
+        <>
       {/* Phone and small tablet: title + one binder button that opens a bottom sheet */}
       <PhoneHeader
         title="Collection"
@@ -134,6 +205,8 @@ export function BindersRail({
         ))}
         <SheetRow onClick={() => { setSheetOpen(false); openManage() }} icon={<Settings2 className="size-4" />} aria-label="Manage binders">Manage binders</SheetRow>
       </BottomSheet>
+        </>
+      )}
 
       {/* Desktop rail */}
       <nav
@@ -196,14 +269,7 @@ export function BindersRail({
         </div>
       </nav>
 
-      <Dialog open={manageOpen} onOpenChange={onManageChange}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Manage binders</DialogTitle>
-          </DialogHeader>
-          <StorageLocationsSettings />
-        </DialogContent>
-      </Dialog>
+      <ManageBindersDialog open={manageOpen} onOpenChange={setManageOpen} />
     </>
   )
 }

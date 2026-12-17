@@ -6,6 +6,7 @@ import {
   LayoutList,
   Search,
   SlidersHorizontal,
+  ChevronDown,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -110,6 +111,13 @@ export interface CollectionToolbarProps {
   /** Compact rows switch (list view). Shown only when onCompactChange is given; the choice is remembered. */
   compact?: boolean
   onCompactChange?: (compact: boolean) => void
+  /** Phone only: page title and count shown at the left of the top row. */
+  phoneTitle?: string
+  phoneSubtitle?: string
+  /** Phone only: what the menu button shows (the open binder, e.g. "Full collection"). */
+  phoneMenuLabel?: string
+  /** Phone only: the binder choice, shown at the top of the one menu that also holds the filters. */
+  phoneMenuSection?: (close: () => void) => ReactNode
   /** Hide the List/Grid toggle (for example inside a binder, where only the list applies). */
   hideViewToggle?: boolean
 }
@@ -144,9 +152,14 @@ export function CollectionToolbar({
   compact = false,
   onCompactChange,
   hideViewToggle = false,
+  phoneTitle = 'Collection',
+  phoneSubtitle,
+  phoneMenuLabel = 'Full collection',
+  phoneMenuSection,
 }: CollectionToolbarProps) {
   const isPhone = useIsMobile(768)
   const [filterSheetOpen, setFilterSheetOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(searchQuery !== '')
   // ─── Internal debounced search ─────────────────────────────────
   const [localSearch, setLocalSearch] = useState(searchQuery)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -188,6 +201,18 @@ export function CollectionToolbar({
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
   }, [])
+
+  // Closing the search also clears it, so no hidden search keeps filtering the list.
+  const closeSearch = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = null
+    setLocalSearch('')
+    if (lastCommittedRef.current !== '') {
+      lastCommittedRef.current = ''
+      onSearchChange('')
+    }
+    setSearchOpen(false)
+  }, [onSearchChange])
 
   // ─── View mode persistence ─────────────────────────────────────
   const handleViewModeChange = useCallback(
@@ -272,30 +297,58 @@ export function CollectionToolbar({
   if (isPhone) {
     return (
       <>
-        <PageBar className="flex-nowrap py-1">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[rgba(255,255,255,0.3)]" aria-hidden="true" />
-            <input
-              type="text"
-              placeholder={searchPlaceholder}
-              value={localSearch}
-              onChange={(e) => handleSearchInput(e.target.value)}
-              className="h-11 w-full rounded-lg pl-9 pr-3 text-[length:var(--fs-md)] text-white placeholder:text-[rgba(255,255,255,0.3)]"
-              style={{ background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.1)' }}
-              aria-label="Search cards by name"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setFilterSheetOpen(true)}
-            aria-label={filterCount > 0 ? `Filters (${filterCount} on)` : 'Filters'}
-            className={cn('flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-default)] px-3 text-[length:var(--fs-sm)]', filterCount > 0 && 'border-primary text-[var(--accent-primary-text)]')}
-          >
-            <SlidersHorizontal className="size-4" aria-hidden="true" />
-            Filter
-            {filterCount > 0 && <span className="rounded-full bg-primary/30 px-1.5 text-[10px] tabular-nums" aria-hidden="true">{filterCount}</span>}
-          </button>
-        </PageBar>
+        {/* Row 1: title, Search button, and one menu (binder + filters). Searching swaps the row for the search box. */}
+        {searchOpen ? (
+          <PageBar className="flex-nowrap py-1" data-testid="phone-search-row">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[rgba(255,255,255,0.3)]" aria-hidden="true" />
+              <input
+                type="text"
+                autoFocus
+                placeholder={searchPlaceholder}
+                value={localSearch}
+                onChange={(e) => handleSearchInput(e.target.value)}
+                className="h-11 w-full rounded-lg pl-9 pr-3 text-[length:var(--fs-md)] text-white placeholder:text-[rgba(255,255,255,0.3)]"
+                style={{ background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.1)' }}
+                aria-label="Search cards by name"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={closeSearch}
+              aria-label="Close search"
+              className="flex h-11 shrink-0 items-center rounded-lg px-3 text-[length:var(--fs-sm)] text-muted-foreground hover:text-foreground"
+            >
+              Cancel
+            </button>
+          </PageBar>
+        ) : (
+          <PageBar className="flex-nowrap py-1" data-testid="phone-top-row">
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[length:var(--fs-lg)] font-semibold leading-tight">{phoneTitle}</div>
+              {phoneSubtitle && <div className="truncate text-[length:var(--fs-xs)] text-muted-foreground">{phoneSubtitle}</div>}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search"
+              className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-default)]"
+            >
+              <Search className="size-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(true)}
+              aria-label={filterCount > 0 ? `Binders and filters: ${phoneMenuLabel} (${filterCount} on)` : `Binders and filters: ${phoneMenuLabel}`}
+              className={cn('flex h-11 min-w-0 max-w-[55%] items-center gap-1.5 rounded-lg border border-[var(--border-default)] px-3 text-[length:var(--fs-sm)]', filterCount > 0 && 'border-primary text-[var(--accent-primary-text)]')}
+            >
+              <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{phoneMenuLabel}</span>
+              {filterCount > 0 && <span className="rounded-full bg-primary/30 px-1.5 text-[10px] tabular-nums" aria-hidden="true">{filterCount}</span>}
+              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+          </PageBar>
+        )}
         {onRollupChange && (
           <div className="flex px-4 pb-2">
             {listModeControl('min-h-11 flex-1 text-[length:var(--fs-sm)]', 'flex w-full')}
@@ -304,7 +357,7 @@ export function CollectionToolbar({
         <BottomSheet
           open={filterSheetOpen}
           onOpenChange={setFilterSheetOpen}
-          title="Filter and sort"
+          title="Binders and filters"
           tall
           footer={(
             <div className="flex gap-2">
@@ -313,6 +366,7 @@ export function CollectionToolbar({
             </div>
           )}
         >
+          {phoneMenuSection?.(() => setFilterSheetOpen(false))}
           <SheetLabel>Colour</SheetLabel>
           <ColorIdentityFilter selectedColors={selectedColors} onColorsChange={onColorsChange} mode={colorMode} onModeChange={onColorModeChange} />
           <SheetLabel>In decks</SheetLabel>

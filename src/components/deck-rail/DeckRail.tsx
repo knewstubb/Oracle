@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { BarChart3, ChevronDown } from 'lucide-react'
 import { CardImage } from '@/components/CardImage'
 import { cardCountView, type RailCard } from '@/lib/deck-rail-stats'
 import { FOCUS_RING } from '@/components/deck-strategy/focus'
@@ -50,7 +50,8 @@ export interface DeckRailProps {
 export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCards, secondCommanderScryfallId, totalValue, strategySlot, menuSlot, activeView = 'cards' }: DeckRailProps) {
   const [expanded, setExpanded] = useState(false)
   const isPhone = useIsMobile(768)
-  const [sheet, setSheet] = useState<'overview' | 'health' | 'curve' | 'mana' | 'combos' | null>(null)
+  const [statsOpen, setStatsOpen] = useState(false)
+  const [statsTab, setStatsTab] = useState<'overview' | 'health' | 'curve' | 'mana' | 'combos'>('overview')
   const renameDeck = useRenameDeck(deck.id)
   const { label, over } = cardCountView(totalCards, deckSize)
   const commanderNames = commanders.map((c) => c.name)
@@ -60,7 +61,7 @@ export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCar
   const isPrecon = deck.is_precon_mod || deck.deck_type === 'Precon Mod'
 
   if (isPhone) {
-    const chips: Array<{ key: NonNullable<typeof sheet>; label: string }> = [
+    const tabs: Array<{ key: typeof statsTab; label: string }> = [
       { key: 'overview', label: 'Overview' },
       { key: 'health', label: 'Health' },
       { key: 'curve', label: 'Curve' },
@@ -81,37 +82,58 @@ export function DeckRail({ deck, commanders, cards, totalCards, deckSize, allCar
             </h1>
             <div className="truncate text-[length:var(--fs-sm)] text-muted-foreground">{label}{over > 0 ? ` · ${over} over` : ''}</div>
           </div>
+          <button
+            type="button"
+            onClick={() => setStatsOpen(true)}
+            className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-[length:var(--fs-sm)] font-medium text-foreground hover:bg-[var(--bg-surface-hover)] ${FOCUS_RING}`}
+          >
+            <BarChart3 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            Stats
+          </button>
           {menuSlot && <div className="shrink-0">{menuSlot}</div>}
         </div>
-        <div className="flex gap-1.5 overflow-x-auto px-3 pb-1.5" role="group" aria-label="Deck stats">
-          {chips.map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              onClick={() => setSheet(c.key)}
-              className={`min-h-9 shrink-0 rounded-full border border-[var(--border-default)] px-3 text-[length:var(--fs-sm)] ${FOCUS_RING}`}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-        <BottomSheet open={sheet === 'overview'} onOpenChange={(o) => !o && setSheet(null)} title="Overview" tall>
-          <RailCommander commanders={commanders} companion={companion} />
-          <RailCards deckId={deck.id} totalCards={totalCards} deckSize={deckSize} totalValue={totalValue} picklistActive={activeView === 'picklist'} />
-          <div className="border-t border-[var(--border-subtle)] p-4">{strategySlot}</div>
-        </BottomSheet>
-        <BottomSheet open={sheet === 'health'} onOpenChange={(o) => !o && setSheet(null)} title="Deck health" tall>
-          <RailHealth deckId={deck.id} cards={cards} />
-        </BottomSheet>
-        <BottomSheet open={sheet === 'curve'} onOpenChange={(o) => !o && setSheet(null)} title="Mana curve" tall>
-          <RailCurve cards={cards} deckId={deck.id} analysisActive={activeView === 'analysis'} />
-        </BottomSheet>
-        <BottomSheet open={sheet === 'mana'} onOpenChange={(o) => !o && setSheet(null)} title="Mana" tall>
-          <RailProduction cards={cards} colourIdentity={deck.colour_identity} library={Math.max(0, totalCards - commanders.length)} />
-          <RailManaByTurn cards={cards} commanders={commanderNames} />
-        </BottomSheet>
-        <BottomSheet open={sheet === 'combos'} onOpenChange={(o) => !o && setSheet(null)} title="Combos" tall>
-          <RailCombos deckId={deck.id} active={activeView === 'combos'} />
+        <BottomSheet open={statsOpen} onOpenChange={setStatsOpen} title="Deck stats" tall>
+          <div className="flex gap-1.5 overflow-x-auto pb-3 pt-1" role="tablist" aria-label="Deck stats">
+            {tabs.map((tab) => {
+              const active = statsTab === tab.key
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setStatsTab(tab.key)}
+                  className={cn(
+                    'inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-[length:var(--fs-sm)] font-medium transition-colors',
+                    FOCUS_RING,
+                    active
+                      ? 'border-primary bg-primary/15 text-primary'
+                      : 'border-[var(--border-default)] text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+          <div role="tabpanel" aria-label={tabs.find((t) => t.key === statsTab)?.label}>
+            {statsTab === 'overview' && (
+              <>
+                <RailCommander commanders={commanders} companion={companion} />
+                <RailCards deckId={deck.id} totalCards={totalCards} deckSize={deckSize} totalValue={totalValue} picklistActive={activeView === 'picklist'} />
+                <div className="border-t border-[var(--border-subtle)] p-4">{strategySlot}</div>
+              </>
+            )}
+            {statsTab === 'health' && <RailHealth deckId={deck.id} cards={cards} />}
+            {statsTab === 'curve' && <RailCurve cards={cards} deckId={deck.id} analysisActive={activeView === 'analysis'} />}
+            {statsTab === 'mana' && (
+              <>
+                <RailProduction cards={cards} colourIdentity={deck.colour_identity} library={Math.max(0, totalCards - commanders.length)} />
+                <RailManaByTurn cards={cards} commanders={commanderNames} />
+              </>
+            )}
+            {statsTab === 'combos' && <RailCombos deckId={deck.id} active={activeView === 'combos'} />}
+          </div>
         </BottomSheet>
       </aside>
     )

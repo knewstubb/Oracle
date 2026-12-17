@@ -2,7 +2,7 @@
 
 import { Fragment, useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Search, List, LayoutGrid, Columns3, ChevronDown, ChevronRight, Sparkles, Loader2, Check, X, Trash2, Tags } from 'lucide-react'
+import { Search, List, LayoutGrid, Columns3, ChevronDown, ChevronRight, Sparkles, Loader2, Check, X, Trash2, Tags, SlidersHorizontal, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -31,6 +31,9 @@ import { isCompanion } from '@/lib/command-zone'
 import { CommandZoneSlots } from '@/components/CommandZoneSlots'
 import { CommanderActionsProvider, useCommanderActions } from '@/hooks/useCommanderActions'
 import { actionLabel } from '@/lib/commander-card-actions'
+import { BottomSheet, SheetLabel, SheetChip } from '@/components/layout/BottomSheet'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { getUncategorizedCards } from '@/lib/uncategorized-cards'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -51,6 +54,9 @@ interface CardsTabProps {
   showCommandZone?: boolean
   /** Cards the deck should hold (100 for Commander); decides whether moving a card out to be the companion would break the count. */
   deckTarget?: number | null
+  /** Controlled open state for Auto-Categorize (used when triggered from the phone DeckMenu). */
+  autoCatOpen?: boolean
+  onAutoCatOpenChange?: (open: boolean) => void
 }
 
 // ─── API Response Types ──────────────────────────────────────────────────────
@@ -342,7 +348,10 @@ export function CardsTab(props: CardsTabProps) {
   )
 }
 
-function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, commanderName, showCommandZone = false, deckTarget }: CardsTabProps) {
+function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, commanderName, showCommandZone = false, deckTarget, autoCatOpen, onAutoCatOpenChange }: CardsTabProps) {
+  const isPhone = useIsMobile(768)
+  const [displaySheetOpen, setDisplaySheetOpen] = useState(false)
+  const [addSheetOpen, setAddSheetOpen] = useState(false)
   // ── Derived Data ─────────────────────────────────────────────────────────────
 
   const availableCategories = useDeckCategories(cards)
@@ -608,6 +617,13 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
 
   const swipeOrder = useMemo(() => buildSwipeOrder(groupedCards, maybeboardCards), [groupedCards, maybeboardCards])
 
+  const hasCustomDisplay = groupBy !== 'category' || sortBy !== 'name' || viewMode === 'cards'
+  const resetDisplay = useCallback(() => {
+    setGroupBy('category')
+    setSortBy('name')
+    setViewMode((prev) => (prev === 'cards' ? 'groups' : prev))
+  }, [])
+
   // ── Render ───────────────────────────────────────────────────────────────────
 
   return (
@@ -623,6 +639,62 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
     >
     <div className="flex h-full flex-col">
       {/* ─── Toolbar ──────────────────────────────────────────────────── */}
+      {isPhone ? (
+        <div className="shrink-0 border-b px-3 py-2" style={{ borderColor: 'var(--border-default)' }}>
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                placeholder="Search cards…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-11 w-full rounded-lg pl-9 pr-9 text-[length:var(--fs-md)] text-foreground placeholder:text-muted-foreground focus:outline-none"
+                style={{
+                  background: 'rgba(255,255,255,0.05)',
+                  border: '0.5px solid rgba(255,255,255,0.1)',
+                }}
+                aria-label="Search cards"
+              />
+              {searchQuery.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setDisplaySheetOpen(true)}
+              aria-label={hasCustomDisplay ? 'Display (customised)' : 'Display'}
+              className={cn(
+                'flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-default)] px-3 text-[length:var(--fs-sm)] font-medium',
+                hasCustomDisplay && 'border-primary text-[var(--accent-primary-text)]',
+              )}
+            >
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              Display
+              {hasCustomDisplay && (
+                <span className="size-1.5 rounded-full bg-[var(--accent-primary-text)]" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          <AutoCategorizeButton
+            cards={cards}
+            deckId={deckId}
+            hideTrigger
+            open={autoCatOpen}
+            onOpenChange={onAutoCatOpenChange}
+          />
+        </div>
+      ) : (
       <div className="shrink-0 border-b px-2 py-3 max-md:py-2 @[800px]:px-0" style={{ borderColor: 'var(--border-default)' }}>
         <div className="mx-auto flex flex-wrap max-w-[var(--content-max-width)] items-center gap-2 md:gap-3">
           {/* Tab mode segmented control */}
@@ -747,6 +819,7 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
           </div>
         </div>
       </div>
+      )}
 
       {/* ─── Selection Toolbar (appears when cards are selected) ──────────── */}
       {selectedCardIds.size > 0 && (
@@ -788,7 +861,7 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
       )}
 
       {/* ─── View Content Area ─────────────────────────────────────────── */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-0 py-4 max-md:py-1 @[800px]:px-0">
+      <div className="min-h-0 flex-1 overflow-y-auto px-0 py-4 max-md:py-1 max-md:pb-20 @[800px]:px-0">
         <div className="mx-auto max-w-[var(--content-max-width)]">
           {tabMode === 'picklist' ? (
             <PicklistV2 deckId={deckId} />
@@ -908,6 +981,114 @@ function CardsTabInner({ cards, deckId, scrollToCategory, maxCopies = 1, command
           )}
         </div>
       </div>
+
+      {isPhone && tabMode === 'all' && (
+        <button
+          type="button"
+          onClick={() => setAddSheetOpen(true)}
+          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex h-12 items-center gap-1.5 rounded-full bg-primary px-4 text-[length:var(--fs-sm)] font-medium text-primary-foreground shadow-lg transition-transform active:scale-95 md:hidden"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          Add card
+        </button>
+      )}
+
+      {isPhone && (
+        <>
+          <BottomSheet
+            open={displaySheetOpen}
+            onOpenChange={setDisplaySheetOpen}
+            title="Display"
+            footer={(
+              <div className="flex gap-2">
+                {hasCustomDisplay && (
+                  <button
+                    type="button"
+                    onClick={resetDisplay}
+                    className="min-h-11 rounded-lg border border-[var(--border-default)] px-4 text-[length:var(--fs-sm)]"
+                  >
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDisplaySheetOpen(false)}
+                  className="min-h-11 flex-1 rounded-lg bg-primary text-[length:var(--fs-sm)] font-medium text-primary-foreground"
+                >
+                  Done
+                </button>
+              </div>
+            )}
+          >
+            <SheetLabel>Group by</SheetLabel>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Group by">
+              {([
+                ['category', 'Category'],
+                ['type', 'Type'],
+                ['status', 'Status'],
+                ['cmc', 'CMC'],
+                ['color', 'Colour'],
+                ['price', 'Price'],
+              ] as const).map(([value, label]) => (
+                <SheetChip
+                  key={value}
+                  active={groupBy === value}
+                  onClick={() => setGroupBy(value)}
+                >
+                  {label}
+                </SheetChip>
+              ))}
+            </div>
+
+            <SheetLabel>Sort by</SheetLabel>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sort by">
+              {([
+                ['name', 'Name'],
+                ['type', 'Type'],
+                ['cmc', 'CMC'],
+              ] as const).map(([value, label]) => (
+                <SheetChip
+                  key={value}
+                  active={sortBy === value}
+                  onClick={() => setSortBy(value)}
+                >
+                  {label}
+                </SheetChip>
+              ))}
+            </div>
+
+            <SheetLabel>View</SheetLabel>
+            <div className="flex overflow-hidden rounded-lg border border-[var(--border-default)]" role="group" aria-label="View mode">
+              {([
+                ['List', viewMode !== 'cards', () => { if (viewMode === 'cards') handleViewToggle('groups') }],
+                ['Gallery', viewMode === 'cards', () => handleViewToggle('cards')],
+              ] as const).map(([label, active, onClick]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={onClick}
+                  className={cn(
+                    'min-h-11 flex-1 text-[length:var(--fs-sm)]',
+                    active ? 'bg-primary/20 font-medium text-[var(--accent-primary-text)]' : 'text-muted-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </BottomSheet>
+
+          <BottomSheet open={addSheetOpen} onOpenChange={setAddSheetOpen} title="Add card" tall>
+            <AddCardSearch
+              deckId={deckId}
+              genericBasicCounts={genericBasicCounts}
+              layout="sheet"
+              autoFocus
+            />
+          </BottomSheet>
+        </>
+      )}
     </div>
     </CardDetailsProvider>
   )
@@ -1550,30 +1731,29 @@ interface BatchSuggestionResult {
 interface AutoCategorizeButtonProps {
   cards: DeckCard[]
   deckId: number
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  hideTrigger?: boolean
 }
 
-function AutoCategorizeButton({ cards, deckId }: AutoCategorizeButtonProps) {
-  const [dialogOpen, setDialogOpen] = useState(false)
+function AutoCategorizeButton({ cards, deckId, open, onOpenChange, hideTrigger = false }: AutoCategorizeButtonProps) {
+  const [internalOpen, setInternalOpen] = useState(false)
+  const isControlled = open !== undefined
+  const isOpen = isControlled ? open : internalOpen
+  const setIsOpen = useCallback((next: boolean) => {
+    if (!isControlled) setInternalOpen(next)
+    onOpenChange?.(next)
+  }, [isControlled, onOpenChange])
+
   const [processing, setProcessing] = useState(false)
   const [results, setResults] = useState<BatchSuggestionResult[]>([])
   const [applied, setApplied] = useState<Set<string>>(new Set())
   const queryClient = useQueryClient()
 
   // Find uncategorized cards (category is 'Other' or missing)
-  const uncategorizedCards = useMemo(() => {
-    return cards.filter((card) => {
-      // Skip basic lands
-      if (isBasicLand(card.card_name)) return false
-      // Skip commanders
-      if (card.is_commander || isCompanion(card)) return false
-      
-      const parsed = parseCategoriesCapped(card.categories)
-      return parsed.primary_category === 'Other' || parsed.primary_category === ''
-    })
-  }, [cards])
+  const uncategorizedCards = useMemo(() => getUncategorizedCards(cards), [cards])
 
-  const handleOpen = async () => {
-    setDialogOpen(true)
+  const fetchSuggestions = useCallback(async () => {
     setProcessing(true)
     setResults([])
     setApplied(new Set())
@@ -1596,6 +1776,18 @@ function AutoCategorizeButton({ cards, deckId }: AutoCategorizeButtonProps) {
     } finally {
       setProcessing(false)
     }
+  }, [uncategorizedCards])
+
+  const wasOpenRef = useRef(false)
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current && uncategorizedCards.length > 0) {
+      void fetchSuggestions()
+    }
+    wasOpenRef.current = isOpen
+  }, [isOpen, fetchSuggestions, uncategorizedCards.length])
+
+  const handleOpen = () => {
+    setIsOpen(true)
   }
 
   const handleApplySingle = async (cardName: string, suggestion: CategorySuggestion) => {
@@ -1687,17 +1879,19 @@ function AutoCategorizeButton({ cards, deckId }: AutoCategorizeButtonProps) {
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={handleOpen}
-        className="gap-1.5"
-      >
-        <Sparkles className="size-3.5" />
-        Auto-Categorize ({uncategorizedCards.length})
-      </Button>
+      {!hideTrigger && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleOpen}
+          className="gap-1.5"
+        >
+          <Sparkles className="size-3.5" />
+          Auto-Categorize ({uncategorizedCards.length})
+        </Button>
+      )}
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="sm:max-w-[500px] max-h-[80vh] flex flex-col" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">

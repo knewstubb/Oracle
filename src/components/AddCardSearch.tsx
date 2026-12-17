@@ -2,8 +2,9 @@
 
 import { useState, useRef, useCallback, useEffect, type ComponentType, type ComponentProps } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Loader2, Bookmark, Crown, Check } from 'lucide-react'
+import { Plus, Loader2, Bookmark, Crown, Check, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { Switch } from '@/components/ui/switch'
 import { createDeckInvalidators } from '@/hooks/useDeckQueryKeys'
 
 // lucide-react forwards an SVG `title` attribute at runtime (it is part of the
@@ -17,6 +18,10 @@ interface AddCardSearchProps {
   deckId: number
   /** Generic basics already in the deck, by name. Typing a basic's name offers "add a generic one". */
   genericBasicCounts?: Map<string, number>
+  /** 'inline' renders the compact desktop bar control; 'sheet' renders a full-width mobile sheet stack. */
+  layout?: 'inline' | 'sheet'
+  /** Auto-focus the search input when mounted (used inside the mobile Add card sheet). */
+  autoFocus?: boolean
 }
 
 /** Basic lands that can be added as a generic (untracked) slot. */
@@ -47,7 +52,7 @@ interface CardSuggestion {
  * - Shows ownership and commander indicators
  * - Supports adding cards directly to Maybeboard via toggle
  */
-export function AddCardSearch({ deckId, genericBasicCounts }: AddCardSearchProps) {
+export function AddCardSearch({ deckId, genericBasicCounts, layout = 'inline', autoFocus = false }: AddCardSearchProps) {
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<CardSuggestion[]>([])
   const [showDropdown, setShowDropdown] = useState(false)
@@ -212,7 +217,8 @@ export function AddCardSearch({ deckId, genericBasicCounts }: AddCardSearchProps
   const selectOption = useCallback((option: Option) => {
     if (option.kind === 'generic') addGenericMutation.mutate(option.name)
     else addCardMutation.mutate(option.card.name)
-  }, [addCardMutation, addGenericMutation])
+    if (layout === 'sheet') inputRef.current?.focus()
+  }, [addCardMutation, addGenericMutation, layout])
 
   // Keyboard navigation
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -248,6 +254,137 @@ export function AddCardSearch({ deckId, genericBasicCounts }: AddCardSearchProps
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
+
+  if (layout === 'sheet') {
+    const trimmed = query.trim()
+    return (
+      <div className="space-y-3 pt-1">
+        <div className="relative">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
+            {addCardMutation.isPending || addGenericMutation.isPending || isLoading ? (
+              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+            ) : (
+              <Plus className="size-4 text-muted-foreground" />
+            )}
+          </span>
+          <input
+            ref={inputRef}
+            type="text"
+            autoFocus={autoFocus}
+            value={query}
+            onChange={(e) => handleInputChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={addToMaybeboard ? 'Search card for Maybeboard…' : 'Search card to add…'}
+            disabled={addCardMutation.isPending || addGenericMutation.isPending}
+            className={`h-11 w-full rounded-lg border bg-[var(--bg-surface)] pl-9 pr-9 text-[length:var(--fs-md)] text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50 ${
+              addToMaybeboard
+                ? 'border-amber-500/60 focus:border-amber-500'
+                : 'border-[var(--border-default)] focus:border-[var(--accent-primary)]'
+            }`}
+            aria-label={addToMaybeboard ? 'Search for a card to add to maybeboard' : 'Search for a card to add'}
+            aria-expanded={trimmed.length >= 2 && options.length > 0}
+            aria-autocomplete="list"
+            role="combobox"
+          />
+          {query.length > 0 && (
+            <button
+              type="button"
+              onClick={() => handleInputChange('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex min-h-11 items-center justify-between rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-[length:var(--fs-sm)]">
+          <label
+            htmlFor="add-to-maybeboard-switch"
+            className={`flex flex-1 cursor-pointer items-center gap-2 py-2 ${addToMaybeboard ? 'font-medium text-amber-500' : 'text-foreground'}`}
+          >
+            <Bookmark className={`size-4 ${addToMaybeboard ? 'fill-current' : 'text-muted-foreground'}`} aria-hidden="true" />
+            Add to Maybeboard
+          </label>
+          <Switch
+            id="add-to-maybeboard-switch"
+            checked={addToMaybeboard}
+            onCheckedChange={setAddToMaybeboard}
+            aria-label="Add to Maybeboard"
+          />
+        </div>
+
+        {trimmed.length >= 2 && options.length > 0 && (
+          <div
+            ref={dropdownRef}
+            className="overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]"
+            role="listbox"
+          >
+            {options.map((option, idx) => option.kind === 'generic' ? (
+              <button
+                key={`generic-${option.name}`}
+                type="button"
+                role="option"
+                aria-selected={idx === highlightedIndex}
+                onClick={() => selectOption(option)}
+                className={`flex min-h-11 w-full items-center gap-2 border-b border-[var(--border-subtle)] px-3 text-left text-[length:var(--fs-sm)] last:border-b-0 transition-colors ${
+                  idx === highlightedIndex
+                    ? 'bg-[var(--accent-primary)] text-white'
+                    : 'text-foreground hover:bg-white/[0.05]'
+                }`}
+              >
+                <span className="flex-1 truncate">{option.name}</span>
+                <span className={`shrink-0 text-[length:var(--fs-xs)] ${idx === highlightedIndex ? 'text-white/80' : 'text-muted-foreground'}`}>
+                  Generic basic
+                </span>
+              </button>
+            ) : (() => { const suggestion = option.card; return (
+              <button
+                key={suggestion.name}
+                type="button"
+                role="option"
+                aria-selected={idx === highlightedIndex}
+                onClick={() => selectOption(option)}
+                className={`flex min-h-11 w-full items-center gap-2 border-b border-[var(--border-subtle)] px-3 text-left text-[length:var(--fs-sm)] last:border-b-0 transition-colors ${
+                  idx === highlightedIndex
+                    ? 'bg-[var(--accent-primary)] text-white'
+                    : 'text-foreground hover:bg-white/[0.05]'
+                }`}
+              >
+                <span className="flex-1 truncate">{suggestion.name}</span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {suggestion.isCommander && (
+                    <CrownIcon
+                      className={`size-3.5 ${idx === highlightedIndex ? 'text-amber-200' : 'text-amber-500'}`}
+                      title="Commander"
+                    />
+                  )}
+                  {suggestion.owned && (
+                    <CheckIcon
+                      className={`size-3.5 ${idx === highlightedIndex ? 'text-emerald-200' : 'text-emerald-500'}`}
+                      title="Owned"
+                    />
+                  )}
+                </span>
+              </button>
+            ) })())}
+          </div>
+        )}
+
+        {trimmed.length >= 2 && !isLoading && options.length === 0 && (
+          <p className="py-3 text-center text-[length:var(--fs-sm)] text-muted-foreground">
+            No matching cards found.
+          </p>
+        )}
+
+        {trimmed.length < 2 && (
+          <p className="py-2 text-center text-[length:var(--fs-xs)] text-muted-foreground">
+            Type at least 2 letters to search for a card.
+          </p>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="relative flex items-center gap-1">

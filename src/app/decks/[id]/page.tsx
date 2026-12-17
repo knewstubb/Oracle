@@ -34,6 +34,8 @@ import { deckKeys, createDeckInvalidators } from '@/hooks/useDeckQueryKeys'
 import { isSecondCommander, parseCommandZoneRole } from '@/lib/command-zone'
 import type { RailCommanderRow } from '@/components/deck-rail/RailCommander'
 import { ImportResultLine } from '@/components/manabox-import/ImportResult'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { getUncategorizedCards } from '@/lib/uncategorized-cards'
 
 interface Deck {
   id: number
@@ -79,6 +81,8 @@ export default function DeckViewPage() {
 
   // The Strategy window's "See in History" opens the same Version History window the History button opens.
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [autoCatOpen, setAutoCatOpen] = useState(false)
+  const isPhone = useIsMobile(768)
 
   // Parallax scroll effect for commander art background
   const [parallaxOffset, setParallaxOffset] = useState(0)
@@ -199,6 +203,7 @@ export default function DeckViewPage() {
   if (!data) return null
 
   const { deck, cards, brewSessionId } = data
+  const uncategorizedCount = getUncategorizedCards(cards).length
 
   // Filter out Maybeboard/Sideboard for counts
   const activeCards = cards.filter(c => {
@@ -272,7 +277,16 @@ export default function DeckViewPage() {
         secondCommanderScryfallId={artIds.second}
         totalValue={totalValue}
         strategySlot={<StrategyBlock deckId={deck.id} />}
-        menuSlot={<DeckMenu deckId={deck.id} deckName={deck.name} cards={cards} onOpenHistory={() => setHistoryOpen(true)} />}
+        menuSlot={
+          <DeckMenu
+            deckId={deck.id}
+            deckName={deck.name}
+            cards={cards}
+            onOpenHistory={() => setHistoryOpen(true)}
+            onAutoCategorize={isPhone && view === 'cards' ? () => setAutoCatOpen(true) : undefined}
+            uncategorizedCount={isPhone && view === 'cards' ? uncategorizedCount : undefined}
+          />
+        }
         activeView={view}
       />
       </DeckSettingsHost>
@@ -325,6 +339,8 @@ export default function DeckViewPage() {
               commanderName={deck.commander_name}
               showCommandZone={getFormatConfig(deck.format).hasCommander}
               deckTarget={getFormatConfig(deck.format).deckSize}
+              autoCatOpen={autoCatOpen}
+              onAutoCatOpenChange={setAutoCatOpen}
             />
           )}
           {view === 'picklist' && <PicklistV2 deckId={deck.id} />}

@@ -1,6 +1,6 @@
 'use client'
 import { useRef, useState } from 'react'
-import { ClipboardCopy, History, MoreHorizontal, Settings2, Trash2 } from 'lucide-react'
+import { ClipboardCopy, History, MoreHorizontal, Settings2, Sparkles, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DeleteDeckDialog } from '@/components/DeleteDeckButton'
@@ -15,9 +15,11 @@ export interface DeckMenuProps {
   deckName: string
   cards: ExportCards
   onOpenHistory: () => void
+  onAutoCategorize?: () => void
+  uncategorizedCount?: number
 }
 
-export function DeckMenu({ deckId, deckName, cards, onOpenHistory }: DeckMenuProps) {
+export function DeckMenu({ deckId, deckName, cards, onOpenHistory, onAutoCategorize, uncategorizedCount }: DeckMenuProps) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const openSettings = useOpenDeckSettings()
   const triggerRef = useRef<HTMLButtonElement | null>(null)
@@ -53,6 +55,12 @@ export function DeckMenu({ deckId, deckName, cards, onOpenHistory }: DeckMenuPro
             <History aria-hidden="true" />
             History
           </DropdownMenuItem>
+          {onAutoCategorize && (uncategorizedCount ?? 0) > 0 && (
+            <DropdownMenuItem className={item} onClick={onAutoCategorize}>
+              <Sparkles aria-hidden="true" />
+              Auto-Categorize ({uncategorizedCount})
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem className={item} variant="destructive" onClick={() => setDeleteOpen(true)}>
             <Trash2 aria-hidden="true" />

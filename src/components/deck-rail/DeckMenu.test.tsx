@@ -55,4 +55,32 @@ describe('DeckMenu', () => {
     expect(screen.queryByRole('menuitem')).toBeNull()
     expect(trigger).toHaveFocus()
   })
+
+  it('shows Auto-Categorize before Delete deck when onAutoCategorize and uncategorizedCount are provided', async () => {
+    const onAutoCategorize = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DeckMenu
+          deckId={7}
+          deckName="Yedora"
+          cards={[]}
+          onOpenHistory={vi.fn()}
+          onAutoCategorize={onAutoCategorize}
+          uncategorizedCount={4}
+        />
+      </QueryClientProvider>,
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'More deck actions' }))
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.map((i) => i.textContent)).toEqual([
+      'Deck settings',
+      'Export',
+      'History',
+      'Auto-Categorize (4)',
+      'Delete deck',
+    ])
+    await user.click(screen.getByRole('menuitem', { name: 'Auto-Categorize (4)' }))
+    expect(onAutoCategorize).toHaveBeenCalledTimes(1)
+  })
 })

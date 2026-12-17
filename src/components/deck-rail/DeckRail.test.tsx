@@ -417,4 +417,44 @@ describe('DeckRail', () => {
     expect(urls.filter((u) => u.endsWith('/legality'))).toHaveLength(1)
     expect(urls.filter((u) => u.endsWith('/card-statuses'))).toHaveLength(1)
   })
+
+  it('on phone, shows a single Stats pill in the header and opens a tabbed Deck stats sheet', async () => {
+    const origMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    try {
+      const user = userEvent.setup()
+      renderRail(yedora())
+
+      // No separate horizontal strip of 5 stat buttons in the header
+      expect(screen.queryByRole('group', { name: 'Deck stats' })).toBeNull()
+
+      const statsBtn = screen.getByRole('button', { name: 'Stats' })
+      await user.click(statsBtn)
+
+      const dialog = await screen.findByRole('dialog', { name: 'Deck stats' })
+      const tablist = within(dialog).getByRole('tablist', { name: 'Deck stats' })
+      const tabs = within(tablist).getAllByRole('tab')
+      expect(tabs.map((t) => t.textContent)).toEqual(['Overview', 'Health', 'Curve', 'Mana', 'Combos'])
+      expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+      expect(within(dialog).getByTestId('strategy-slot')).toBeInTheDocument()
+
+      await user.click(within(tablist).getByRole('tab', { name: 'Health' }))
+      expect(within(tablist).getByRole('tab', { name: 'Health' })).toHaveAttribute('aria-selected', 'true')
+      expect(await within(dialog).findByTestId('health-rows')).toBeInTheDocument()
+
+      await user.click(within(tablist).getByRole('tab', { name: 'Curve' }))
+      expect(await within(dialog).findByTestId('avg-mv')).toBeInTheDocument()
+    } finally {
+      window.matchMedia = origMatchMedia
+    }
+  })
 })

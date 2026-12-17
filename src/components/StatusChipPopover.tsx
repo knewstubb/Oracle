@@ -415,6 +415,7 @@ function PopoverBody({
             storageLocationName={copy.storageLocationName}
             isFoil={copy.isFoil}
             isProxy={copy.isProxy}
+            printingNumber={copies.length > 1 ? formatPrintingNumber(copy.setCode, copy.collectorNumber) : null}
             primaryLabel="Sleeve"
             onPrimary={() => fillMutation.mutate(copy.physicalCopyId)}
             isPending={isPending}
@@ -464,6 +465,7 @@ function PopoverBody({
             storageLocationName={holder.editionName || holder.setCode?.toUpperCase() || null}
             isFoil={false}
             isProxy={holder.isProxy}
+            printingNumber={holders.length > 1 ? formatPrintingNumber(holder.setCode, holder.collectorNumber) : null}
             primaryLabel="Sleeve"
             onPrimary={() => {
               // Every deck is treated the same: the copy moves at once.
@@ -561,6 +563,11 @@ function PopoverBody({
 // CopyRow — thumbnail + printing info + hover preview + primary action
 // ---------------------------------------------------------------------------
 
+export function formatPrintingNumber(setCode: string | null, collectorNumber: string | null): string | null {
+  if (!collectorNumber) return null
+  return setCode ? `${setCode.toUpperCase()} #${collectorNumber}` : `#${collectorNumber}`
+}
+
 function CopyRow({
   scryfallPrintingId,
   cardName,
@@ -569,6 +576,7 @@ function CopyRow({
   storageLocationName,
   isFoil,
   isProxy,
+  printingNumber,
   primaryLabel,
   subtitle,
   onPrimary,
@@ -582,6 +590,7 @@ function CopyRow({
   storageLocationName: string | null
   isFoil: boolean
   isProxy: boolean
+  printingNumber?: string | null
   primaryLabel: string
   subtitle?: string
   onPrimary: () => void
@@ -631,6 +640,14 @@ function CopyRow({
           {isFoil ? ' · Foil' : ''}
           {isProxy ? ' · Proxy' : ''}
         </span>
+        {printingNumber && (
+          <span
+            data-testid="printing-number"
+            className="block truncate text-[length:var(--fs-xs)] text-muted-foreground"
+          >
+            {printingNumber}
+          </span>
+        )}
       </div>
 
       {/* Primary action */}

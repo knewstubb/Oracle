@@ -159,4 +159,28 @@ describe('GET /api/decks/[id]/card-actions/[cardName]', () => {
     expect(json.cardDefinitionId).toBeNull()
     expect(json.oracleId).toBe('oracle-delver')
   })
+
+  it('returns set code and collector number for free copies', async () => {
+    mockFetchEnrichedSupply.mockResolvedValue([
+      { physicalCopyId: 1, printingId: 'p-1', locationName: 'Bulk Box', condition: 'near_mint', isProxy: false, finish: 'nonfoil', assignedTo: null },
+    ])
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'ref_printings') {
+        return {
+          select: () => ({
+            in: async () => ({ data: [{ scryfall_id: 'p-1', set_code: 'c21', set_name: 'Commander 2021', collector_number: '263' }], error: null }),
+          }),
+        }
+      }
+      if (table === 'decks') {
+        return { select: () => ({ eq: () => ({ neq: async () => ({ data: [], error: null }) }) }) }
+      }
+      return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: 5, oracle_id: 'o', color_identity: null }, error: null }) }) }) }) }
+    })
+
+    const res = await GET(makeRequest('1', 'Sol Ring'), { params: Promise.resolve({ id: '1', cardName: 'Sol Ring' }) })
+    const body = (await res.json()) as CardActionContext
+
+    expect(body.availableCopies[0]).toMatchObject({ setCode: 'c21', collectorNumber: '263' })
+  })
 })

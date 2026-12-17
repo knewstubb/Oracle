@@ -33,6 +33,8 @@ export interface CardActionContext {
     storageLocationName: string | null
     isProxy: boolean
     isFoil: boolean
+    setCode: string | null
+    collectorNumber: string | null
   }>
   /** For Claimed: decks currently holding copies */
   holders: Array<{
@@ -44,6 +46,7 @@ export interface CardActionContext {
     isProxy: boolean
     setCode: string | null
     editionName: string | null
+    collectorNumber: string | null
   }>
   /** Valid decks this card could be assigned to (color identity filter) */
   validDecks: Array<{
@@ -89,6 +92,8 @@ export async function GET(
           storageLocationName: entry.locationName,
           isProxy: entry.isProxy,
           isFoil: entry.finish === 'foil' || entry.finish === 'etched',
+          setCode: null,
+          collectorNumber: null,
         })
       } else if (entry.assignedTo.deckId !== deckId) {
         // Held by another deck (not the current one)
@@ -101,32 +106,37 @@ export async function GET(
           isProxy: entry.isProxy,
           setCode: null,
           editionName: null,
+          collectorNumber: null,
         })
       }
     }
 
-    // Resolve printing set info for holders (set_code + set_name) from ref_printings
-    const holderPrintingIds = holders
-      .map(h => h.scryfallPrintingId)
+    // Resolve set code, set name and collector number for every listed copy
+    const printingIds = [...availableCopies, ...holders]
+      .map(c => c.scryfallPrintingId)
       .filter((id): id is string => id !== null)
 
-    if (holderPrintingIds.length > 0) {
+    if (printingIds.length > 0) {
       const { data: printingRows } = await supabase
         .from('ref_printings')
-        .select('scryfall_id, set_code, set_name')
-        .in('scryfall_id', holderPrintingIds)
+        .select('scryfall_id, set_code, set_name, collector_number')
+        .in('scryfall_id', printingIds)
 
       if (printingRows) {
-        const printingMap = new Map(
-          printingRows.map((r) => [r.scryfall_id, { setCode: r.set_code, editionName: r.set_name }])
-        )
+        const printingMap = new Map(printingRows.map((r) => [r.scryfall_id, r]))
+        for (const copy of availableCopies) {
+          const info = copy.scryfallPrintingId ? printingMap.get(copy.scryfallPrintingId) : undefined
+          if (info) {
+            copy.setCode = info.set_code
+            copy.collectorNumber = info.collector_number
+          }
+        }
         for (const holder of holders) {
-          if (holder.scryfallPrintingId) {
-            const info = printingMap.get(holder.scryfallPrintingId)
-            if (info) {
-              holder.setCode = info.setCode
-              holder.editionName = info.editionName
-            }
+          const info = holder.scryfallPrintingId ? printingMap.get(holder.scryfallPrintingId) : undefined
+          if (info) {
+            holder.setCode = info.set_code
+            holder.editionName = info.set_name
+            holder.collectorNumber = info.collector_number
           }
         }
       }

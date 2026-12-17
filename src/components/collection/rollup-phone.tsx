@@ -1,8 +1,8 @@
 import { AlertTriangle, Check } from 'lucide-react'
 
-/** "4 owned · 1 proxy · 6 in decks": the one-line summary under a card name on phones. */
-export function rollupSummaryText(owned: number, proxy: number, allocated: number): string {
-  return [`${owned} owned`, proxy > 0 ? `${proxy} proxy` : null, `${allocated} in decks`].filter(Boolean).join(' · ')
+/** "1 proxy · 6 in decks": the one-line summary under a card name on phones (the owned count has its own leading column). */
+export function rollupSummaryText(proxy: number, allocated: number): string {
+  return [proxy > 0 ? `${proxy} proxy` : null, `${allocated} in decks`].filter(Boolean).join(' · ')
 }
 
 /** Amber "Short N" tag when decks want more real copies than you own, a quiet tick otherwise. */

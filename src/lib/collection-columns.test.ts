@@ -36,6 +36,13 @@ describe('roll up columns', () => {
     expect(defaultColumnIds(true)).toEqual(expect.arrayContaining(['owned', 'proxy', 'allocated', 'short']))
     expect(columnsFor(false).map((c) => c.id)).not.toContain('short')
   })
+  it('puts Owned before Name on desktop and keeps Quantity before Name in the printing view', () => {
+    const ids = defaultColumnIds(true)
+    expect(ids.indexOf('owned')).toBeLessThan(ids.indexOf('name'))
+    expect(parseColumnIds('["owned","price"]', true).slice(0, 2)).toEqual(['owned', 'name'])
+    const printing = defaultColumnIds(false)
+    expect(printing.indexOf('quantity')).toBeLessThan(printing.indexOf('name'))
+  })
   it('keeps its own saved choice and defaults the phone column to Short', () => {
     expect(parseColumnIds('["price","rarity","short"]', true)).toEqual(['name', 'short', 'price', 'rowOptions'])
     expect(resolveMobileColumn(null, defaultColumnIds(true), true)).toBe('short')

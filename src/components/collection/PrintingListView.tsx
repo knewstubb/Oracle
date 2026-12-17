@@ -329,10 +329,13 @@ export function PrintingListView({
                           tabIndex={0}
                           onKeyDown={(e) => e.key === 'Enter' && openRow()}
                         >
+                          <span className={cn('w-8 shrink-0 text-center tabular-nums', nameText)} style={{ color: 'rgba(255,255,255,0.5)' }} data-testid="rollup-phone-owned" aria-label={`${row.originalQty} owned`}>
+                            {row.originalQty}
+                          </span>
                           <span className="min-w-0 flex-1">
                             <span className={cn('block truncate', nameText)} style={{ color: 'var(--color-primary-text)', fontWeight: 500 }}>{row.cardName}</span>
                             <span className="block truncate text-[length:var(--fs-xs)] text-muted-foreground">
-                              {rollupSummaryText(row.originalQty, row.proxyQty ?? 0, row.usedByCount ?? 0)}
+                              {rollupSummaryText(row.proxyQty ?? 0, row.usedByCount ?? 0)}
                             </span>
                           </span>
                           <ShortTag shortfall={row.shortfall ?? 0} />

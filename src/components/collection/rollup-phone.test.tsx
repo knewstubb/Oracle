@@ -4,8 +4,8 @@ import { rollupSummaryText, ShortTag, CardStatGrid } from './rollup-phone'
 
 describe('phone roll-up pieces', () => {
   it('summarises counts and leaves out proxies when there are none', () => {
-    expect(rollupSummaryText(4, 1, 6)).toBe('4 owned · 1 proxy · 6 in decks')
-    expect(rollupSummaryText(2, 0, 0)).toBe('2 owned · 0 in decks')
+    expect(rollupSummaryText(1, 6)).toBe('1 proxy · 6 in decks')
+    expect(rollupSummaryText(0, 0)).toBe('0 in decks')
   })
 
   it('shows a Short tag only when short', () => {

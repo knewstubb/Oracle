@@ -33,8 +33,8 @@ export interface ColumnDef {
 /** In the order Archidekt lists them, with our Allocation column before Row options. */
 export const COLUMNS: readonly ColumnDef[] = [
   { id: 'quantity', label: 'Quantity', sort: 'quantity', defaultOn: true, hasData: true, width: 56, align: 'center', scope: 'printing' },
-  { id: 'name', label: 'Name', sort: 'cardName', defaultOn: true, required: true, hasData: true, width: 0, align: 'left' },
   { id: 'owned', label: 'Owned', sort: 'ownedCount', defaultOn: true, hasData: true, width: 72, align: 'right', scope: 'rollup' },
+  { id: 'name', label: 'Name', sort: 'cardName', defaultOn: true, required: true, hasData: true, width: 0, align: 'left' },
   { id: 'proxy', label: 'Proxy', sort: 'proxyCount', defaultOn: true, hasData: true, width: 72, align: 'right', scope: 'rollup' },
   { id: 'allocated', label: 'Allocated', sort: 'allocatedCount', defaultOn: true, hasData: true, width: 92, align: 'right', scope: 'rollup' },
   { id: 'short', label: 'Short', sort: 'shortfall', defaultOn: true, hasData: true, width: 84, align: 'right', scope: 'rollup' },

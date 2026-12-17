@@ -28,6 +28,8 @@ export interface CardListSectionProps {
   headerActions?: React.ReactNode
   /** Controls shown just left of the collapse caret (always visible, e.g. a switch). */
   headerControls?: React.ReactNode
+  /** Phone only: drop the bottom border and the padding under the last row. */
+  flushEndOnMobile?: boolean
   children: React.ReactNode
 }
 
@@ -38,6 +40,7 @@ export function CardListSection({
   defaultCollapsed = false,
   headerActions,
   headerControls,
+  flushEndOnMobile = false,
   children,
 }: CardListSectionProps) {
   const [collapsed, setCollapsed] = useState(defaultCollapsed)
@@ -50,7 +53,7 @@ export function CardListSection({
   )
 
   return (
-    <section id={`${idPrefix}-${slug}`} className={`${CARD_SURFACE_CLASS} max-md:rounded-none max-md:border-x-0 max-md:border-b-0`} style={CARD_SURFACE_STYLE}>
+    <section id={`${idPrefix}-${slug}`} className={`${CARD_SURFACE_CLASS} max-md:rounded-none max-md:border-x-0${flushEndOnMobile ? ' max-md:border-b-0' : ''}`} style={CARD_SURFACE_STYLE}>
       <div
         className="flex min-h-[var(--card-list-row-h)] w-full items-center gap-2 border-b px-3 transition-colors"
         style={{ borderColor: collapsed ? 'transparent' : 'var(--border-default)' }}
@@ -86,7 +89,7 @@ export function CardListSection({
       </div>
 
       {!collapsed && (
-        <div id={contentId} role="list" aria-label={`${title} cards`} className="flex flex-col py-1 max-md:pb-0">
+        <div id={contentId} role="list" aria-label={`${title} cards`} className={`flex flex-col py-1${flushEndOnMobile ? ' max-md:pb-0' : ''}`}>
           {children}
         </div>
       )}

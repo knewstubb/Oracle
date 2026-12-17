@@ -166,6 +166,7 @@ export function CardGroupSection({
 
   return (
     <CardListSection
+      flushEndOnMobile
       title={groupName}
       count={count}
       defaultCollapsed={defaultCollapsed}

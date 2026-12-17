@@ -11,6 +11,7 @@ import { CardSlotBadge } from '@/components/CardSlotBadge'
 import { CardHoverPreview, useCardHoverPreview } from '@/components/CardHoverPreview'
 import { LocationPickerModal } from '@/components/LocationPickerModal'
 import { ConfirmationModal } from '@/components/ConfirmationModal'
+import { AddNewCopyDialog } from '@/components/AddNewCopyDialog'
 import { DeckPickerPopover, type ValidDeck } from '@/components/DeckPickerPopover'
 import { Button } from '@/components/ui/button'
 import { deckKeys, createDeckInvalidators } from '@/hooks/useDeckQueryKeys'
@@ -62,6 +63,7 @@ export function StatusChipPopover({
     physicalCopyId: number
   } | null>(null)
   const [tier4Loading, setTier4Loading] = useState(false)
+  const [addNewCopyOpen, setAddNewCopyOpen] = useState(false)
   const queryClient = useQueryClient()
 
   // Don't render popover for generic_land
@@ -92,6 +94,7 @@ export function StatusChipPopover({
               onLocationPicker={() => { setOpen(false); setLocationPickerOpen(true) }}
               onTier4Confirm={(holderName, pcId) => { setOpen(false); setTier4Confirm({ holderDeckName: holderName, physicalCopyId: pcId }) }}
               onReplaceWithOriginal={(originalPcId) => { setOpen(false); setReplaceOriginalId(originalPcId); setReplacePickerOpen(true) }}
+              onAddNewCopy={() => { setOpen(false); setAddNewCopyOpen(true) }}
             />
           )}
         </PopoverContent>
@@ -118,6 +121,15 @@ export function StatusChipPopover({
         originalPhysicalCopyId={replaceOriginalId}
         onComplete={() => { setReplacePickerOpen(false); setReplaceOriginalId(null) }}
         onCancel={() => { setReplacePickerOpen(false); setReplaceOriginalId(null) }}
+      />
+
+      <AddNewCopyDialog
+        open={addNewCopyOpen}
+        cardName={cardName}
+        deckId={deckId}
+        deckCardsId={deckCardsId}
+        slotScryfallId={scryfallId ?? null}
+        onClose={() => setAddNewCopyOpen(false)}
       />
 
       {/* Tier 4 Confirmation Modal */}
@@ -178,6 +190,7 @@ function PopoverBody({
   onLocationPicker,
   onTier4Confirm,
   onReplaceWithOriginal,
+  onAddNewCopy,
 }: {
   status: CardSlotStatus
   cardName: string
@@ -189,6 +202,7 @@ function PopoverBody({
   onLocationPicker: () => void
   onTier4Confirm: (holderName: string, physicalCopyId: number) => void
   onReplaceWithOriginal: (originalPhysicalCopyId: number) => void
+  onAddNewCopy: () => void
 }) {
   const queryClient = useQueryClient()
 
@@ -419,6 +433,14 @@ function PopoverBody({
         >
           Add proxy
         </button>
+        <button
+          type="button"
+          disabled={isPending}
+          onClick={onAddNewCopy}
+          className="mt-1 text-[length:var(--fs-xs)] text-muted-foreground hover:text-foreground self-start disabled:opacity-40"
+        >
+          Add new copy &amp; sleeve
+        </button>
       </div>
     )
   }
@@ -463,6 +485,14 @@ function PopoverBody({
         >
           Add proxy
         </button>
+        <button
+          type="button"
+          disabled={isPending}
+          onClick={onAddNewCopy}
+          className="mt-1 text-[length:var(--fs-xs)] text-muted-foreground hover:text-foreground self-start disabled:opacity-40"
+        >
+          Add new copy &amp; sleeve
+        </button>
       </div>
     )
   }
@@ -495,6 +525,9 @@ function PopoverBody({
           }}
         >
           {addProxyMutation.isPending ? <Loader2 className="size-3 animate-spin" /> : 'Add proxy'}
+        </Button>
+        <Button size="sm" variant="outline" className="w-full" disabled={isPending} onClick={onAddNewCopy}>
+          Add new copy &amp; sleeve
         </Button>
         <button
           type="button"

@@ -213,6 +213,23 @@ export function CollectionToolbar({
     }
   }, [rollup, onRollupChange])
 
+  const listModeControl = (buttonClass: string, wrapClass: string) => (
+    <div role="group" aria-label="List rows" className={cn(wrapClass, 'shrink-0 overflow-hidden rounded-lg border border-[var(--border-default)]')}>
+      {([['By printing', false], ['By card', true]] as const).map(([label, value]) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={rollup === value}
+          title={value ? 'Combine every printing of a card into one row' : 'Show a separate row for each printing'}
+          onClick={() => { if (rollup !== value) handleRollupToggle() }}
+          className={cn(buttonClass, rollup === value ? 'bg-primary/20 font-medium text-[var(--accent-primary-text)]' : 'text-muted-foreground')}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+
   const handleCompactToggle = useCallback(() => {
     if (!onCompactChange) return
     const next = !compact
@@ -280,20 +297,8 @@ export function CollectionToolbar({
           </button>
         </PageBar>
         {onRollupChange && (
-          <div className="flex px-4 pb-2" role="group" aria-label="Show">
-            <div className="flex w-full overflow-hidden rounded-lg border border-[var(--border-default)]">
-              {([['Printings', false], ['Roll up', true]] as const).map(([label, value]) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={rollup === value}
-                  onClick={() => { if (rollup !== value) handleRollupToggle() }}
-                  className={cn('min-h-11 flex-1 text-[length:var(--fs-sm)]', rollup === value ? 'bg-primary/20 font-medium text-[var(--accent-primary-text)]' : 'text-muted-foreground')}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          <div className="flex px-4 pb-2">
+            {listModeControl('min-h-11 flex-1 text-[length:var(--fs-sm)]', 'flex w-full')}
           </div>
         )}
         <BottomSheet
@@ -483,18 +488,9 @@ export function CollectionToolbar({
               )}
             </div>
           </FilterSection>
-          {(onRollupChange || onIncludeProxiesChange) && (
+          {onIncludeProxiesChange && (
             <FilterSection label="Show">
               <div className="flex flex-wrap items-center gap-4">
-                {onRollupChange && (
-                  <label
-                    className="flex cursor-pointer items-center gap-2 text-[length:var(--fs-xs)] text-[rgba(255,255,255,0.7)]"
-                    title={rollup ? 'Show one row per printing' : 'Combine every printing of a card into one row'}
-                  >
-                    <Switch size="sm" checked={rollup} onCheckedChange={handleRollupToggle} />
-                    Roll up
-                  </label>
-                )}
                 {onIncludeProxiesChange && (
                   <label className="flex cursor-pointer items-center gap-2 text-[length:var(--fs-xs)] text-[rgba(255,255,255,0.7)]">
                     <Switch size="sm" checked={includeProxies} onCheckedChange={() => onIncludeProxiesChange(!includeProxies)} />
@@ -539,6 +535,9 @@ export function CollectionToolbar({
       ))}
 
       <div className="hidden flex-1 sm:block" />
+
+      {/* By printing / By card selector */}
+      {onRollupChange && listModeControl('px-3 py-1 text-[length:var(--fs-xs)]', 'flex')}
 
       {/* Compact rows (list only) */}
       {onCompactChange && (

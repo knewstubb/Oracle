@@ -172,31 +172,51 @@ describe('CollectionToolbar', () => {
     })
   })
 
-  describe('Roll up toggle', () => {
-    it('is hidden when the page does not offer it (grid view)', () => {
+  describe('By printing / By card selector', () => {
+    it('is hidden when the page does not offer it', () => {
       renderToolbar()
-      expect(screen.queryByRole('switch', { name: 'Roll up' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'By card' })).not.toBeInTheDocument()
     })
 
-    it('turns roll up on and remembers the choice', () => {
+    it('shows both labelled options on the desktop bar, outside the Filters dropdown', () => {
+      const { container } = renderToolbar({ rollup: false, onRollupChange: vi.fn() })
+      expect(screen.getByRole('button', { name: 'By printing' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'By card' })).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByRole('switch', { name: 'Roll up' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Roll up')).not.toBeInTheDocument()
+      expect(container.querySelector('[data-slot="popover-content"] [aria-label="List rows"]')).toBeNull()
+    })
+
+    it('choosing By card turns roll up on and remembers it', () => {
       const onRollupChange = vi.fn()
       renderToolbar({ rollup: false, onRollupChange })
-      const toggle = screen.getByRole('switch', { name: 'Roll up' })
-      expect(toggle).toHaveAttribute('aria-checked', 'false')
-
-      fireEvent.click(toggle)
-
+      fireEvent.click(screen.getByRole('button', { name: 'By card' }))
       expect(onRollupChange).toHaveBeenCalledWith(true)
       expect(localStorageMock.setItem).toHaveBeenCalledWith('oracle:collection:listRollup', 'true')
     })
 
-    it('turns roll up off again', () => {
+    it('choosing By printing turns roll up off, and the active option does nothing', () => {
       const onRollupChange = vi.fn()
       renderToolbar({ rollup: true, onRollupChange })
-      expect(screen.getByRole('switch', { name: 'Roll up' })).toHaveAttribute('aria-checked', 'true')
-      fireEvent.click(screen.getByRole('switch', { name: 'Roll up' }))
+      expect(screen.getByRole('button', { name: 'By card' })).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.click(screen.getByRole('button', { name: 'By card' }))
+      expect(onRollupChange).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'By printing' }))
       expect(onRollupChange).toHaveBeenCalledWith(false)
       expect(localStorageMock.setItem).toHaveBeenCalledWith('oracle:collection:listRollup', 'false')
+    })
+
+    it('shows the same labels on mobile', () => {
+      const original = window.matchMedia
+      window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia
+      try {
+        render(<CollectionToolbar {...({ searchQuery: '', onSearchChange: vi.fn(), viewMode: 'list', onViewModeChange: vi.fn(), selectedColors: [], onColorsChange: vi.fn(), colorMode: 'exact', onColorModeChange: vi.fn(), activeStatuses: [], onStatusChange: vi.fn(), rollup: true, onRollupChange: vi.fn() } as CollectionToolbarProps)} />)
+        expect(screen.getByRole('button', { name: 'By printing' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'By card' })).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.queryByText('Roll up')).not.toBeInTheDocument()
+      } finally {
+        window.matchMedia = original
+      }
     })
   })
 

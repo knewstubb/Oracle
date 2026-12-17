@@ -9,6 +9,7 @@ import { BarSearch, PageBar, PageFooter, PageShell, RailHeader } from '@/compone
 import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
 import { SectionLabel, railItemClass } from '@/components/storage/BindersRail'
 import { ShortRow, WantedRow, StatusIcon, STATUS_SHORT, type DeckNames, type WantedItem } from '@/components/wishlist/WishlistRows'
+import { WishlistAddCard } from '@/components/wishlist/WishlistAddCard'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useWishlist } from '@/hooks/useWishlist'
 import { cn } from '@/lib/utils'
@@ -44,7 +45,6 @@ function WishlistView() {
   const isPhone = useIsMobile(768)
   const [menuOpen, setMenuOpen] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
-  const [name, setName] = useState('')
   const [paste, setPaste] = useState('')
   const [showPaste, setShowPaste] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -60,7 +60,7 @@ function WishlistView() {
       const missed = (r.results ?? []).filter((x) => x.outcome === 'not_found').map((x) => x.card_name)
       const bad = [...missed, ...(r.badLines ?? [])]
       setMessage(r.error ? 'Could not add that.' : bad.length ? `Added the rest. Could not find: ${bad.join(', ')}` : 'Added.')
-      setName(''); setPaste(''); refresh()
+      setPaste(''); refresh()
     },
   })
   const change = useMutation({ mutationFn: (b: unknown) => send('PATCH', '/api/wishlist', b), onSuccess: refresh })
@@ -183,10 +183,7 @@ function WishlistView() {
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 max-md:p-3">
         {mode === 'wanted' && showAdd && (
-          <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate({ items: [{ card_name: name.trim() }] }) }}>
-            <input autoFocus className="h-8 min-w-0 flex-1 rounded-md border-[0.5px] border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-2.5 text-[length:var(--fs-sm)] max-md:h-11 sm:max-w-[320px]" placeholder="Card name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Card name" />
-            <button className={BAR_CONTROL_CLASS} disabled={add.isPending}>Add</button>
-          </form>
+          <WishlistAddCard wantedNames={all.map((i) => i.card_name)} busy={add.isPending} onAdd={(cardName) => add.mutate({ items: [{ card_name: cardName }] })} onNotice={setMessage} />
         )}
         {message && <div className="rounded-lg border border-border p-2 text-sm" role="status">{message}</div>}
 

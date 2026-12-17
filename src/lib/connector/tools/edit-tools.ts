@@ -87,6 +87,8 @@ export const addToCollectionInput = z.strictObject({
   name: z.string().trim().min(1).max(200).describe('Card name.'),
   finish: z.enum(['nonfoil', 'foil', 'etched']).optional().describe('Default nonfoil.'),
   printing_id: z.string().trim().min(1).max(64).optional().describe('Scryfall printing id, if a specific printing is wanted.'),
+  set_code: z.string().trim().min(2).max(10).optional().describe('Set code of the exact printing (for example "cmm"), as printed on the card. Send it together with collector_number; Oracle finds the exact printing itself, so never guess or send an id.'),
+  collector_number: z.string().trim().min(1).max(10).optional().describe('Collector number of the exact printing, as printed on the card. Send it together with set_code.'),
   dry_run: dryRun,
 })
 
@@ -215,19 +217,21 @@ async function submit(ctx: EditContext, action: ChangeAction, payload: Record<st
   return r.ok ? withReasonNote(ctx, shapeOutcome(r.data, { warnings })) : fail(r)
 }
 
+type SetNumber = { setCode: string; collectorNumber: string }
 const notFoundCard = (name: string): ToolOutput => editError('card_not_found', `Oracle could not find a card called "${name}". Nothing was changed. Check the spelling.`)
 
 /** Resolve names five at a time. Returns the first failure so the whole request is refused, never half-done. */
-export async function resolveNames(ctx: EditContext, names: string[], printingId?: string): Promise<{ ok: true; cards: Map<string, ResolvedCard>; warnings: string[] } | { ok: false; out: ToolOutput }> {
+export async function resolveNames(ctx: EditContext, names: string[], printingId?: string, setNumber?: SetNumber): Promise<{ ok: true; cards: Map<string, ResolvedCard>; warnings: string[] } | { ok: false; out: ToolOutput }> {
   const unique = [...new Set(names.map((n) => n.trim()))]
   const cards = new Map<string, ResolvedCard>()
   const warnings: string[] = []
   for (let i = 0; i < unique.length; i += 5) {
     const chunk = unique.slice(i, i + 5)
-    const results = await Promise.all(chunk.map((n) => ctx.gateway.resolveCard(n, printingId)))
+    const results = await Promise.all(chunk.map((n) => ctx.gateway.resolveCard(n, printingId, setNumber)))
     for (let j = 0; j < chunk.length; j++) {
       const r = results[j]
       if (r.card === null) {
+        if (!r.error && setNumber) return { ok: false, out: editError('printing_not_found', `Oracle could not find "${chunk[j]}" as set ${setNumber.setCode.toUpperCase()} number ${setNumber.collectorNumber}. Nothing was changed. Check the set code and collector number on the card.`) }
         return { ok: false, out: r.error ? editError('lookup_failed', 'Oracle could not look up card names just now. Nothing was changed. Try again.', true) : notFoundCard(chunk[j]) }
       }
       cards.set(chunk[j], r.card)
@@ -327,7 +331,12 @@ export async function setCardCategory(ctx: EditContext, input: z.infer<typeof se
 }
 
 export async function addCardToCollection(ctx: EditContext, input: z.infer<typeof addToCollectionInput>): Promise<ToolOutput> {
-  const res = await resolveNames(ctx, [input.name], input.printing_id)
+  const hasSet = !!input.set_code
+  const hasNumber = !!input.collector_number
+  if (hasSet !== hasNumber) return editError('printing_incomplete', 'To add an exact printing, send both the set code and the collector number. Nothing was changed.')
+  if (hasSet && input.printing_id) return editError('printing_conflict', 'Send either a printing id or a set code with a collector number, not both. Nothing was changed.')
+  const setNumber = hasSet ? { setCode: input.set_code!, collectorNumber: input.collector_number! } : undefined
+  const res = await resolveNames(ctx, [input.name], input.printing_id, setNumber)
   if (!res.ok) return res.out
   const card = res.cards.get(input.name.trim())!
   return submit(ctx, 'collection_add', { claude_reason: input.reason, oracle_id: card.oracleId, card_name: card.name, printing_id: card.scryfallId, finish: input.finish ?? 'nonfoil' }, input.dry_run, res.warnings)

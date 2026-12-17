@@ -2,7 +2,7 @@
 // section 3.3. Every call passes a user id that came from a verified token (Claude side) or the cookie session (owner
 // side); the RPCs are granted to service_role only and re-check ownership of every row they touch.
 import { createAdminClient } from '@/lib/supabase'
-import { lookupByName, lookupByScryfallId } from '@/lib/card-lookup'
+import { lookupByName, lookupByScryfallId, lookupBySetAndNumber } from '@/lib/card-lookup'
 import type { ConnectionRow, ReenableRpcResult, RevokeRpcResult, ChangeAction, ChangeLogRow, CardWhyResult, DeckCreateResult, DeckSetupResult, Gateway, GatewayResult, MovedSlot, PendingRow, SubmitOutcome, UndoResult, WishlistAddResult, WishlistRemoveResult } from './write-types'
 
 type Admin = ReturnType<typeof createAdminClient>
@@ -71,8 +71,15 @@ async function readPendingReasons(admin: Admin, userId: string, ids: string[]): 
 export function createGateway(adminOverride?: Admin): Gateway {
   const admin = () => adminOverride ?? createAdminClient()
   return {
-    async resolveCard(name, printingId) {
+    async resolveCard(name, printingId, setNumber) {
       try {
+        if (setNumber) {
+          const r = await lookupBySetAndNumber(setNumber.setCode, setNumber.collectorNumber)
+          const want = name.trim().toLowerCase()
+          const got = r.card?.name.toLowerCase()
+          if (!r.card || !got || (got !== want && got.split(' // ')[0] !== want.split(' // ')[0])) return { card: null, error: false }
+          return { card: { oracleId: r.card.oracle_id, scryfallId: r.card.scryfall_id, name: r.card.name, setCode: r.card.set_code } }
+        }
         if (printingId) {
           const r = await lookupByScryfallId(printingId)
           if (!r.card || r.card.name.toLowerCase() !== name.trim().toLowerCase()) return { card: null, error: false }

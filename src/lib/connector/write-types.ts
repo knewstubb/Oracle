@@ -83,7 +83,7 @@ export interface ResolvedCard {
 /** Everything the edit tools and the cookie routes may ask the database. Implemented only in write-gateway.ts. */
 export interface Gateway {
   /** null = no such card; throws never (an upstream failure is returned as `error`). */
-  resolveCard(name: string, printingId?: string): Promise<{ card: ResolvedCard } | { card: null; error: boolean }>
+  resolveCard(name: string, printingId?: string, setNumber?: { setCode: string; collectorNumber: string }): Promise<{ card: ResolvedCard } | { card: null; error: boolean }>
   // Claude side: every call carries the verified user id and connection id from the token.
   submit(a: { userId: string; connectionId: string; action: ChangeAction; payload: Record<string, unknown>; dryRun: boolean }): Promise<GatewayResult<SubmitOutcome>>
   /** CC-15: a new deck. The commander (if any) is already resolved to ids; colourIdentity is the letters the manual create route stores. */

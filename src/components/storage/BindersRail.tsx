@@ -15,6 +15,7 @@ import { StorageLocationsSettings } from '@/components/settings/storage-location
 import { cn } from '@/lib/utils'
 import { BottomSheet, SheetLabel, SheetRow } from '@/components/layout/BottomSheet'
 import { PhoneHeader } from '@/components/layout/PageRail'
+import { intentHandlers } from '@/lib/prefetch-intent'
 import { binderHref, type RailItem } from './binder-rail-items'
 
 const FULL_KEY = '__full__'
@@ -41,10 +42,11 @@ export function railItemClass(active: boolean): string {
   )
 }
 
-function RailLink({ item, active }: { item: RailItem; active: boolean }) {
+function RailLink({ item, active, onIntent }: { item: RailItem; active: boolean; onIntent?: (key: string | null) => void }) {
   return (
     <Link
       href={item.href}
+      {...intentHandlers(onIntent && !active ? () => onIntent(item.key) : undefined)}
       scroll={false}
       aria-current={active ? 'page' : undefined}
       className={railItemClass(active)}
@@ -89,7 +91,7 @@ export function ManageBindersDialog({ open, onOpenChange }: { open: boolean; onO
  * Phone: the binder choice (Full collection, each binder with its card count, Manage binders) as one
  * block for the Collection menu sheet. Each row stacks the name and the count apart so neither runs into the other.
  */
-export function BinderMenuSection({ system, custom, activeKey, fullCount, onNavigate, onManage }: {
+export function BinderMenuSection({ system, custom, activeKey, fullCount, onNavigate, onManage, onIntent }: {
   system: RailItem[]
   custom: RailItem[]
   activeKey: string | null
@@ -98,6 +100,8 @@ export function BinderMenuSection({ system, custom, activeKey, fullCount, onNavi
   onNavigate?: () => void
   /** Opens the Manage binders window (kept by the page, since this block closes with the sheet). */
   onManage: () => void
+  /** Called when a binder row is pressed, hovered or focused (starts loading its rows). */
+  onIntent?: (key: string | null) => void
 }) {
   const router = useRouter()
   const go = (href: string) => { onNavigate?.(); router.push(href, { scroll: false }) }
@@ -107,6 +111,7 @@ export function BinderMenuSection({ system, custom, activeKey, fullCount, onNavi
       <SheetLabel>Binder</SheetLabel>
       <SheetRow
         onClick={() => go(binderHref(null))}
+        {...intentHandlers(onIntent && activeKey !== null ? () => onIntent(null) : undefined)}
         icon={<Layers className="size-4" />}
         trailing={countOf(fullCount)}
         aria-current={activeKey === null ? 'true' : undefined}
@@ -118,6 +123,7 @@ export function BinderMenuSection({ system, custom, activeKey, fullCount, onNavi
         <SheetRow
           key={i.key}
           onClick={() => go(i.href)}
+          {...intentHandlers(onIntent && i.key !== activeKey ? () => onIntent(i.key) : undefined)}
           icon={<RailIconMark item={i} />}
           trailing={countOf(i.count)}
           aria-current={i.key === activeKey ? 'true' : undefined}
@@ -145,6 +151,7 @@ export function BindersRail({
   header,
   mobileActions,
   hidePhoneHeader = false,
+  onIntent,
 }: {
   system: RailItem[]
   custom: RailItem[]
@@ -159,6 +166,8 @@ export function BindersRail({
   mobileActions?: React.ReactNode
   /** The page draws its own phone header and binder menu (BinderMenuSection), so skip this one. */
   hidePhoneHeader?: boolean
+  /** Called when a binder link is hovered, focused or pressed (starts loading its rows). */
+  onIntent?: (key: string | null) => void
 }) {
   const router = useRouter()
   const active = activeKey
@@ -219,6 +228,7 @@ export function BindersRail({
           <Link
             href={binderHref(null)}
             scroll={false}
+            {...intentHandlers(onIntent && active !== null ? () => onIntent(null) : undefined)}
             aria-current={active === null ? 'page' : undefined}
             className={cn(railItemClass(active === null), 'min-h-9')}
           >
@@ -247,9 +257,9 @@ export function BindersRail({
             <Skeleton className="h-40 rounded-md" />
           ) : (
             <div className="flex flex-col gap-0.5">
-              {system.map((i) => <RailLink key={i.key} item={i} active={i.key === active} />)}
+              {system.map((i) => <RailLink key={i.key} item={i} active={i.key === active} onIntent={onIntent} />)}
               {custom.length > 0 && <div role="separator" className="my-1 border-t border-white/[0.07]" />}
-              {custom.map((i) => <RailLink key={i.key} item={i} active={i.key === active} />)}
+              {custom.map((i) => <RailLink key={i.key} item={i} active={i.key === active} onIntent={onIntent} />)}
               {custom.length === 0 && (
                 <p className="px-2 py-1 text-[length:var(--fs-xs)] text-muted-foreground">No binders of your own yet. Use + to make one.</p>
               )}

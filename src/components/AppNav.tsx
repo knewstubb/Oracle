@@ -28,6 +28,8 @@ import { CardDataLastUpdate } from '@/components/CardDataLastUpdate'
 import { OVERLAY_BACKDROP } from '@/lib/overlay-classes'
 import { useNewDeck } from '@/contexts/NewDeckContext'
 import { plusActionForPath, plusLabel, requestAddCard } from '@/lib/plus-action'
+import { intentHandlers } from '@/lib/prefetch-intent'
+import { useScreenPrefetch } from '@/hooks/useScreenPrefetch'
 
 interface NavItem {
   label: string
@@ -75,12 +77,20 @@ function Tip({ children }: { children: React.ReactNode }) {
   )
 }
 
-function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
+/** Main screens whose data is loaded on hover/focus/press of their nav link. */
+const PREFETCH_HREFS = new Set(['/', '/collection', '/wishlist'])
+
+function linkIntent(href: string, active: boolean, onIntent?: (href: string) => void) {
+  return intentHandlers(onIntent && !active && PREFETCH_HREFS.has(href) ? () => onIntent(href) : undefined)
+}
+
+function RailLink({ item, pathname, onIntent }: { item: NavItem; pathname: string; onIntent?: (href: string) => void }) {
   const active = isNavItemActive(pathname, item.href)
   const Icon = item.icon
   return (
     <Link
       href={item.href}
+      {...linkIntent(item.href, active, onIntent)}
       aria-label={item.label}
       aria-current={active ? 'page' : undefined}
       className={cn(
@@ -98,6 +108,7 @@ function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
 export function AppNav() {
   const pathname = usePathname()
   const { openNewDeck } = useNewDeck()
+  const prefetch = useScreenPrefetch(pathname)
   if (isAuthPath(pathname)) return null
   const plusAction = plusActionForPath(pathname)
   const plusName = plusLabel(plusAction)
@@ -117,11 +128,11 @@ export function AppNav() {
           O
         </Link>
         {primaryItems.map((item) => (
-          <RailLink key={item.href} item={item} pathname={pathname} />
+          <RailLink key={item.href} item={item} pathname={pathname} onIntent={prefetch} />
         ))}
         <div className="my-1.5 h-px w-6 bg-border" role="separator" />
         {toolItems.map((item) => (
-          <RailLink key={item.href} item={item} pathname={pathname} />
+          <RailLink key={item.href} item={item} pathname={pathname} onIntent={prefetch} />
         ))}
         <button
           type="button"
@@ -174,12 +185,13 @@ export function AppNav() {
   )
 }
 
-function TabLink({ item, pathname }: { item: NavItem; pathname: string }) {
+function TabLink({ item, pathname, onIntent }: { item: NavItem; pathname: string; onIntent?: (href: string) => void }) {
   const active = isNavItemActive(pathname, item.href)
   const Icon = item.icon
   return (
     <Link
       href={item.href}
+      {...linkIntent(item.href, active, onIntent)}
       aria-label={item.label}
       aria-current={active ? 'page' : undefined}
       className={cn(
@@ -197,6 +209,7 @@ export function AppTabBar() {
   const pathname = usePathname()
   const { openNewDeck } = useNewDeck()
   const [moreOpen, setMoreOpen] = useState(false)
+  const prefetch = useScreenPrefetch(pathname)
 
   // Close the sheet on navigation (adjusted during render, same commit).
   const [prevPathname, setPrevPathname] = useState(pathname)
@@ -229,8 +242,8 @@ export function AppTabBar() {
         aria-label="Main navigation"
         className="flex shrink-0 items-center justify-around border-t border-border bg-background px-1.5 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)-0.75rem))] pt-1.5 md:hidden"
       >
-        <TabLink item={DECKS} pathname={pathname} />
-        <TabLink item={COLLECTION} pathname={pathname} />
+        <TabLink item={DECKS} pathname={pathname} onIntent={prefetch} />
+        <TabLink item={COLLECTION} pathname={pathname} onIntent={prefetch} />
         <button
           type="button"
           onClick={plusAction === 'add-card' ? requestAddCard : openNewDeck}
@@ -240,7 +253,7 @@ export function AppTabBar() {
         >
           <Plus className="h-[22px] w-[22px]" strokeWidth={1.6} aria-hidden="true" />
         </button>
-        <TabLink item={WISHLIST} pathname={pathname} />
+        <TabLink item={WISHLIST} pathname={pathname} onIntent={prefetch} />
         <button
           type="button"
           onClick={() => setMoreOpen(true)}

@@ -20,41 +20,9 @@ import { BAR_CONTROL_CLASS } from '@/components/collection/CollectionToolbar'
 import { PageBar, PageFooter } from '@/components/layout/PageRail'
 import { moveInOrder } from '@/lib/deck-order'
 import { useSaveDeckOrder } from '@/hooks/useSaveDeckOrder'
+import { deckDetailsQueryOptions, decksQueryOptions, type DeckFolder, type DeckListDeck } from '@/lib/screen-queries'
 
-interface Deck {
-  id: number
-  name: string
-  commander_name: string
-  commander_scryfall_id: string
-  colour_identity: string
-  card_count: number
-  deck_type: string | null
-  status: 'brewing' | 'assembling' | 'playable' // Automatic, from the sleeved cards
-  conflictCount?: number
-  sleevedCount?: number
-  format?: string | null
-  pipDistribution?: Record<string, number> | null
-  hasBrew?: boolean  // Has an active brew session
-  folder_id?: number | null
-}
-
-interface DeckFolder {
-  id: number
-  name: string
-  color: string | null
-}
-
-interface DecksResponse {
-  decks: Deck[]
-  folders: DeckFolder[]
-  hasCollection: boolean
-}
-
-interface DeckDetailsResponse {
-  pips: Record<string, Record<string, number>>
-  sleeved?: Record<string, number>
-  unresolved: Record<string, { availableCount: number; claimedCount: number; unownedCount: number; failed: boolean }>
-}
+type Deck = DeckListDeck
 
 function parseColourIdentity(ci: string | null | undefined): string[] {
   if (!ci) return []
@@ -98,28 +66,16 @@ export default function DashboardPage() {
 
   const queryClient = useQueryClient()
 
-  const { data, isLoading, error } = useQuery<DecksResponse>({
-    queryKey: ['decks'],
-    queryFn: () => fetch('/api/decks').then(r => {
-      if (!r.ok) throw new Error('Failed to load decks')
-      return r.json()
-    }),
-    staleTime: 5 * 60 * 1000, // 5 min — consider fresh
-    gcTime: 60 * 60 * 1000, // 1 hour — keep in cache
+  const { data, isLoading, error } = useQuery({
+    ...decksQueryOptions(),
     refetchOnWindowFocus: false, // Don't refetch on tab switch
   })
 
   // Colour pips and the available/claimed/unowned counts arrive after the
   // tiles: they need the slowest lookups, so they load separately and fill in.
-  const { data: detailsData } = useQuery<DeckDetailsResponse>({
-    queryKey: ['decks', 'details'],
-    queryFn: () => fetch('/api/decks/details').then(r => {
-      if (!r.ok) throw new Error('Failed to load deck details')
-      return r.json()
-    }),
+  const { data: detailsData } = useQuery({
+    ...deckDetailsQueryOptions(),
     enabled: data !== undefined,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 60 * 60 * 1000,
     refetchOnWindowFocus: false,
   })
   const decks = useMemo(

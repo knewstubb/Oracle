@@ -14,7 +14,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { useWishlist } from '@/hooks/useWishlist'
 import { cn } from '@/lib/utils'
 import { formatNzd } from '@/lib/wishlist/pricing'
-import type { ShortInDecksResponse } from '@/app/api/wishlist/short/route'
+import { wishlistShortQueryOptions, wishlistStoresQueryOptions } from '@/lib/screen-queries'
 
 type Item = WantedItem & { removed_reason?: string | null }
 interface Data {
@@ -25,7 +25,6 @@ interface Data {
   pricesEnabled: boolean
   lastRefresh: { finished_at: string } | null
 }
-interface Store { id: number; name: string; isAuckland: boolean; isNew: boolean }
 type Mode = 'wanted' | 'short'
 type Filter = 'all' | 'none' | `deck:${number}`
 
@@ -50,8 +49,8 @@ function WishlistView() {
   const [message, setMessage] = useState<string | null>(null)
   const wish = useWishlist()
   const { data, isLoading } = useQuery<Data>({ queryKey: ['wishlist'], queryFn: () => fetch('/api/wishlist').then((r) => r.json()) })
-  const { data: shortData, isLoading: shortLoading, isError: shortError } = useQuery<ShortInDecksResponse>({ queryKey: ['wishlist-short'], queryFn: () => fetch('/api/wishlist/short').then((r) => { if (!r.ok) throw new Error('failed'); return r.json() }) })
-  const { data: storeData } = useQuery<{ stores: Store[] }>({ queryKey: ['wishlist-stores'], queryFn: () => fetch('/api/wishlist/stores').then((r) => r.json()) })
+  const { data: shortData, isLoading: shortLoading, isError: shortError } = useQuery(wishlistShortQueryOptions())
+  const { data: storeData } = useQuery(wishlistStoresQueryOptions())
   const refresh = () => qc.invalidateQueries({ queryKey: ['wishlist'] })
 
   const add = useMutation({

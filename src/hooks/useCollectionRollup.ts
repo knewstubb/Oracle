@@ -1,6 +1,6 @@
 'use client'
 
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { mergePages, withBackgroundOnly } from '@/lib/infinite-pages'
 import { useCallback } from 'react'
 import type { StatusFilter } from '@/lib/collection-filters'
@@ -81,14 +81,10 @@ export interface CollectionRollupParams {
 // ---------------------------------------------------------------------------
 
 /**
- * Fetches card-level rollup data for the collection screen one batch (server page) at a time.
- * Passes search/sort/filter params to the server; `rows` holds every loaded batch, `fetchNextPage` loads the next.
- *
- * Validates: Requirements 1.4, 9.2, 9.3
+ * The list query behind useCollectionRollup, shared with screen prefetching so a prefetch fills the exact
+ * cache entry the Collection screen then reads (same key, same freshness rules).
  */
-export function useCollectionRollup(params: CollectionRollupParams = {}) {
-  const queryClient = useQueryClient()
-
+export function collectionRollupQueryOptions(params: Omit<CollectionRollupParams, 'enabled'> = {}) {
   const {
     tab = 'collection',
     pageSize = 50,
@@ -101,7 +97,6 @@ export function useCollectionRollup(params: CollectionRollupParams = {}) {
     tags: tagsParam = [],
     tagsMatch = 'all',
     statuses: statusesParam = [],
-    enabled = true,
   } = params
 
   // Same colours in any click order are the same request (and the same cache entry)
@@ -121,8 +116,8 @@ export function useCollectionRollup(params: CollectionRollupParams = {}) {
     ...(statuses.length > 0 ? { status: statuses.join(',') } : {}),
   })
 
-  // Main rollup query — loads one batch (server page) at a time, keyed by all filter params
-  const rollupQuery = withBackgroundOnly(useInfiniteQuery({
+  // Loads one batch (server page) at a time, keyed by all filter params
+  return infiniteQueryOptions({
     queryKey: ['collection', 'rollup', tab, pageSize, search, sort, sortDir, colors.join(','), colorMode, basic, tags.join(','), tagsMatch, statuses.join(',')],
     initialPageParam: 1,
     queryFn: async ({ signal, pageParam }): Promise<CollectionRollupResponse> => {
@@ -135,13 +130,28 @@ export function useCollectionRollup(params: CollectionRollupParams = {}) {
       }
       return res.json()
     },
-    getNextPageParam: (last, all) => {
+    getNextPageParam: (last: CollectionRollupResponse, all: CollectionRollupResponse[]): number | undefined => {
       const loaded = all.reduce((n, p) => n + p.rows.length, 0)
       return last.rows.length > 0 && loaded < last.totalCount ? last.page + 1 : undefined
     },
-    select: (d) => mergePages<CollectionRollupRowWithPrice, CollectionRollupResponse>(d.pages, (r) => String(r.cardDefinitionId)),
     staleTime: 5 * 60 * 1000, // 5 min — collection data is relatively stable
     gcTime: 60 * 60 * 1000, // 1 hour — keep in memory for fast navigation
+  })
+}
+
+/**
+ * Fetches card-level rollup data for the collection screen one batch (server page) at a time.
+ * Passes search/sort/filter params to the server; `rows` holds every loaded batch, `fetchNextPage` loads the next.
+ *
+ * Validates: Requirements 1.4, 9.2, 9.3
+ */
+export function useCollectionRollup(params: CollectionRollupParams = {}) {
+  const queryClient = useQueryClient()
+  const { enabled = true, pageSize = 50, ...rest } = params
+
+  const rollupQuery = withBackgroundOnly(useInfiniteQuery({
+    ...collectionRollupQueryOptions({ ...rest, pageSize }),
+    select: (d) => mergePages<CollectionRollupRowWithPrice, CollectionRollupResponse>(d.pages, (r) => String(r.cardDefinitionId)),
     placeholderData: (prev) => prev, // Keep previous data visible while loading next page
     refetchOnWindowFocus: false, // Don't refetch on tab switch
     enabled,

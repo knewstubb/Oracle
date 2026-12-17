@@ -8,6 +8,8 @@ vi.mock('@/app/actions/auth', () => ({ logout: vi.fn() }))
 vi.mock('@/components/CardDataLastUpdate', () => ({ CardDataLastUpdate: () => null }))
 const openNewDeck = vi.fn()
 vi.mock('@/contexts/NewDeckContext', () => ({ useNewDeck: () => ({ openNewDeck }) }))
+const prefetchScreen = vi.fn()
+vi.mock('@/hooks/useScreenPrefetch', () => ({ useScreenPrefetch: () => prefetchScreen }))
 
 import { AppNav, AppTabBar, isNavItemActive } from './AppNav'
 
@@ -42,6 +44,22 @@ describe('AppNav', () => {
     expect(screen.queryAllByLabelText('Card Management')).toHaveLength(0)
     // Binders live inside Collection now.
     expect(screen.queryAllByLabelText('Binders')).toHaveLength(0)
+  })
+
+  it('starts loading a main screen when its link is hovered, focused or pressed, but not the open one', async () => {
+    mockPath = '/'
+    prefetchScreen.mockClear()
+    const user = userEvent.setup()
+    render(<><AppNav /><AppTabBar /></>)
+    const [railCollection, tabCollection] = screen.getAllByRole('link', { name: 'Collection', hidden: true })
+    await user.hover(railCollection)
+    expect(prefetchScreen).toHaveBeenLastCalledWith('/collection')
+    tabCollection.focus()
+    expect(prefetchScreen).toHaveBeenCalledTimes(2)
+    prefetchScreen.mockClear()
+    for (const deckLink of screen.getAllByRole('link', { name: 'Decks', hidden: true })) await user.hover(deckLink)
+    await user.hover(screen.getAllByRole('link', { name: 'Picklist', hidden: true })[0])
+    expect(prefetchScreen).not.toHaveBeenCalled()
   })
 
   it('renders nothing on the login page', () => {

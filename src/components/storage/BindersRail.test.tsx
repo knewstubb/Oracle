@@ -49,6 +49,24 @@ describe('binder addresses', () => {
 })
 
 describe('BindersRail', () => {
+  it('starts loading a binder when it is hovered or focused, but not the open one', () => {
+    const items = buildRailItems(overview, system)
+    const onIntent = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BindersRail system={items.system} custom={items.custom} isLoading={false} activeKey="12" fullCount={1063} header={<h1>Collection</h1>} onIntent={onIntent} />
+      </QueryClientProvider>,
+    )
+    const link = (name: RegExp) => screen.getAllByRole('link', { hidden: true }).find((l) => name.test(l.textContent ?? ''))!
+    link(/Black Binder/).focus()
+    expect(onIntent).toHaveBeenLastCalledWith('11')
+    link(/Full collection/).focus()
+    expect(onIntent).toHaveBeenLastCalledWith(null)
+    onIntent.mockClear()
+    link(/Bulk Box/).focus()
+    expect(onIntent).not.toHaveBeenCalled()
+  })
+
   function mount(activeKey: string | null) {
     const items = buildRailItems(overview, system)
     render(

@@ -16,9 +16,6 @@ import { MOBILE_COLUMN_KEY, defaultColumnIds, readColumnIds, resolveMobileColumn
 import {
   CollectionToolbar,
   getPersistedCompactRows,
-  getPersistedViewMode,
-  ROLLUP_KEY,
-  VIEW_MODE_KEY,
   type ViewMode,
 } from '@/components/collection/CollectionToolbar'
 import { CopyRowActions, allCopyIds } from '@/components/collection/CopyRowActions'
@@ -26,7 +23,7 @@ import { PrintingTileGrid } from '@/components/collection/PrintingTileGrid'
 import { RailHeader, PageFooter } from '@/components/layout/PageRail'
 import { BindersRail, BinderMenuSection, ManageBindersDialog } from '@/components/storage/BindersRail'
 import { BinderBulkBar, type BinderKind } from '@/components/storage/BinderBulkBar'
-import { buildRailItems, locationParamForKey, type RailItem, type SystemCounts } from '@/components/storage/binder-rail-items'
+import { buildRailItems, locationParamForKey, type RailItem } from '@/components/storage/binder-rail-items'
 import { useStorageOverview } from '@/components/storage/useStorageOverview'
 import { AddAllBar, AddToPicklistProvider } from '@/components/AddToPicklist'
 import { CollectionTagFilter, TagEmptyState, TagSummaryLine } from '@/components/collection/CollectionTagFilter'
@@ -37,6 +34,11 @@ import { RollupCardRail } from '@/components/collection/RollupCardRail'
 import { PrintingListView, printingRowKey } from '@/components/collection/PrintingListView'
 import { PriceStaleIndicator } from '@/components/collection/PriceStaleIndicator'
 import { DEFAULT_PRINTING_SORT_DIRECTIONS } from '@/lib/collection-filters'
+import { collectionListQuery, readCollectionViewPreference } from '@/lib/collection-list-query'
+import { collectionPrintingsQueryOptions } from '@/hooks/useCollectionPrintings'
+import { collectionRollupQueryOptions } from '@/hooks/useCollectionRollup'
+import { useQueryClient } from '@tanstack/react-query'
+import { collectionValueQueryOptions, systemLocationsQueryOptions } from '@/lib/screen-queries'
 import type {
   SortField,
   PrintingSortField,
@@ -78,15 +80,7 @@ function CollectionPageInner() {
 
   // ─── Side rail data ─────────────────────────────────────────────
   const overview = useStorageOverview()
-  const systemCounts = useQuery<SystemCounts>({
-    queryKey: ['locations', 'system'],
-    queryFn: async () => {
-      const res = await fetch('/api/locations/system')
-      if (!res.ok) throw new Error('Failed to load system places')
-      return res.json()
-    },
-    staleTime: 30 * 1000,
-  })
+  const systemCounts = useQuery(systemLocationsQueryOptions())
   const railItems = buildRailItems(overview.data, systemCounts.data)
   const activeRailItem: RailItem | null = binderKey === null
     ? null
@@ -131,36 +125,7 @@ function CollectionPageInner() {
   const [viewResolved, setViewResolved] = useState(false)
 
   useEffect(() => {
-    const resolveIsMobile = () => {
-      try {
-        return window.matchMedia('(max-width: 639px)').matches
-      } catch {
-        return false
-      }
-    }
-
-    let resolvedView: ViewMode
-    let resolvedRollup = false
-    try {
-      resolvedRollup = localStorage.getItem(ROLLUP_KEY) === 'true'
-
-      const raw = localStorage.getItem(VIEW_MODE_KEY)
-      resolvedView = raw === null
-        ? (resolveIsMobile() ? 'list' : 'grid')
-        : getPersistedViewMode(raw)
-    } catch {
-      // Storage access exception: log once and fall back to the viewport
-      // default rather than leaving both datasets disabled forever.
-      console.warn('Collection view preference unavailable; using viewport default.')
-      resolvedView = resolveIsMobile() ? 'list' : 'grid'
-    }
-
-    // The old Card Management address lands here with ?rollup=1: one row per card, in list view.
-    if (new URLSearchParams(window.location.search).get('rollup') === '1') {
-      resolvedRollup = true
-      resolvedView = 'list'
-    }
-
+    const { viewMode: resolvedView, rollup: resolvedRollup } = readCollectionViewPreference(window.location.search)
     const resolvedCompact = getPersistedCompactRows()
     queueMicrotask(() => {
       setViewMode(resolvedView)
@@ -170,13 +135,22 @@ function CollectionPageInner() {
     })
   }, [])
 
-  // Inside a binder both List and Grid use the binder's rows (the Full collection grid has no binder filter).
-  const isPrintingView = inBinder || viewMode === 'list'
-  const showTileGrid = inBinder && viewMode === 'grid'
-  // Proxies always show inside a binder, so the list matches the binder's count in the rail.
-  // Roll up always counts proxies, so the Proxy column and the Short rule are complete.
-  const rolledUp = rollup && isPrintingView && !showTileGrid
-  const effectiveIncludeProxies = inBinder || includeProxies || rolledUp
+  // Which list to load (shared with binder prefetching, so both use the same cache entries)
+  const listState = useMemo(() => ({
+    viewMode, rollup, includeProxies, search: searchQuery, colors: selectedColors, colorMode, basic: basicOnly, hideBasic, inDeck,
+    tags: selectedTags, tagsMatch, statuses: activeStatuses, printingSort: printingSortField, printingSortDir: printingSortDirection,
+  }), [viewMode, rollup, includeProxies, searchQuery, selectedColors, colorMode, basicOnly, hideBasic, inDeck, selectedTags, tagsMatch, activeStatuses, printingSortField, printingSortDirection])
+  const listQuery = useMemo(() => collectionListQuery({ ...listState, binderKey }), [listState, binderKey])
+  const { isPrintingView, showTileGrid, rolledUp, effectiveIncludeProxies } = listQuery
+  // Hovering, focusing or pressing a binder starts loading its first rows, so the switch is often instant.
+  // Fresh entries are skipped; edits refresh the same entries as before.
+  const queryClient = useQueryClient()
+  const prefetchBinder = useCallback((key: string | null) => {
+    if (!viewResolved) return
+    const next = collectionListQuery({ ...listState, binderKey: key })
+    if (next.isPrintingView) void queryClient.prefetchInfiniteQuery(collectionPrintingsQueryOptions(next.printing))
+    else void queryClient.prefetchInfiniteQuery(collectionRollupQueryOptions(next.rollupList))
+  }, [queryClient, viewResolved, listState])
 
   // ─── F2: committed search + parameter changes ──
   // `onSearchChange` already fires only after the toolbar's own single
@@ -258,20 +232,7 @@ function CollectionPageInner() {
 
   // ─── Fetch rollup data via hook (server-side paginated) ────────
   const { data: rollupData, rows, totalCount, lastPriceRefresh, isPriceStale, isLoading, isFetching, error, isPlaceholderData, isFetchNextPageError, refetch, expand, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useCollectionRollup({
-      tab: 'collection',
-      pageSize: 50,
-      search: searchQuery,
-      sort: sortField,
-      sortDir: sortDirection,
-      colors: selectedColors,
-      colorMode,
-      basic: basicOnly,
-      tags: selectedTags,
-      tagsMatch,
-      statuses: activeStatuses,
-      enabled: viewResolved && !isPrintingView,
-    })
+    useCollectionRollup({ ...listQuery.rollupList, enabled: viewResolved && !isPrintingView })
 
   // ─── Fetch printing-level data via hook (only in list view) ─────
   const {
@@ -285,24 +246,7 @@ function CollectionPageInner() {
     isPlaceholderData: printingIsPlaceholderData,
     isFetchNextPageError: printingIsFetchNextPageError,
     refetch: refetchPrintings,
-  } = useCollectionPrintings({
-    pageSize: 100,
-    search: searchQuery,
-    sort: printingSortField,
-    sortDir: printingSortDirection,
-    colors: selectedColors,
-    colorMode,
-    includeProxies: effectiveIncludeProxies,
-    rollup,
-    basic: basicOnly,
-    hideBasic: rolledUp && hideBasic,
-    inDeck: rolledUp && inDeck,
-    tags: selectedTags,
-    tagsMatch,
-    statuses: activeStatuses,
-    location,
-    enabled: viewResolved && isPrintingView,
-  })
+  } = useCollectionPrintings({ ...listQuery.printing, enabled: viewResolved && isPrintingView })
 
   // Wrapper: CollectionGridView expects expand to return PrintingSubgroupRow[]
   const expandSubgroups = useCallback(
@@ -399,11 +343,7 @@ function CollectionPageInner() {
   const renderRowActions = (row: PrintingRowResponse) => <CopyRowActions row={row} kind={kind} binders={binders} />
 
   // Collection value shown in the page subtitle (replaces the old value banner)
-  const { data: valueData } = useQuery<{ totalMarketValue?: number; cardCount?: number }>({
-    queryKey: ['collection-value'],
-    queryFn: () => fetch('/api/collection/value').then((r) => r.json()),
-    staleTime: 5 * 60 * 1000,
-  })
+  const { data: valueData } = useQuery(collectionValueQueryOptions())
   const collectionValue =
     typeof valueData?.totalMarketValue === 'number' ? valueData.totalMarketValue : null
   const fullCount = typeof valueData?.cardCount === 'number' ? valueData.cardCount : null
@@ -412,20 +352,7 @@ function CollectionPageInner() {
   const exportLocation = locationParamForKey(binderKey)
   const selectedCustom = activeRailItem?.kind === 'custom' || activeRailItem?.kind === 'default'
   const addBinderId = selectedCustom && binderKey && /^\d+$/.test(binderKey) ? Number(binderKey) : null
-  const summary = useCollectionSummary({
-    search: searchQuery,
-    colors: selectedColors,
-    colorMode,
-    includeProxies: effectiveIncludeProxies,
-    basic: basicOnly,
-    hideBasic: rolledUp && hideBasic,
-    inDeck: rolledUp && inDeck,
-    tags: selectedTags,
-    tagsMatch,
-    statuses: activeStatuses,
-    location,
-    enabled: viewResolved,
-  })
+  const summary = useCollectionSummary({ ...listQuery.summary, enabled: viewResolved })
   const contextLabel = activeRailItem?.label ?? (inBinder ? 'Binder' : 'Full collection')
   const contextColor = activeRailItem?.color ?? null
 
@@ -554,6 +481,7 @@ function CollectionPageInner() {
           isLoading={overview.isLoading}
           activeKey={binderKey}
           fullCount={fullCount}
+          onIntent={prefetchBinder}
           header={railHeader}
           hidePhoneHeader
         />
@@ -574,6 +502,7 @@ function CollectionPageInner() {
                 activeKey={binderKey}
                 fullCount={fullCount}
                 onNavigate={close}
+                onIntent={prefetchBinder}
                 onManage={() => setManageBindersOpen(true)}
               />
             )}

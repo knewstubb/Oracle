@@ -1,5 +1,7 @@
 # Spec: Wishlist (design only, nothing built or applied)
 
+> **2026-12-18 (owner decided): the Wishlist has no shop prices, no Refresh prices button, no Stores/Auckland list and no total.** Sections 3 (price/store tables, changes 6-8) and 5 (mtgsingles.co.nz prices) and slice 4 below are historical and are NOT to be built. Entries, deck links, quantity, notes, history and arrivals stay.
+
 Owner answers 2026-12-01 are applied below and marked *(owner decided)*. Open questions Q1-Q7 are closed. The NZD wishlist price source is an **approved decision** (wishlist only; the Buying List stays on Scryfall).
 
 Date: 2026-12-01. Brief: `docs/oracle/briefs/wishlist.md`. Mockup: `docs/oracle/mockups/wishlist.html`. Starting draft: `supabase/drafts/20261117200400_cc18_wishlist.draft.sql` (unapplied, CC-18b).
@@ -12,18 +14,15 @@ A list of cards Brad wants to buy. Each entry is a card, how many, optionally th
 ### 2.1 Wishlist page (new, in the top bar next to Decks and Collection)
 `/wishlist`. [Approximate: the top bar lists Decks and Collection in `src/components/*Nav*.tsx`; Wishlist becomes a third item.]
 
-- **Header:** title, count of cards, **Add cards** button (menu: Search for a card, Paste a list), **Refresh prices** button with "Prices as of 2 hours ago".
+- **Header:** title, count of cards, **Add cards** button (menu: Search for a card, Paste a list).
 - **Filters:** a deck picker (All / General / each deck) and a "Claude added" toggle. Choosing a deck is how one deck's wishlist is viewed on its own (answers "per-deck view": a filter, not a separate tab, in v1).
-- **List:** one row per entry. Card image thumbnail and name; "for {deck}" chip or "General"; quantity stepper; "Any printing · Any finish" (tap to pick later); note (one line, tap to edit); "Added by Claude" or "Added by you" tag with date; price cell; remove (X).
-- **Price cell:** the cheapest price at an Auckland store, with the store name ("$12.50 · Auckland Store 1"). If no Auckland store has it, the cheapest elsewhere, labelled *(owner decided)* "Not in Auckland: $11.00 · Store X". If Auckland is not the cheapest, a small line "Cheaper elsewhere: $9.80 · Store X". If nothing known: "No price yet". Prices are always NZD.
-- **Footer (sticky):** "Total: $187.40 NZD for 14 of 16 cards · 2 have no price yet". The total is a minimum because unpriced cards are left out (same honest rule as the Buying List: unknown is never free).
+- **List:** one row per entry. Card image thumbnail and name; "for {deck}" chip or "General"; quantity stepper; "Any printing · Any finish" (tap to pick later); note (one line, tap to edit); "Added by Claude" or "Added by you" tag with date; remove (X).
 - **Got it section (collapsed, below the list):** entries removed because the card arrived in the collection, plus anything removed by hand or by Claude, with "Put back". This is the soft-delete history.
 - **Empty state:** "Nothing on your wishlist yet. Ask Claude to suggest upgrades, or add a card."
-- **Prices unavailable:** the list still works with no prices; each price cell says "Prices unavailable" and the footer says "Total not available". A banner says "Couldn't update prices. Showing prices from {date}" when old prices exist. Never blocks adding, editing or removing (D-030: failed is shown as failed, not as zero).
-- **Phone:** rows stack; price under the name; targets 44 px.
+- **Phone:** rows stack; targets 44 px.
 
 ### 2.2 Deck view indicator
-In the deck card list a wished card keeps its status badge (Unowned, In decks, Proxy...) and gets a second small **heart icon** to its right. Hover/tap shows "On your wishlist · 1 for this deck · cheapest Auckland $12.50". Click opens the Wishlist page filtered to that deck. The heart shape (not colour alone) marks it; the colour is a gold that no status uses [Confirmed: statuses use green, blue, purple, orange, pink, red in `src/components/CardSlotBadge.tsx`].
+In the deck card list a wished card keeps its status badge (Unowned, In decks, Proxy...) and gets a second small **heart icon** to its right. Hover/tap shows "On your wishlist · 1 for this deck". Click opens the Wishlist page filtered to that deck. The heart shape (not colour alone) marks it; the colour is a gold that no status uses [Confirmed: statuses use green, blue, purple, orange, pink, red in `src/components/CardSlotBadge.tsx`].
 - The heart shows if there is an active entry for that card for this deck, or a general entry for the same card (shown as "General wishlist").
 - The deck header gets a small chip "Wishlist 3" that opens the filtered page.
 - Kebab / right-click menu on a card: **Add to wishlist** (for this deck), or **Remove from wishlist** when one exists.

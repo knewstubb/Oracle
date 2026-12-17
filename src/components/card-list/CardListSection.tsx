@@ -47,9 +47,9 @@ export function CardListSection({
   const slug = slugifyGroup(title)
   const contentId = `${idPrefix}-content-${slug}`
   const caret = collapsed ? (
-    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground max-md:size-3" aria-hidden="true" />
   ) : (
-    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground max-md:size-3" aria-hidden="true" />
   )
 
   return (

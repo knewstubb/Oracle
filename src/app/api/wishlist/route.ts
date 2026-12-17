@@ -3,9 +3,7 @@ import { createAdminClient } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { lookupByName } from '@/lib/card-lookup'
 import { parseListText } from '@/lib/import-text-parser'
-import { pickPrice, totalOf, freshness, type PriceRow } from '@/lib/wishlist/pricing'
 import { displayShortName } from '@/lib/deck-short-name'
-import { isFetchEnabled } from '@/lib/wishlist/fetcher'
 
 interface Row {
   id: number; oracle_id: string; card_name: string; printing_id: string | null; finish: string | null; quantity: number
@@ -13,7 +11,7 @@ interface Row {
   removed_at: string | null; removed_by: string | null; removed_reason: string | null
 }
 
-// GET /api/wishlist: active entries with cached prices, a total, the recently removed, and unseen arrivals.
+// GET /api/wishlist: active entries, the recently removed, and unseen arrivals.
 export async function GET() {
   const auth = await requireAuth()
   if (auth instanceof Response) return auth
@@ -26,29 +24,13 @@ export async function GET() {
   const rows = (all ?? []) as Row[]
   const active = rows.filter((r) => !r.removed_at)
   const history = rows.filter((r) => r.removed_at).slice(0, 50)
-  const ids = [...new Set(active.map((r) => r.oracle_id))]
-  const { data: cache } = ids.length ? await db.from('store_price_cache').select('*').in('oracle_id', ids) : { data: [] }
-  const [{ data: stores }, { data: settings }, { data: runs }] = await Promise.all([
-    db.from('nz_stores').select('id, name'),
-    db.from('user_store_settings').select('store_id, is_auckland').eq('user_id', auth.id),
-    db.from('price_refresh_runs').select('finished_at, cards_ok, cards_failed, error_summary').not('finished_at', 'is', null).order('started_at', { ascending: false }).limit(1),
-  ])
-  const aucklandIds = new Set<number>((settings ?? []).filter((s: any) => s.is_auckland).map((s: any) => s.store_id))
-  const storeName = new Map<number, string>((stores ?? []).map((s: any) => [s.id, s.name]))
   const deckName = new Map<number, string>((decks ?? []).map((d: any) => [d.id, d.name]))
   const deckShort = new Map<number, string>((decks ?? []).map((d: any) => [d.id, displayShortName(d)]))
-  const cacheRows = (cache ?? []) as PriceRow[]
-  const items = active.map((r) => {
-    const price = pickPrice(r, cacheRows.filter((c) => c.oracle_id === r.oracle_id), aucklandIds)
-    return { ...r, deck_name: r.deck_id ? deckName.get(r.deck_id) ?? null : null, deck_short_name: r.deck_id ? deckShort.get(r.deck_id) ?? null : null, price: { ...price, storeName: price.storeId ? storeName.get(price.storeId) ?? null : null, freshness: freshness(price.fetchedAt) } }
-  })
+  const items = active.map((r) => ({ ...r, deck_name: r.deck_id ? deckName.get(r.deck_id) ?? null : null, deck_short_name: r.deck_id ? deckShort.get(r.deck_id) ?? null : null }))
   return Response.json({
     items,
-    total: totalOf(items),
     history,
     arrivals: arrivals ?? [],
-    pricesEnabled: isFetchEnabled() || !!runs?.[0],
-    lastRefresh: runs?.[0] ?? null,
   })
 }
 

@@ -112,7 +112,7 @@ describe('prefetchScreen', () => {
 
   it('Wishlist: fills the entries the wishlist screen reads', async () => {
     await prefetchScreen(qc, '/wishlist')
-    expect(calls().sort()).toEqual(['/api/wishlist', '/api/wishlist/short', '/api/wishlist/stores'])
+    expect(calls().sort()).toEqual(['/api/wishlist', '/api/wishlist/short'])
     const { result } = renderHook(() => useQuery({ queryKey: ['wishlist-short'], queryFn: () => Promise.reject(new Error('should not fetch')) }), { wrapper })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
   })

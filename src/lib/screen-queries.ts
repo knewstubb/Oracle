@@ -67,14 +67,6 @@ export const deckDetailsQueryOptions = () =>
 export const wishlistShortQueryOptions = () =>
   queryOptions<ShortInDecksResponse>({ queryKey: ['wishlist-short'], queryFn: getJson('/api/wishlist/short', 'failed') })
 
-export interface WishlistStore { id: number; name: string; isAuckland: boolean; isNew: boolean }
-
-export const wishlistStoresQueryOptions = () =>
-  queryOptions<{ stores: WishlistStore[] }>({
-    queryKey: ['wishlist-stores'],
-    queryFn: () => fetch('/api/wishlist/stores').then((r) => r.json()),
-  })
-
 export const storageOverviewQueryOptions = () =>
   queryOptions<StorageOverview>({
     queryKey: ['storage', 'overview'],

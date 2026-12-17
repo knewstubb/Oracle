@@ -10,7 +10,6 @@ import {
   storageOverviewQueryOptions,
   systemLocationsQueryOptions,
   wishlistShortQueryOptions,
-  wishlistStoresQueryOptions,
 } from '@/lib/screen-queries'
 
 /** Main screens whose first data can be loaded ahead of a visit. */
@@ -45,7 +44,6 @@ export async function prefetchScreen(qc: QueryClient, href: string): Promise<voi
     await Promise.all([
       qc.prefetchQuery(wishlistQueryOptions()),
       qc.prefetchQuery(wishlistShortQueryOptions()),
-      qc.prefetchQuery(wishlistStoresQueryOptions()),
     ])
   }
 }

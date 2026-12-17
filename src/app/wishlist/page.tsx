@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { MoreHorizontal, RefreshCw, Undo2 } from 'lucide-react'
+import { MoreHorizontal, Undo2 } from 'lucide-react'
 import { BAR_CONTROL_CLASS } from '@/components/collection/CollectionToolbar'
 import { BarSearch, PageBar, PageFooter, PageShell, RailHeader } from '@/components/layout/PageRail'
 import { BottomSheet, SheetRow } from '@/components/layout/BottomSheet'
@@ -13,17 +13,13 @@ import { WishlistAddCard } from '@/components/wishlist/WishlistAddCard'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useWishlist } from '@/hooks/useWishlist'
 import { cn } from '@/lib/utils'
-import { formatNzd } from '@/lib/wishlist/pricing'
-import { wishlistShortQueryOptions, wishlistStoresQueryOptions } from '@/lib/screen-queries'
+import { wishlistShortQueryOptions } from '@/lib/screen-queries'
 
 type Item = WantedItem & { removed_reason?: string | null }
 interface Data {
   items: Item[]
-  total: { cents: number; pricedCount: number; unpricedCount: number }
   history: Item[]
   arrivals: { id: number; card_name: string; fully_removed: boolean }[]
-  pricesEnabled: boolean
-  lastRefresh: { finished_at: string } | null
 }
 type Mode = 'wanted' | 'short'
 type Filter = 'all' | 'none' | `deck:${number}`
@@ -50,7 +46,6 @@ function WishlistView() {
   const wish = useWishlist()
   const { data, isLoading } = useQuery<Data>({ queryKey: ['wishlist'], queryFn: () => fetch('/api/wishlist').then((r) => r.json()) })
   const { data: shortData, isLoading: shortLoading, isError: shortError } = useQuery(wishlistShortQueryOptions())
-  const { data: storeData } = useQuery(wishlistStoresQueryOptions())
   const refresh = () => qc.invalidateQueries({ queryKey: ['wishlist'] })
 
   const add = useMutation({
@@ -64,17 +59,6 @@ function WishlistView() {
   })
   const change = useMutation({ mutationFn: (b: unknown) => send('PATCH', '/api/wishlist', b), onSuccess: refresh })
   const remove = useMutation({ mutationFn: (id: number) => send('DELETE', `/api/wishlist?id=${id}`), onSuccess: refresh })
-  const priceRefresh = useMutation({
-    mutationFn: () => send('POST', '/api/wishlist/refresh'),
-    onSuccess: (r: { ran: boolean; reason?: string }) => {
-      setMessage(r.ran ? 'Prices refreshed.' : r.reason === 'throttled' ? 'Prices were refreshed a moment ago. Try again in a while.' : r.reason === 'disabled' ? 'Prices are refreshed once a day from the owner\'s computer, not from this button yet.' : 'Nothing to price yet.')
-      refresh()
-    },
-  })
-  const markStore = useMutation({
-    mutationFn: (b: { storeId: number; isAuckland: boolean }) => send('PUT', '/api/wishlist/stores', b),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['wishlist-stores'] }); refresh() },
-  })
   const seen = useMutation({ mutationFn: () => send('POST', '/api/wishlist/arrivals'), onSuccess: refresh })
 
   const q = search.trim().toLowerCase()
@@ -169,12 +153,7 @@ function WishlistView() {
                 <MoreHorizontal className="size-5" aria-hidden="true" />
               </button>
             ) : (
-              <>
                 <button className={BAR_CONTROL_CLASS} onClick={() => setShowPaste((v) => !v)}>Paste a list</button>
-                <button className={BAR_CONTROL_CLASS} onClick={() => priceRefresh.mutate()} disabled={priceRefresh.isPending}>
-                  <RefreshCw className="size-3.5" aria-hidden="true" /> Refresh prices
-                </button>
-              </>
             )}
           </>
         )}
@@ -194,12 +173,6 @@ function WishlistView() {
             {data!.arrivals.map((a) => a.card_name).join(', ')} arrived in your collection, so {data!.arrivals.length === 1 ? 'it was' : 'they were'} taken off or lowered on your wishlist.
           </span>
           <button className="underline" onClick={() => seen.mutate()}>Got it</button>
-        </div>
-      )}
-
-      {data && !data.pricesEnabled && (
-        <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-          Prices are switched off for now. Your wishlist works the same without them.
         </div>
       )}
 
@@ -231,22 +204,6 @@ function WishlistView() {
           </ul>
         </details>
       )}
-
-      <details className="rounded-lg border border-border p-3 text-sm">
-        <summary className="cursor-pointer">Auckland shops</summary>
-        <p className="mt-2 text-muted-foreground">Shops appear here once prices have been checked. Tick the ones in Auckland; new shops start unticked.</p>
-        <ul className="mt-2 space-y-1">
-          {(storeData?.stores ?? []).map((s) => (
-            <li key={s.id}>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={s.isAuckland} onChange={(e) => markStore.mutate({ storeId: s.id, isAuckland: e.target.checked })} />
-                {s.name}{s.isNew && <span className="rounded bg-[#E8C14A]/20 px-1 text-xs">New</span>}
-              </label>
-            </li>
-          ))}
-          {(storeData?.stores.length ?? 0) === 0 && <li className="text-muted-foreground">No shops yet.</li>}
-        </ul>
-      </details>
           </>
         )}
 
@@ -273,17 +230,12 @@ function WishlistView() {
       {isPhone && (
         <BottomSheet open={menuOpen} onOpenChange={setMenuOpen} title="Wishlist actions">
           <SheetRow onClick={() => { setShowPaste(true); setMenuOpen(false) }}>Paste a list</SheetRow>
-          <SheetRow icon={<RefreshCw className="size-4" />} onClick={() => { priceRefresh.mutate(); setMenuOpen(false) }}>Refresh prices</SheetRow>
         </BottomSheet>
       )}
       <PageFooter data-testid="wishlist-footer" className="max-md:py-1.5">
         {mode === 'wanted' ? (
           <>
             <span>Showing {items.length.toLocaleString()} of {all.length.toLocaleString()} cards</span>
-            <span aria-hidden="true">·</span>
-            {data && data.total.pricedCount > 0
-              ? <span>Total at least <strong className="text-foreground">{formatNzd(data.total.cents)}</strong>{data.total.unpricedCount > 0 && ` (${data.total.unpricedCount} card${data.total.unpricedCount === 1 ? '' : 's'} without a price)`}</span>
-              : <span>No prices yet</span>}
           </>
         ) : (
           <span>{shown.length.toLocaleString()} card{shown.length === 1 ? '' : 's'} · {copiesNeeded.toLocaleString()} cop{copiesNeeded === 1 ? 'y' : 'ies'} needed</span>

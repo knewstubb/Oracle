@@ -4,7 +4,6 @@
 import { useState, type KeyboardEvent } from 'react'
 import { Ban, ChevronRight, Drama, Heart, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatNzd } from '@/lib/wishlist/pricing'
 import type { ShortStatus } from '@/lib/reconcile-overuse'
 import type { ShortInDecksCard } from '@/app/api/wishlist/short/route'
 
@@ -25,7 +24,6 @@ const ROW_HEAD = 'flex w-full cursor-pointer flex-wrap items-center gap-x-2.5 ga
 const COUNT = 'w-[22px] shrink-0 text-right text-[length:var(--fs-md)] font-semibold tabular-nums'
 const NAME = 'min-w-0 flex-1 truncate font-medium'
 const DECK_SUMMARY = 'min-w-0 truncate text-[length:var(--fs-sm)] text-muted-foreground'
-const PRICE = 'w-[72px] shrink-0 text-right text-[length:var(--fs-sm)] tabular-nums'
 
 function Chevron({ open }: { open: boolean }) {
   return <ChevronRight className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} aria-hidden="true" />
@@ -62,7 +60,6 @@ export function ShortRow({ card, decks, wanted, onToggleWanted }: {
           <span className={cn(DECK_SUMMARY, 'flex-1')}>{summary}</span>
           <span className="flex w-9 shrink-0 justify-end gap-1 max-md:w-auto">{kinds.map((k) => <StatusIcon key={k} status={k} />)}</span>
         </span>
-        <span className={cn(PRICE, card.priceCents == null && 'text-muted-foreground')}>{card.priceCents == null ? '—' : formatNzd(card.priceCents)}</span>
         <button
           type="button"
           aria-pressed={wanted}
@@ -98,7 +95,6 @@ export function ShortRow({ card, decks, wanted, onToggleWanted }: {
 export interface WantedItem {
   id: number; card_name: string; quantity: number; deck_id: number | null; deck_name: string | null; deck_short_name?: string | null
   note: string | null; added_by: string
-  price: { state: 'auckland' | 'elsewhere' | 'none'; cents: number | null; storeName: string | null; cheaperElsewhereCents: number | null; freshness: 'fresh' | 'dated' | 'stale' | 'none' }
 }
 
 export function WantedRow({ item, onQuantity, onNote, onRemove }: {
@@ -111,8 +107,6 @@ export function WantedRow({ item, onQuantity, onNote, onRemove }: {
   const [editing, setEditing] = useState(false)
   const [note, setNote] = useState(item.note ?? '')
   const toggle = () => setOpen((v) => !v)
-  const p = item.price
-  const line = p.cents == null ? null : item.quantity > 1 ? `${formatNzd(p.cents * item.quantity)} (${formatNzd(p.cents)} each)` : formatNzd(p.cents)
   const BTN = 'inline-flex h-8 items-center justify-center rounded-md border border-[var(--border-default)] px-3 text-[length:var(--fs-sm)] max-md:h-11 max-md:flex-1'
   return (
     <div data-testid="wanted-row" className="border-t border-[var(--border-subtle)] first:border-t-0">
@@ -123,15 +117,12 @@ export function WantedRow({ item, onQuantity, onNote, onRemove }: {
         <span className={cn(DECK_SUMMARY, 'max-md:order-last max-md:basis-full max-md:pl-[50px] md:w-[260px] md:shrink md:grow-0', open && 'max-md:hidden md:invisible')}>
           {item.deck_id ? item.deck_short_name ?? item.deck_name : 'No deck'}
         </span>
-        <span className={cn(PRICE, p.cents == null && 'text-muted-foreground', p.freshness === 'stale' && 'opacity-50')}>{p.cents == null ? '—' : formatNzd(p.cents * item.quantity)}</span>
       </div>
       {open && (
         <div className="px-3 pb-3 pt-1 md:pl-9">
           <dl className="mb-2.5 grid grid-cols-[72px_1fr] gap-x-3 gap-y-1 text-[length:var(--fs-sm)]">
             <dt className="text-muted-foreground">Deck</dt>
             <dd className="min-w-0 break-words">{item.deck_id ? <>{item.deck_short_name ?? item.deck_name}<span className="text-muted-foreground"> · {item.deck_name}</span></> : 'No deck'}</dd>
-            <dt className="text-muted-foreground">Price</dt>
-            <dd>{line ? <>{line} · {p.storeName}{p.state === 'elsewhere' && ' · Not in Auckland'}{p.cheaperElsewhereCents != null && ` · Cheaper elsewhere (${formatNzd(p.cheaperElsewhereCents)})`}</> : 'No price yet'}</dd>
             <dt className="text-muted-foreground">Added by</dt>
             <dd>{item.added_by === 'claude' ? 'Claude' : 'You'}</dd>
             {item.note && !editing && (<><dt className="text-muted-foreground">Note</dt><dd className="break-words">{item.note}</dd></>)}

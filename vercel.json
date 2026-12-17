@@ -6,10 +6,6 @@
     {
       "path": "/api/cron/refresh-prices",
       "schedule": "0 6 * * *"
-    },
-    {
-      "path": "/api/cron/refresh-wishlist-prices",
-      "schedule": "30 6 * * *"
     }
   ]
 }
